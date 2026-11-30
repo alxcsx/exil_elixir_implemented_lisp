@@ -18,7 +18,7 @@ defmodule Core.TypeTest do
 
   describe "subtype?/2" do
     test "regras com Any" do
-      assert Type.subtype?(:Any, :Int)
+      refute Type.subtype?(:Any, :Int)
       assert Type.subtype?(:Int, :Any)
       assert Type.subtype?(:Any, :Any)
       assert Type.subtype?({:Map, %{a: :Int}}, :Any)

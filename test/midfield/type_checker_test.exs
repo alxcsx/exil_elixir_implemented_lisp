@@ -44,10 +44,16 @@ defmodule Midfield.TypeCheckerTest do
       assert_error("(def value 1) (def value 2)", "declaração duplicada de value")
     end
 
-    test "nomes da linguagem não podem ser declarados pelo programa" do
-      for name <- ["list", "def", "Int"] do
+    test "formas especiais e tipos primitivos não podem ser declarados pelo programa" do
+      for name <- ["def", "Int"] do
         assert_error("(def #{name} 1)", "identificador reservado")
       end
+    end
+
+    test "list é uma função comum do Prelude e pode ser sombreada no módulo" do
+      assert {:ok, [42], env} = Pipeline.run("(def list (fn [x] x)) (list 42)")
+      assert %{arity: 1} = Env.get_var(env, :list)
+      assert_error("(def list (fn [x] x)) (list 1 2)", "list espera 1 argumento(s)")
     end
 
     test "nomes aritméticos vêm do ambiente pai e podem ser sombreados no módulo" do
@@ -95,10 +101,9 @@ defmodule Midfield.TypeCheckerTest do
       assert {:ok, _results, env} = Pipeline.run("(+ 1 2)")
 
       assert %{
-               type:
-                 {:Fn, [{:Union, [:Int, :Float]}, {:Union, [:Int, :Float]}],
-                  {:Union, [:Int, :Float]}},
-               arity: 2
+               type: {:Fn, [{:type_var, :A}, {:type_var, :A}], {:type_var, :A}},
+               arity: 2,
+               signature: %{bounds: %{A: {:Union, [:Int, :Float]}}}
              } = Env.get_var(env, :+)
     end
 
@@ -175,6 +180,25 @@ defmodule Midfield.TypeCheckerTest do
   end
 
   describe "assinaturas e aliases" do
+    test "forall limitado preserva o tipo numérico nas chamadas e rejeita Str" do
+      source = "(spec soma (forall [(A Num)] (-> [A A] A))) (def soma (fn [a b] (+ a b)))"
+      env = checked!(source <> " (def i (soma 1 2)) (def f (soma 1.0 2.0)) (def m (soma 1 2.0))")
+
+      assert %{type: :Int} = Env.get_var(env, :i)
+      assert %{type: :Float} = Env.get_var(env, :f)
+      assert %{type: {:Union, [:Int, :Float]}} = Env.get_var(env, :m)
+      assert_error(source <> " (soma \"x\" 2)", "argumento de soma")
+    end
+
+    test "fn sem spec infere limite numérico sem aceitar strings" do
+      source = "(def soma (fn [a b] (+ a b)))"
+      env = checked!(source <> " (def i (soma 1 2)) (def m (soma 1 2.0))")
+
+      assert %{type: :Int} = Env.get_var(env, :i)
+      assert %{type: {:Union, [:Int, :Float]}} = Env.get_var(env, :m)
+      assert_error(source <> " (soma \"x\" 2)", "argumento de soma")
+    end
+
     test "spec e def-type são consumidos sem chegar à AST devolvida" do
       source =
         "(def-type Count Int) " <>
@@ -237,18 +261,30 @@ defmodule Midfield.TypeCheckerTest do
       end
     end
 
-    test "spec é imediatamente anterior ao def mesmo com linhas em branco" do
+    test "spec antes do def aceita linhas em branco" do
       env = checked!("(spec identity (-> [Int] Int))\n\n(def identity (fn [x] x))")
       assert %{arity: 1, signature: %{args: [:Int], result: :Int}} = Env.get_var(env, :identity)
     end
 
-    test "spec sem def correspondente, separada dele ou posterior é inválida" do
+    test "spec isolada guarda tipo sem declarar valor; def pode aparecer depois de outras formas" do
       signature = "(spec identity (-> [Int] Int))"
       definition = "(def identity (fn [x] x))"
 
-      assert_error(signature, "deve preceder imediatamente")
-      assert_error(signature <> " (def x 1) " <> definition, "deve preceder imediatamente")
+      env = checked!(signature)
+      assert %{args: [:Int], result: :Int} = Env.get_module_type(env, {:spec, :identity})
+      assert is_nil(Env.get_var(env, :identity))
+
+      env = checked!(signature <> " (def x 1) " <> definition)
+      assert %{arity: 1, signature: %{args: [:Int], result: :Int}} = Env.get_var(env, :identity)
+      assert_error(signature <> " identity " <> definition, "usado antes da definição")
       assert_error(definition <> " " <> signature, "spec de identity deve vir antes")
+      assert_error(signature <> " " <> signature, "spec duplicada")
+    end
+
+    test "spec de constante verifica a definição posterior" do
+      env = checked!("(spec qty Int) (def unrelated 7) (def qty 42)")
+      assert %{type: :Int} = Env.get_var(env, :qty)
+      assert_error("(spec qty Int) (def qty \"x\")", "valor declarado tem tipo")
     end
 
     test "spec verifica aridade declarada, argumento conhecido e retorno conhecido" do
@@ -295,29 +331,74 @@ defmodule Midfield.TypeCheckerTest do
       )
     end
 
-    test "alias genérico instancia os parâmetros agrupados entre colchetes" do
+    test "alias genérico declara parâmetros em forall e exige aplicação completa" do
       env =
         checked!(
-          "(def-type (Pair [T U]) [T U]) (def-type IntText (Pair Int Str)) " <>
-            "(def-type (Box [T]) {:value T}) (def-type IntBox (Box Int))"
+          "(def-type Pair (forall [T U] [T U])) (def-type IntText (Pair Int Str)) " <>
+            "(def-type Box (forall [T] {:value T})) (def-type IntBox (Box Int))"
         )
 
       assert {:Tuple, [:Int, :Str]} = Env.get_type(env, :IntText)
       assert {:Map, %{value: :Int}} = Env.get_type(env, :IntBox)
 
-      assert_error("(def-type (Pair [T U]) [T U]) (def-type Bad (Pair Int))", "espera 2")
-      assert_error("(def-type (Pair [T T]) [T T])", "tipo já declarado: T")
+      assert_error("(def-type Pair (forall [T U] [T U])) (def-type Bad (Pair Int))", "espera 2")
+      assert_error("(def-type Pair (forall [T U] [T U])) (def-type Bad Pair)", "exige argumentos")
+      assert_error("(def-type Pair (forall [T T] [T T]))", "tipo já declarado: T")
     end
   end
 
   describe "união, interseção e tipos estruturais" do
+    test "typecase refina cada nome local e une os resultados" do
+      source =
+        "(def x (if :true 1 \"a\")) " <>
+          "(def result (typecase x (case Int n (+ n 1)) (case Str s s)))"
+
+      env = checked!(source)
+      assert %{type: {:Union, [:Int, :Str]}} = Env.get_var(env, :result)
+      assert_error(source <> " n", "identificador não declarado: n")
+    end
+
+    test "typecase rejeita falta de cobertura, ramo impossível e valor sem união" do
+      source = "(def x (if :true 1 \"a\")) "
+      assert_error(source <> "(typecase x (case Int n n))", "não cobre todas")
+
+      assert_error(
+        source <> "(typecase x (case Int n n) (case Str s s) (case Float f f))",
+        "ramo impossível"
+      )
+
+      assert_error("(typecase 1 (case Int n n))", "exige uma expressão de tipo união")
+    end
+
+    test "fallback Any conserva o tipo da união no ramo" do
+      source = "(def x (if :true 1 \"a\")) "
+
+      assert_error(
+        source <> "(typecase x (case Int n n) (case Any rest (+ rest 1)))",
+        "argumento de +"
+      )
+
+      checked!(source <> "(typecase x (case Int n n) (case Any rest rest))")
+    end
+
+    test "ramo estrutural é possível quando a união contém uma interseção de mapas" do
+      source = """
+      (def-type AB (& {:a Int} {:b Str}))
+      (spec ab (-> [] AB)) (def ab (fn [] {:a 1 :b "x" :c 2}))
+      (def x (if :true (ab) 1))
+      (typecase x (case {:c Int} with-c :c) (case AB both :ab) (case Int n :int))
+      """
+
+      checked!(source)
+    end
+
     test "spec genérica infere variáveis de tipo e rejeita usos incompatíveis da mesma variável" do
-      source = "(spec first (<> [T U] (-> [T U] T))) (def first (fn [a b] a))"
+      source = "(spec first (forall [T U] (-> [T U] T))) (def first (fn [a b] a))"
       env = checked!(source <> " (def n (first 1 \"x\")) (def s (first \"x\" 1))")
       assert %{type: :Int} = Env.get_var(env, :n)
       assert %{type: :Str} = Env.get_var(env, :s)
 
-      same = "(spec same (<> T (-> [T T] T))) (def same (fn [a b] a))"
+      same = "(spec same (forall T (-> [T T] T))) (def same (fn [a b] a))"
       assert_error(same <> " (same 1 \"x\")", "argumento de same")
     end
 
@@ -453,8 +534,8 @@ defmodule Midfield.TypeCheckerTest do
 
     test "spec genérica com tipos parametrizados aninhados" do
       source = """
-      (def-type (Box [T]) {:value T})
-      (spec make-box (<> [A] (-> [A] (Box A))))
+      (def-type Box (forall [T] {:value T}))
+      (spec make-box (forall [A] (-> [A] (Box A))))
       (def make-box (fn [x] {:value x}))
       (make-box 10)
       """

@@ -10,6 +10,9 @@ defmodule Core.Env do
   defstruct vars: %{},
             defs: %{},
             types: %{},
+            type_bounds: %{},
+            infer_types: nil,
+            infer_parameters: nil,
             macros: %{},
             imports: [],
             aliases: %{},
@@ -68,6 +71,15 @@ defmodule Core.Env do
   def has_type?(env, name), do: not is_nil(resolve(env, :types, name))
   def put_macro(env, name, val), do: put_module_level(env, :macros, name, val)
   def put_type(env, name, val), do: put_module_level(env, :types, name, val)
+
+  def put_type_bound(env, name, bound),
+    do: %{env | type_bounds: Map.put(env.type_bounds, name, bound)}
+
+  def get_type_bound(env, name), do: lookup(env, :type_bounds, name)
+
+  def infer_types?(nil), do: false
+  def infer_types?(%{infer_types: nil, parent: parent}), do: infer_types?(parent)
+  def infer_types?(%{infer_types: value}), do: value
 
   # -- Imports e Aliases
 
