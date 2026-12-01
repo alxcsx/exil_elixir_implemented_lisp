@@ -298,7 +298,7 @@ defmodule PipelineTest do
 
     test "instance-of? with generic def-type" do
       code = """
-      (def-type (Box [T]) {:val T})
+      (def-type Box (forall [T] {:val T}))
       (def b {:val 42})
       (list (instance-of? b (Box Int)) (instance-of? b (Box Str)))
       """
@@ -315,6 +315,108 @@ defmodule PipelineTest do
       """
 
       assert {:ok, [[:is_int, :is_str, :other]], _} = Pipeline.run(code)
+    end
+  end
+
+  describe "typecase" do
+    test "avalia o discriminante uma vez e retorna a última expressão do ramo" do
+      key = :"typecase_once_#{System.unique_integer([:positive])}"
+      Process.put(key, 0)
+      on_exit(fn -> Process.delete(key) end)
+
+      source =
+        "(spec change (-> [Symbol Int] (U Int Str))) " <>
+          "(def change (_ffi :erlang :put 2)) " <>
+          "(typecase (change :#{key} 1) " <>
+          "(case Int n (type-of n) n) (case Str s s))"
+
+      assert {:ok, [0], _} = Pipeline.run(source)
+      assert Process.get(key) == 1
+    end
+
+    test "typecase escolhe o ramo mais restritivo, depois o primeiro em empate" do
+      source = "(def x (if :true {:a 1 :b \"x\"} {:a 2})) "
+
+      assert {:ok, [:narrow], _} =
+               Pipeline.run(
+                 source <>
+                   "(typecase x (case {:a Int} wide :wide) " <>
+                   "(case {:a Int :b Str} narrow :narrow))"
+               )
+
+      assert {:ok, [:first], _} =
+               Pipeline.run(
+                 source <>
+                   "(typecase x (case {:a Int} first :first) (case {:b Str} second :second))"
+               )
+    end
+
+    test "typecase distingue assinaturas de função e instancia função genérica" do
+      source =
+        "(def id (fn [x] x)) " <>
+          "(spec int-id (-> [Int] Int)) (def int-id (fn [x] x)) " <>
+          "(def chosen (if :true id int-id)) "
+
+      assert {:ok, [2], _} =
+               Pipeline.run(
+                 source <>
+                   "(typecase chosen (case (-> [Int] Int) f (f 2)) (case Any other :other))"
+               )
+
+      assert {:error, message} =
+               Pipeline.run(
+                 "(def chosen (if :true (fn [x] 1) (fn [x] 2))) " <>
+                   "(typecase chosen (case (-> [Str] Str) f :bad) (case Any other :ok))"
+               )
+
+      assert message =~ "ramo impossível"
+
+      bounded =
+        "(def doubler (fn [x] (+ x x))) " <>
+          "(spec int-id (-> [Int] Int)) (def int-id (fn [x] x)) " <>
+          "(def chosen (if :true doubler int-id)) "
+
+      assert {:ok, [6], _} =
+               Pipeline.run(
+                 bounded <>
+                   "(typecase chosen (case (-> [Int] Int) f (f 3)) (case Any other :other))"
+               )
+
+      assert {:error, message} =
+               Pipeline.run(
+                 bounded <> "(typecase chosen (case (-> [Str] Str) f :bad) (case Any other :ok))"
+               )
+
+      assert message =~ "ramo impossível"
+    end
+
+    test "type-of preserva a assinatura verificada e FFIs recebem a função Elixir" do
+      source = "(spec id (-> [Int] Int)) (def id (fn [x] x)) "
+
+      assert {:ok, [{:Fn, [:Int], :Int}], _} = Pipeline.run(source <> "(type-of id)")
+      assert {:ok, [true], _} = Pipeline.run(source <> "((_ffi :erlang :is_function 1) id)")
+    end
+
+    test "typecase da lista vazia usa primeiro ramo quando tipos são incomparáveis" do
+      source = """
+      (spec ints (-> [] (List Int))) (def ints (fn [] (list)))
+      (spec strs (-> [] (List Str))) (def strs (fn [] (list)))
+      (def xs (if :true (ints) (strs)))
+      (typecase xs (case (List Str) s :str) (case (List Int) i :int))
+      """
+
+      assert {:ok, [:str], _} = Pipeline.run(source)
+    end
+
+    test "typecase de lista compara assinaturas dos elementos funcionais" do
+      source = """
+      (def id (fn [x] x))
+      (spec mono (-> [Int] Int)) (def mono (fn [x] x))
+      (def xs (if :true (list id) (list mono)))
+      (typecase xs (case (List (-> [Int] Int)) fs :matches) (case Any rest :fallback))
+      """
+
+      assert {:ok, [:matches], _} = Pipeline.run(source)
     end
   end
 

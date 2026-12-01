@@ -44,6 +44,17 @@ defmodule Stdlib.AstTest do
       assert 15 = List.last(results)
     end
 
+    test "nó literal de Int só fornece Int na passagem pela FFI" do
+      source = "(import Ast as ast) (spec f (-> [Int] Int)) (def f (fn [x] x)) "
+
+      assert {:error, message} = Pipeline.run(source <> "(f (ast/int 40))")
+      assert message =~ "argumento de f"
+      assert {:ok, results, _} = Pipeline.run("(import Ast as ast) (+ (ast/int 40) 2)")
+      assert 42 = List.last(results)
+      assert {:error, message} = Pipeline.run("(import Ast as ast) (+ (ast/str \"x\") 2)")
+      assert message =~ "argumento de +"
+    end
+
     test "constructs tuples and maps" do
       code = """
       (import Ast as ast)

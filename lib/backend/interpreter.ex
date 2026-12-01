@@ -10,6 +10,8 @@ defmodule Backend.Interpreter do
   alias Core.AST.{Identifier, List, Literal, Tuple}
   alias Core.Env
   alias Core.RuntimeEnv
+  alias Core.Type
+  alias Core.Type.FunctionValue
 
   @doc "Cria um contexto de execução para o interpretador, referenciando o Prelude."
   def new_context(env \\ nil) do
@@ -128,12 +130,13 @@ defmodule Backend.Interpreter do
 
   defp eval_form(
          :def,
-         %List{elements: [%Identifier{name: :def}, %Identifier{name: name}, expr]},
+         %List{elements: [%Identifier{name: :def}, %Identifier{name: name}, expr], meta: meta},
          env
        ) do
     {val, env1} = eval_def_value(name, expr, env)
-    new_env = RuntimeEnv.put_def(env1, name, val)
-    {val, new_env}
+    value = wrap_callable(val, meta[:function_signature])
+    new_env = RuntimeEnv.put_def(env1, name, value)
+    {value, new_env}
   end
 
   defp eval_form(:def, %List{meta: meta}, _env) do
@@ -143,11 +146,15 @@ defmodule Backend.Interpreter do
 
   defp eval_form(
          :fn,
-         %List{elements: [%Identifier{name: :fn}, %Tuple{elements: params} | body]},
+         %List{
+           elements: [%Identifier{name: :fn}, %Tuple{elements: params, meta: tmeta} | body],
+           meta: meta
+         },
          env
        ) do
-    closure = make_closure(params, body, env)
-    {closure, env}
+    signature = meta[:inferred_signature]
+    closure = make_closure(params, body, env, nil, tmeta[:variadic], signature)
+    {wrap_callable(closure, signature), env}
   end
 
   defp eval_form(:fn, _node, _env) do
@@ -197,8 +204,37 @@ defmodule Backend.Interpreter do
     raise "if espera condição, expressão then e expressão else"
   end
 
-  defp eval_form(:list, %List{elements: [%Identifier{name: :list} | args]}, env) do
-    Enum.map_reduce(args, env, &eval/2)
+  defp eval_form(
+         :typecase,
+         %List{elements: [%Identifier{name: :typecase}, expression | branches]},
+         env
+       ) do
+    {value, next_env} = eval(expression, env)
+
+    matches =
+      Enum.filter(branches, fn
+        %List{elements: [%Identifier{name: :case}, %Literal{type: :Type, value: pattern} | _]} ->
+          typecase_match?(value, pattern)
+      end)
+
+    chosen =
+      Enum.find(matches, fn
+        %List{elements: [_, %Literal{value: pattern} | _]} ->
+          not Enum.any?(matches, fn
+            %List{elements: [_, %Literal{value: other} | _]} ->
+              Type.subtype?(other, pattern) and not Type.subtype?(pattern, other)
+          end)
+      end)
+
+    case chosen do
+      %List{elements: [_, _, %Identifier{name: name} | body]} ->
+        branch_env = RuntimeEnv.new(next_env) |> RuntimeEnv.put_var(name, value)
+        {result, _} = eval_sequence(body, branch_env)
+        {result, next_env}
+
+      nil ->
+        raise "typecase sem ramo aplicável ao valor de tipo #{inspect(Type.of_value(value))}"
+    end
   end
 
   defp eval_form(
@@ -221,7 +257,12 @@ defmodule Backend.Interpreter do
       args =
         if mod == Core.AST,
           do: args,
-          else: Enum.map(args, &unwrap_literal/1)
+          else:
+            Enum.map(args, fn
+              %FunctionValue{} = value when mod == Core.Type and fun == :of_value -> value
+              %FunctionValue{callable: callable} -> callable
+              value -> unwrap_literal(value)
+            end)
 
       apply(mod, fun, args)
     end
@@ -248,32 +289,99 @@ defmodule Backend.Interpreter do
       end)
 
     result = apply_callee(callee, evaluated_args, meta)
-    {result, env2}
+    {wrap_callable(result, signature_from_type(meta[:result_type])), env2}
   end
+
+  defp typecase_match?([], {:List, _}), do: true
+
+  defp typecase_match?(values, {:List, element}) when is_list(values),
+    do: Enum.all?(values, &typecase_match?(&1, element))
+
+  defp typecase_match?(values, {:Tuple, elements}) when is_tuple(values) do
+    tuple_size(values) == length(elements) and
+      values
+      |> :erlang.tuple_to_list()
+      |> Enum.zip(elements)
+      |> Enum.all?(fn {value, type} -> typecase_match?(value, type) end)
+  end
+
+  defp typecase_match?(%FunctionValue{}, {:Map, _}), do: false
+
+  defp typecase_match?(value, {:Map, fields}) when is_map(value) do
+    values = if is_struct(value), do: Map.from_struct(value), else: value
+
+    Enum.all?(fields, fn {key, type} ->
+      case Map.fetch(values, key) do
+        {:ok, field} -> typecase_match?(field, type)
+        :error -> false
+      end
+    end)
+  end
+
+  defp typecase_match?(value, {:Union, members}),
+    do: Enum.any?(members, &typecase_match?(value, &1))
+
+  defp typecase_match?(value, {:Intersection, members}),
+    do: Enum.all?(members, &typecase_match?(value, &1))
+
+  defp typecase_match?(%FunctionValue{signature: signature}, {:Fn, _, _} = pattern),
+    do: Type.function_matches?(signature, pattern)
+
+  defp typecase_match?(%FunctionValue{} = value, pattern),
+    do: Type.subtype?(Type.of_value(value), pattern)
+
+  defp typecase_match?(value, pattern), do: Type.subtype?(Type.of_value(value), pattern)
+
+  defp signature_from_type({:Fn, args, result}), do: %{args: args, result: result}
+  defp signature_from_type(_), do: nil
+
+  defp wrap_callable(%FunctionValue{} = value, _signature), do: value
+
+  defp wrap_callable(value, %{args: _, result: _} = signature) when is_function(value),
+    do: %FunctionValue{callable: value, signature: signature}
+
+  defp wrap_callable(value, _signature), do: value
 
   defp eval_def_value(
          name,
-         %List{elements: [%Identifier{name: :fn}, %Tuple{elements: params} | body]},
+         %List{
+           elements: [%Identifier{name: :fn}, %Tuple{elements: params, meta: tmeta} | body],
+           meta: meta
+         },
          env
        ) do
-    closure = make_closure(params, body, env, name)
+    closure = make_closure(params, body, env, name, tmeta[:variadic], meta[:inferred_signature])
     {closure, env}
   end
 
   defp eval_def_value(_name, expr, env), do: eval(expr, env)
 
-  defp make_closure(params, body, env, fn_name \\ nil) do
+  defp make_closure(params, body, env, fn_name, variadic_fixed, signature) do
     param_names = Enum.map(params, & &1.name)
     arity = length(param_names)
 
     fn call_args ->
-      if length(call_args) != arity do
-        raise "aridade incorreta: esperado #{arity}, recebido #{length(call_args)}"
-      end
+      arguments =
+        case variadic_fixed do
+          nil ->
+            if length(call_args) != arity do
+              raise "aridade incorreta: esperado #{arity}, recebido #{length(call_args)}"
+            end
+
+            call_args
+
+          fixed_count ->
+            if length(call_args) < fixed_count do
+              raise "aridade incorreta: esperado ao menos #{fixed_count}, recebido #{length(call_args)}"
+            end
+
+            {fixed, rest} = Enum.split(call_args, fixed_count)
+            fixed ++ [rest]
+        end
 
       bindings =
         param_names
-        |> Enum.zip(call_args)
+        |> Enum.zip(arguments)
         |> Map.new()
 
       fn_env =
@@ -281,8 +389,8 @@ defmodule Backend.Interpreter do
         |> RuntimeEnv.put_vars(bindings)
         |> then(fn current_env ->
           if fn_name do
-            self_fn = make_closure(params, body, env, fn_name)
-            RuntimeEnv.put_def(current_env, fn_name, self_fn)
+            self_fn = make_closure(params, body, env, fn_name, variadic_fixed, signature)
+            RuntimeEnv.put_def(current_env, fn_name, wrap_callable(self_fn, signature))
           else
             current_env
           end
@@ -292,6 +400,9 @@ defmodule Backend.Interpreter do
       res
     end
   end
+
+  defp apply_callee(%FunctionValue{callable: callable}, args, meta),
+    do: apply_callee(callable, args, meta)
 
   defp apply_callee(callee, evaluated_args, meta) when is_function(callee) do
     cond do

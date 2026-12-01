@@ -236,22 +236,11 @@ defmodule Midfield.MacroExpander do
   end
 
   defp expand_macro_body(
-         %List{elements: [%Identifier{name: fn_name} = head | args], meta: meta} = node,
+         %List{elements: [%Identifier{} = head | args]} = node,
          env
        ) do
     expanded_args = Enum.map(args, &expand_macro_body(&1, env))
-
-    packed_args =
-      case Env.get_var(env, fn_name) do
-        %{arity: {:at_least, fixed_count}} when length(expanded_args) >= fixed_count ->
-          {fixed, rest} = Enum.split(expanded_args, fixed_count)
-          fixed ++ [make_list(rest, meta)]
-
-        _ ->
-          expanded_args
-      end
-
-    %List{node | elements: [head | packed_args]}
+    %List{node | elements: [head | expanded_args]}
   end
 
   defp expand_macro_body(%List{elements: elements} = node, env) do
@@ -387,7 +376,17 @@ defmodule Midfield.MacroExpander do
   end
 
   defp make_list(elements, meta \\ %{}) do
-    %List{elements: [%Identifier{name: :list} | elements], meta: meta}
+    tuple_to_list = %List{
+      elements: [
+        %Identifier{name: :_ffi},
+        %Literal{type: :Key, value: :erlang},
+        %Literal{type: :Key, value: :tuple_to_list},
+        %Literal{type: :Int, value: 1}
+      ],
+      meta: meta
+    }
+
+    %List{elements: [tuple_to_list, %Tuple{elements: elements, meta: meta}], meta: meta}
   end
 
   defp parse_macro_params!(%Tuple{elements: parameters}, meta) do

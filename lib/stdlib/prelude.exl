@@ -2,13 +2,15 @@
   (def-type Bool (U :true :false))
   (def-type Num (U Int Float))
 
-  (spec + (-> [Num Num] Num))
+  (def list (fn [| xs] xs))
+
+  (spec + (forall [(A Num)] (-> [A A] A)))
   (def + (_ffi :erlang :+ 2))
 
-  (spec - (-> [Num Num] Num))
+  (spec - (forall [(A Num)] (-> [A A] A)))
   (def - (_ffi :erlang :- 2))
 
-  (spec * (-> [Num Num] Num))
+  (spec * (forall [(A Num)] (-> [A A] A)))
   (def * (_ffi :erlang :* 2))
 
   (spec / (-> [Int Int] Int))
