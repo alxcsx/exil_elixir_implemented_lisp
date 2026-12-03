@@ -1,12 +1,14 @@
 defmodule Midfield.Binding do
   @moduledoc false
 
+  import Midfield.Diagnostic, only: [error: 2]
+
   alias Core.AST
   alias Core.AST.{Identifier, List, Tuple}
   alias Core.Env
   alias Core.Infer
   alias Core.Type
-  alias Midfield.{TypeChecker, TypeParser}
+  alias Midfield.{Language, TypeParser}
 
   @unknown_binding %{type: :Unknown, arity: :unknown}
 
@@ -49,7 +51,7 @@ defmodule Midfield.Binding do
 
       {non_id, _binding}, _acc ->
         meta = if is_struct(non_id) and is_map(non_id.meta), do: non_id.meta, else: %{}
-        {:halt, TypeChecker.error("parâmetros devem ser identificadores", meta)}
+        {:halt, error("parâmetros devem ser identificadores", meta)}
     end)
   end
 
@@ -58,14 +60,14 @@ defmodule Midfield.Binding do
       name == :Any ->
         TypeParser.removed_any(meta)
 
-      name in TypeChecker.reserved_names() ->
-        TypeChecker.error("identificador reservado #{name}", meta)
+      name in Language.reserved_names() ->
+        error("identificador reservado #{name}", meta)
 
       Map.has_key?(env.vars, name) ->
-        TypeChecker.error("declaração duplicada de #{name}", meta)
+        error("declaração duplicada de #{name}", meta)
 
       Env.has_type?(env, name) ->
-        TypeChecker.error("nome de variável coincide com tipo: #{name}", meta)
+        error("nome de variável coincide com tipo: #{name}", meta)
 
       true ->
         {:ok, Env.put_var(env, name, binding)}
@@ -381,7 +383,7 @@ defmodule Midfield.Binding do
         :ok
 
       {:error, {a, b}} ->
-        TypeChecker.error(
+        error(
           "definição recursiva incompatível: #{Type.format(a)} não é subtipo de #{Type.format(b)}",
           meta
         )
@@ -405,7 +407,7 @@ defmodule Midfield.Binding do
 
   def invalid_ffi(name, meta),
     do:
-      TypeChecker.error(
+      error(
         "forma #{name} inválida: esperado módulo, função e aridade não negativa",
         meta
       )

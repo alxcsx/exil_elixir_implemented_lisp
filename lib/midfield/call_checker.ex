@@ -1,6 +1,8 @@
 defmodule Midfield.CallChecker do
   @moduledoc false
 
+  import Midfield.Diagnostic, only: [error: 2]
+
   alias Core.AST
   alias Core.AST.{Identifier, List}
   alias Core.Env
@@ -25,7 +27,7 @@ defmodule Midfield.CallChecker do
                    Map.get(signature, :generic_variables, []),
                    :positive
                  ) do
-                TypeChecker.error(
+                error(
                   "variável de tipo sem solução no retorno de #{call_name(head)}",
                   meta
                 )
@@ -38,7 +40,7 @@ defmodule Midfield.CallChecker do
               end
 
             {:error, {actual, required, detail}} ->
-              TypeChecker.error(argument_error(head, actual, required, detail), meta)
+              error(argument_error(head, actual, required, detail), meta)
           end
 
         _ ->
@@ -61,7 +63,7 @@ defmodule Midfield.CallChecker do
                    }, env}
 
                 {:error, {a, b}} ->
-                  TypeChecker.error(
+                  error(
                     "tipos incompatíveis #{Type.format(a)} e #{Type.format(b)}",
                     meta
                   )
@@ -96,7 +98,7 @@ defmodule Midfield.CallChecker do
             {:ok, %List{node | elements: [checked_head | checked_args], meta: new_meta}, env}
 
           {:error, {a, b}} ->
-            TypeChecker.error("tipos incompatíveis #{Type.format(a)} e #{Type.format(b)}", meta)
+            error("tipos incompatíveis #{Type.format(a)} e #{Type.format(b)}", meta)
 
           {:error, message} ->
             {:error, message}
@@ -162,14 +164,14 @@ defmodule Midfield.CallChecker do
           end
 
         {:error, {actual, required, detail}} ->
-          TypeChecker.error(
+          error(
             argument_error(head, actual, required, detail) <>
               " (argumentos incompatíveis com um membro da união)",
             meta
           )
       end
     else
-      TypeChecker.error("valor não pode ser chamado: membros ou aridades incompatíveis", meta)
+      error("valor não pode ser chamado: membros ou aridades incompatíveis", meta)
     end
   end
 
@@ -215,17 +217,17 @@ defmodule Midfield.CallChecker do
             checked_call(node, checked_head, checked_args, signature.result, env)
 
           [] when gradual ->
-            TypeChecker.error("argumentos incompatíveis com a sobrecarga", meta)
+            error("argumentos incompatíveis com a sobrecarga", meta)
 
           [] ->
             case covered_overload_result(checked_args, members, env, meta) do
               {:ok, result} -> checked_call(node, checked_head, checked_args, result, env)
-              :error -> TypeChecker.error("argumentos incompatíveis com a sobrecarga", meta)
+              :error -> error("argumentos incompatíveis com a sobrecarga", meta)
             end
         end
       end
     else
-      TypeChecker.error("valor não pode ser chamado: membros ou aridades incompatíveis", meta)
+      error("valor não pode ser chamado: membros ou aridades incompatíveis", meta)
     end
   end
 
@@ -321,7 +323,7 @@ defmodule Midfield.CallChecker do
         end
 
       _ ->
-        TypeChecker.error("predicado de tipo espera um descritor de tipo", node.meta)
+        error("predicado de tipo espera um descritor de tipo", node.meta)
     end
   end
 
@@ -330,7 +332,7 @@ defmodule Midfield.CallChecker do
   def testable_type(type, meta) do
     case Type.testable(type) do
       {:ok, pattern} -> {:ok, pattern}
-      :error -> TypeChecker.error("tipo não testável: #{Type.format(type)}", meta)
+      :error -> error("tipo não testável: #{Type.format(type)}", meta)
     end
   end
 
@@ -454,10 +456,10 @@ defmodule Midfield.CallChecker do
   defp check_arity(%Identifier{name: name}, actual, env, meta) do
     case Binding.forward_binding(env, name) || Env.get_var(env, name) do
       %{arity: expected} when is_integer(expected) and expected != actual ->
-        TypeChecker.error("#{name} espera #{expected} argumento(s), recebeu #{actual}", meta)
+        error("#{name} espera #{expected} argumento(s), recebeu #{actual}", meta)
 
       %{arity: {:at_least, minimum}} when actual < minimum ->
-        TypeChecker.error(
+        error(
           "#{name} espera ao menos #{minimum} argumento(s), recebeu #{actual}",
           meta
         )
@@ -470,13 +472,13 @@ defmodule Midfield.CallChecker do
   defp check_arity(%List{} = function, actual, env, meta) do
     case Binding.binding_for(function, env) do
       %{arity: expected} when is_integer(expected) and expected != actual ->
-        TypeChecker.error(
+        error(
           "função anônima espera #{expected} argumento(s), recebeu #{actual}",
           meta
         )
 
       %{arity: {:at_least, minimum}} when actual < minimum ->
-        TypeChecker.error(
+        error(
           "função anônima espera ao menos #{minimum} argumento(s), recebeu #{actual}",
           meta
         )
@@ -500,10 +502,10 @@ defmodule Midfield.CallChecker do
         :ok
 
       %{type: type} ->
-        TypeChecker.error("valor do tipo #{Type.format(type)} não pode ser chamado", meta)
+        error("valor do tipo #{Type.format(type)} não pode ser chamado", meta)
 
       _ ->
-        TypeChecker.error("valor sem tipo de função não pode ser chamado", meta)
+        error("valor sem tipo de função não pode ser chamado", meta)
     end
   end
 end

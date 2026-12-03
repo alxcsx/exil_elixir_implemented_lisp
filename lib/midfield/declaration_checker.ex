@@ -1,6 +1,8 @@
 defmodule Midfield.DeclarationChecker do
   @moduledoc false
 
+  import Midfield.Diagnostic, only: [error: 2]
+
   alias Core.AST.{Identifier, List, Tuple}
   alias Core.Env
   alias Core.Infer
@@ -99,7 +101,7 @@ defmodule Midfield.DeclarationChecker do
         {:ok, value, env}
 
       {:ok, _, _, _} ->
-        TypeChecker.error(
+        error(
           "quantidade de parâmetros não corresponde à aridade do #{public_name}",
           meta
         )
@@ -125,7 +127,7 @@ defmodule Midfield.DeclarationChecker do
          meta
        )
        when name in [:_ffi, :_unsafe_ffi],
-       do: TypeChecker.error("spec de FFI exige uma assinatura de função", meta)
+       do: error("spec de FFI exige uma assinatura de função", meta)
 
   defp check_declared_value(
          %List{
@@ -139,7 +141,7 @@ defmodule Midfield.DeclarationChecker do
          meta
        ) do
     if tmeta[:variadic] || length(params) != length(argument_types) do
-      TypeChecker.error("quantidade de parâmetros não corresponde à spec", meta)
+      error("quantidade de parâmetros não corresponde à spec", meta)
     else
       with {:ok, fn_env} <- Binding.bind_fn_params(tup, Env.new(env), argument_types),
            fn_env =
@@ -177,7 +179,7 @@ defmodule Midfield.DeclarationChecker do
 
       if Gradual.gradual?(actual) and Gradual.constrain(actual, expected) == :ok,
         do: {:ok, Gradual.narrow(checked, actual, expected), env},
-        else: TypeChecker.error("spec de função requer um valor fn", meta)
+        else: error("spec de função requer um valor fn", meta)
     end
   end
 
@@ -227,7 +229,7 @@ defmodule Midfield.DeclarationChecker do
            TypeParser.bounded_subtype?(actual, expected, env),
          do: {:ok, Gradual.narrow(rewritten, actual, expected), env},
          else:
-           TypeChecker.error(
+           error(
              "valor declarado tem tipo #{Type.format(actual)}, esperado #{Type.format(expected)}",
              meta
            )
@@ -257,7 +259,7 @@ defmodule Midfield.DeclarationChecker do
          TypeParser.bounded_subtype?(actual, expected, env),
        do: {:ok, narrow_body_result(body, actual, expected)},
        else:
-         TypeChecker.error(
+         error(
            "retorno da função tem tipo #{Type.format(actual)}, esperado #{Type.format(expected)}",
            meta
          )

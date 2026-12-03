@@ -1,32 +1,28 @@
 defmodule Midfield.TypeChecker do
   @moduledoc "Valida identificadores, aridades e assinaturas de funções na AST expandida."
 
+  import Midfield.Diagnostic, only: [error: 2]
+
   alias Core.AST
   alias Core.AST.{Identifier, List, Tuple}
   alias Core.Env
   alias Core.Infer
   alias Core.Type
-  alias Midfield.{Binding, CallChecker, DeclarationChecker, DefinitionReadiness, TypeParser}
 
-  @compiler_keywords [:"def-macro", :"def-module", :unquote, :"unquote-splicing", :quote]
-  @special_forms [
-    :"<:",
-    :def,
-    :fn,
-    :let,
-    :if,
-    :_type,
-    :spec,
-    :"def-type",
-    :_ffi,
-    :_unsafe_ffi,
-    :"Type/prev"
-  ]
-  @primitive_types Type.primitive_types()
-  @type_operators [:U, :&]
-  @reserved_names @compiler_keywords ++ @special_forms ++ @primitive_types ++ @type_operators
+  alias Midfield.{
+    Binding,
+    CallChecker,
+    DeclarationChecker,
+    DefinitionReadiness,
+    Diagnostic,
+    Language,
+    TypeParser
+  }
 
-  def reserved_names, do: @reserved_names
+  @special_forms Language.special_forms()
+  @primitive_types Language.primitive_types()
+  @type_operators Language.type_operators()
+  @reserved_names Language.reserved_names()
 
   defdelegate collect_forward_signatures(forms, env), to: DeclarationChecker
   defdelegate prepare_declaration(form, env), to: DeclarationChecker
@@ -38,7 +34,7 @@ defmodule Midfield.TypeChecker do
       {:ok, %AST.Module{module | body: Enum.map(checked_forms, &runtime_signature/1)},
        %{checked_env | forward_signatures: env.forward_signatures}}
     else
-      {:error, message} -> {:error, with_file(message, env)}
+      {:error, message} -> {:error, Diagnostic.with_file(message, env)}
     end
   end
 
@@ -46,7 +42,7 @@ defmodule Midfield.TypeChecker do
     with {:ok, rewritten, checked_env} <- check_module_form(ast, env) do
       {:ok, runtime_signature(rewritten), checked_env}
     else
-      {:error, message} -> {:error, with_file(message, env)}
+      {:error, message} -> {:error, Diagnostic.with_file(message, env)}
     end
   end
 
@@ -100,9 +96,6 @@ defmodule Midfield.TypeChecker do
       {:ok, Enum.map(checked, &runtime_signature/1)}
     end
   end
-
-  defp with_file(message, %{file: nil}), do: message
-  defp with_file(message, %{file: file}), do: "#{file}: #{message}"
 
   defp check_module_forms([], env), do: {:ok, [], env}
 
@@ -688,12 +681,4 @@ defmodule Midfield.TypeChecker do
   end
 
   defp continuation_env(_, env), do: env
-
-  def error(message, meta) when is_map(meta),
-    do:
-      {:error,
-       "#{message} na linha #{Map.get(meta, :line, "?")}" <>
-         if(meta[:macro], do: " (na expansão de #{meta[:macro]})", else: "")}
-
-  def error(message, _meta), do: {:error, message}
 end
