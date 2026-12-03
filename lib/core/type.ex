@@ -388,7 +388,10 @@ defmodule Core.Type do
     do: {:Intersection, [:Dynamic, arity_check]}
 
   defp refine(:Dynamic, {:Rec, _, _} = pattern, _seen), do: pattern
-  defp refine(:Dynamic, {:Union, patterns}, seen), do: union(Enum.map(patterns, &refine(:Dynamic, &1, seen)))
+
+  defp refine(:Dynamic, {:Union, patterns}, seen),
+    do: union(Enum.map(patterns, &refine(:Dynamic, &1, seen)))
+
   defp refine(:Dynamic, pattern, _seen), do: refine_dynamic_members(pattern)
   defp refine({:infer, _}, pattern, _seen), do: pattern
 

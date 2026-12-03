@@ -149,15 +149,15 @@ defmodule Core.TypeTest do
 
     test "subtipagem, consistência e inferência com tipos recursivos" do
       k1 = {:IntList, 1}
-      int_list = {:Rec, k1, {:Union, [{:Symbol, :nil}, {:Tuple, [:Int, {:Self, k1}]}]}}
+      int_list = {:Rec, k1, {:Union, [{:Symbol, nil}, {:Tuple, [:Int, {:Self, k1}]}]}}
 
       k2 = {:NumList, 2}
 
       num_list =
-        {:Rec, k2, {:Union, [{:Symbol, :nil}, {:Tuple, [{:Union, [:Int, :Float]}, {:Self, k2}]}]}}
+        {:Rec, k2, {:Union, [{:Symbol, nil}, {:Tuple, [{:Union, [:Int, :Float]}, {:Self, k2}]}]}}
 
       k3 = {:StrList, 3}
-      str_list = {:Rec, k3, {:Union, [{:Symbol, :nil}, {:Tuple, [:Str, {:Self, k3}]}]}}
+      str_list = {:Rec, k3, {:Union, [{:Symbol, nil}, {:Tuple, [:Str, {:Self, k3}]}]}}
 
       k4 = {:UnfoldedIntList, 4}
 
@@ -165,18 +165,19 @@ defmodule Core.TypeTest do
         {:Rec, k4,
          {:Union,
           [
-            {:Symbol, :nil},
-            {:Tuple, [:Int, {:Union, [{:Symbol, :nil}, {:Tuple, [:Int, {:Self, k4}]}]}]}
+            {:Symbol, nil},
+            {:Tuple, [:Int, {:Union, [{:Symbol, nil}, {:Tuple, [:Int, {:Self, k4}]}]}]}
           ]}}
 
       kt = {:Tree, 5}
 
       tree =
         {:Rec, kt,
-         {:Union, [{:Symbol, :leaf}, {:Map, %{value: :Int, left: {:Self, kt}, right: {:Self, kt}}}]}}
+         {:Union,
+          [{:Symbol, :leaf}, {:Map, %{value: :Int, left: {:Self, kt}, right: {:Self, kt}}}]}}
 
-      assert Type.subtype?({:Symbol, :nil}, int_list)
-      assert Type.subtype?({:Tuple, [:Int, {:Symbol, :nil}]}, int_list)
+      assert Type.subtype?({:Symbol, nil}, int_list)
+      assert Type.subtype?({:Tuple, [:Int, {:Symbol, nil}]}, int_list)
       assert Type.subtype?(int_list, num_list)
       assert Type.subtype?(int_list, equiv_int_list)
       assert Type.subtype?(equiv_int_list, int_list)
@@ -197,9 +198,9 @@ defmodule Core.TypeTest do
       assert {:ok, ^int_list} = Type.testable(int_list)
       assert {:ok, {:Union, [:Int, :Str]}} = Type.testable({:Union, [:Int, :Str]})
       assert :error = Type.testable({:Union, [:Int, :Unknown]})
-      assert Type.refine(int_list, {:Symbol, :nil}) == {:Symbol, :nil}
-      assert Type.subtract(int_list, {:Symbol, :nil}) == {:Tuple, [:Int, int_list]}
-      assert Type.join({:Symbol, :nil}, int_list) == int_list
+      assert Type.refine(int_list, {:Symbol, nil}) == {:Symbol, nil}
+      assert Type.subtract(int_list, {:Symbol, nil}) == {:Tuple, [:Int, int_list]}
+      assert Type.join({:Symbol, nil}, int_list) == int_list
     end
   end
 

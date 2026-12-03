@@ -787,6 +787,7 @@ defmodule Midfield.TypeCheckerTest do
         "argumento de g tem tipo Str, esperado Int"
       )
     end
+
     test "tipos recursivos aceitam definições contrativas, genéricas e formatam pelo nome" do
       env =
         checked!("""

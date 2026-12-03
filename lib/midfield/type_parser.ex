@@ -209,7 +209,10 @@ defmodule Midfield.TypeParser do
   end
 
   def parse_type_definition(
-        %List{elements: [%Identifier{name: :forall}, %Tuple{elements: parameters}, body], meta: meta},
+        %List{
+          elements: [%Identifier{name: :forall}, %Tuple{elements: parameters}, body],
+          meta: meta
+        },
         env
       ) do
     with {:ok, type_env, names} <- bind_forall_parameters(parameters, Env.new(env)) do
@@ -302,11 +305,20 @@ defmodule Midfield.TypeParser do
 
   def parse_type(%Identifier{name: name, meta: meta}, env) do
     case Env.get_type(env, name) do
-      nil -> TypeChecker.error("tipo não declarado: #{name}", meta)
-      {:self_type, _name, key, []} -> {:ok, {:Self, key}}
-      {:self_type, name, _key, _params} -> TypeChecker.error("tipo genérico #{name} exige argumentos", meta)
-      %{params: _} -> TypeChecker.error("tipo genérico #{name} exige argumentos", meta)
-      type -> {:ok, type}
+      nil ->
+        TypeChecker.error("tipo não declarado: #{name}", meta)
+
+      {:self_type, _name, key, []} ->
+        {:ok, {:Self, key}}
+
+      {:self_type, name, _key, _params} ->
+        TypeChecker.error("tipo genérico #{name} exige argumentos", meta)
+
+      %{params: _} ->
+        TypeChecker.error("tipo genérico #{name} exige argumentos", meta)
+
+      type ->
+        {:ok, type}
     end
   end
 
