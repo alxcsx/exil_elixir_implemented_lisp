@@ -50,7 +50,7 @@ defmodule Midfield.Check.Inference.Calls.NarrowingTest do
 
       assert_error(
         """
-        (spec f (-> [Dynamic] Int))
+        (spec f (-> [Unknown] Int))
         (def f (fn [x] (if (is? x (U Int Unknown)) 1 0)))
         """,
         "tipo não testável"
@@ -78,10 +78,41 @@ defmodule Midfield.Check.Inference.Calls.NarrowingTest do
       assert {:ok, [false], _} =
                Pipeline.run("""
                (def-type IntList (U :nil [Int IntList]))
-               (spec check-list (-> [Dynamic] Bool))
+               (spec check-list (-> [Unknown] Bool))
                (def check-list (fn [x] (is? x IntList)))
                (check-list [1 ["bad" :nil]])
                """)
     end
+  end
+
+  test "Unknown exige estreitamento antes de uma operação concreta" do
+    assert {:error, message} =
+             Pipeline.run("(spec x Unknown) (def x 4) (/ x 2)")
+
+    assert message =~ "tem tipo Unknown, esperado Int"
+
+    assert {:ok, [{true, 2}], _} =
+             Pipeline.run("""
+             (spec x Unknown)
+             (def x 4)
+             [(== x 4) (if (is? x Int) (/ x 2) 0)]
+             """)
+  end
+
+  test "is? testa tipos compostos e distingue nós da AST de valores literais" do
+    assert {:ok, [_, {true, true, true, true, false}], _} =
+             Pipeline.run("""
+             (import Ast as ast)
+             [(is? (list 1 2) (List Int))
+              (is? [1 "a"] [Int Str])
+              (is? {:v :ok} {:v :ok})
+              (is? (fn [x] x) (-> [Int] Str))
+              (is? (ast/int 3) Int)]
+             """)
+
+    assert {:error, message} =
+             Pipeline.run("(spec fingir (-> [Unknown Unknown] (Narrows 0 1)))")
+
+    assert message =~ "assinatura de predicado inválida ou fora do Prelude"
   end
 end

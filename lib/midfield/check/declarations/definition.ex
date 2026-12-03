@@ -6,7 +6,6 @@ defmodule Midfield.Check.Declarations.Definition do
   alias Core.AST.{Identifier, List, Tuple}
   alias Core.{Env, Infer, Type}
   alias Midfield.Check.Annotations.TypeParser
-  alias Midfield.Check.Gradual.Gradual
   alias Midfield.Check.Inference.Bindings.Binding
   alias Midfield.Check.TypeChecker
   alias Midfield.Constants.Language
@@ -62,17 +61,8 @@ defmodule Midfield.Check.Declarations.Definition do
        ),
        do: check_declared_fn(node, env, signature, meta)
 
-  defp check_declared_value(value, env, %{args: args, result: result}, meta) do
-    expected = {:Fn, args, result}
-
-    with {:ok, checked, _} <- TypeChecker.check(value, env, :expression) do
-      actual = Binding.binding_for(checked, env).type
-
-      if Gradual.gradual?(actual) and Gradual.constrain(actual, expected) == :ok,
-        do: {:ok, Gradual.narrow(checked, actual, expected), env},
-        else: error("spec de função requer um valor fn", meta)
-    end
-  end
+  defp check_declared_value(_value, _env, %{args: _, result: _}, meta),
+    do: error("spec de função requer um valor fn", meta)
 
   defp check_declared_value(value, env, expected, meta),
     do: check_declared_expression(value, env, expected, meta)
@@ -133,9 +123,8 @@ defmodule Midfield.Check.Declarations.Definition do
              Infer.with_rigid_bounds(Map.get(signature, :bounds, %{}), fn ->
                with {:ok, checked_body, checked_env} <-
                       check_declared_body(body, fn_env, result_type),
-                    {:ok, narrowed_body} <-
-                      check_result_type(checked_body, checked_env, result_type, meta) do
-                 {:ok, narrowed_body}
+                    :ok <- check_result_type(checked_body, checked_env, result_type, meta) do
+                 {:ok, checked_body}
                end
              end) do
         {:ok,
@@ -187,9 +176,9 @@ defmodule Midfield.Check.Declarations.Definition do
     with {:ok, rewritten, _} <- TypeChecker.check(value, env, :expression) do
       actual = rewritten |> Binding.binding_for(env) |> Map.fetch!(:type)
 
-      if Gradual.constrain(actual, expected) == :ok or
+      if Infer.constrain(actual, expected) == :ok or
            TypeParser.bounded_subtype?(actual, expected, env),
-         do: {:ok, Gradual.narrow(rewritten, actual, expected), env},
+         do: {:ok, rewritten, env},
          else:
            error(
              "valor declarado tem tipo #{Type.format(actual)}, esperado #{Type.format(expected)}",
@@ -217,19 +206,13 @@ defmodule Midfield.Check.Declarations.Definition do
   defp check_result_type(body, env, expected, meta) do
     actual = body |> Elixir.List.last() |> Binding.binding_for(env) |> Map.fetch!(:type)
 
-    if Gradual.constrain(actual, expected) == :ok or
+    if Infer.constrain(actual, expected) == :ok or
          TypeParser.bounded_subtype?(actual, expected, env),
-       do: {:ok, narrow_body_result(body, actual, expected)},
+       do: :ok,
        else:
          error(
            "retorno da função tem tipo #{Type.format(actual)}, esperado #{Type.format(expected)}",
            meta
          )
-  end
-
-  defp narrow_body_result([], _, _), do: []
-
-  defp narrow_body_result(body, actual, expected) do
-    Elixir.List.update_at(body, -1, &Gradual.narrow(&1, actual, expected))
   end
 end

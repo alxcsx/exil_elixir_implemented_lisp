@@ -23,30 +23,15 @@ defmodule Midfield.Check.Inference.Calls.Union do
   end
 
   defp call_union(node, head, checked_head, args, members, env, meta) do
-    dynamic = :Dynamic in members
-    concrete = Enum.reject(members, &(&1 == :Dynamic))
     actual = Enum.map(args, &Binding.binding_for(&1, env).type)
 
-    if Enum.all?(concrete, &match?({:Fn, params, _} when length(params) == length(args), &1)) do
-      pairs = Enum.flat_map(concrete, fn {:Fn, params, _} -> Enum.zip(actual, params) end)
+    if Enum.all?(members, &match?({:Fn, params, _} when length(params) == length(args), &1)) do
+      pairs = Enum.flat_map(members, fn {:Fn, params, _} -> Enum.zip(actual, params) end)
 
       case Arguments.constrain_arguments(pairs, meta) do
         :ok ->
-          targets =
-            Enum.reduce(concrete, Elixir.List.duplicate(:Unknown, length(args)), fn {:Fn, params,
-                                                                                     _},
-                                                                                    acc ->
-              Enum.zip_with(acc, params, &Type.meet/2)
-            end)
-
-          narrowed_args = Arguments.narrow_call_arguments(args, targets, %{}, env, %{})
-
-          if dynamic do
-            Arguments.check_dynamic_call(node, checked_head, narrowed_args, env)
-          else
-            result = Type.union(Enum.map(concrete, fn {:Fn, _, result} -> result end))
-            Arguments.checked_call(node, checked_head, narrowed_args, result, env)
-          end
+          result = Type.union(Enum.map(members, fn {:Fn, _, result} -> result end))
+          Arguments.checked_call(node, checked_head, args, result, env)
 
         {:error, {actual, required, detail}} ->
           error(

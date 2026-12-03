@@ -1,17 +1,16 @@
-;; Unknown exige um teste; Dynamic autoriza conversões verificadas.
+;; Use is? ou type-case para estreitar Unknown.
 (spec external Unknown)
 (def external ((_ffi :erlang :byte_size 1) "Exil"))
 
-(spec value Dynamic)
+(spec value Unknown)
 (def value 6)
 
 (spec increment (-> [Int] Int))
 (def increment (fn [n] (+ n 1)))
 
-(spec function Dynamic)
 (def function increment)
 
 [(type-case external (case Int n (increment n)) (else 0))
- (increment value)
+ (if (is? value Int) (increment value) 0)
  (function 10)
  (if (is? value Int) (+ value 1) 0)]

@@ -11,6 +11,8 @@ defmodule Midfield.Check.Inference.Forms.Def do
   alias Midfield.Check.Inference.Bindings.Binding
   alias Midfield.Constants.Language
 
+  @removed_types Language.removed_types()
+
   @reserved_names Language.reserved_names()
 
   def check_def(
@@ -19,8 +21,8 @@ defmodule Midfield.Check.Inference.Forms.Def do
         :module
       ) do
     cond do
-      name.name == :Any ->
-        TypeParser.removed_any(name.meta)
+      name.name in @removed_types ->
+        TypeParser.removed_type(name.name, name.meta)
 
       name.name in @reserved_names ->
         error("identificador reservado #{name.name}", name.meta)

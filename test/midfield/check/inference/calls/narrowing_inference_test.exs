@@ -1,4 +1,4 @@
-defmodule Midfield.Check.Gradual.NarrowingInferenceTest do
+defmodule Midfield.Check.Inference.Calls.NarrowingInferenceTest do
   use ExUnit.Case, async: true
 
   alias Core.Type
@@ -42,22 +42,6 @@ defmodule Midfield.Check.Gradual.NarrowingInferenceTest do
     assert inspect(value) == "#Função<(-> [(U Int Str)] Int)>"
   end
 
-  test "a Dynamic callable narrowed by arity still checks its arguments" do
-    source = """
-    (spec f Dynamic)
-    (def f (fn [n] (/ n 2)))
-    """
-
-    assert {:ok, [3], _} =
-             Pipeline.run(source <> "(if (is? f (-> [Int] Int)) (f 6) 0)")
-
-    assert {:error, message} =
-             Pipeline.run(source <> ~S|(if (is? f (-> [Int] Int)) (f "text") 0)|)
-
-    assert message =~ ~s(esperado Int, recebido "text")
-    assert message =~ "erro de conversão"
-  end
-
   test "annotated functions can refer to each other and to their lexical module" do
     assert {:ok, [true], _} =
              Pipeline.run("""
@@ -73,25 +57,6 @@ defmodule Midfield.Check.Gradual.NarrowingInferenceTest do
              Pipeline.run("(spec f (-> [] Int)) (f) (def f (fn [] 1))")
 
     assert message =~ "usado antes da definição"
-  end
-
-  test "a function spec narrows a Dynamic value and checks its return" do
-    source = """
-    (spec source Dynamic)
-    (def source (fn [n] n))
-    (spec f (-> [Int] Int))
-    (def f source)
-    """
-
-    assert {:ok, [3], _} = Pipeline.run(source <> "(f 3)")
-
-    assert {:error, message} =
-             source
-             |> String.replace("(fn [n] n)", ~S|(fn [n] "text")|)
-             |> Kernel.<>("(f 3)")
-             |> Pipeline.run()
-
-    assert message =~ ~s(esperado Int, recebido "text")
   end
 
   test "display flattens unions and omits open links in intersections with a known bound" do

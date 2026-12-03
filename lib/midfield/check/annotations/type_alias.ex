@@ -8,6 +8,8 @@ defmodule Midfield.Check.Annotations.TypeAlias do
   alias Midfield.Check.Annotations.{SignatureParser, TypeParser}
   alias Midfield.Constants.Language
 
+  @removed_types Language.removed_types()
+
   def parse_type_definition(
         %List{
           elements: [%Identifier{name: :forall}, %Tuple{elements: parameters}, body],
@@ -153,8 +155,8 @@ defmodule Midfield.Check.Annotations.TypeAlias do
 
   def check_type_name(%Identifier{name: name, meta: meta}, env) do
     cond do
-      name == :Any ->
-        TypeParser.removed_any(meta)
+      name in @removed_types ->
+        TypeParser.removed_type(name, meta)
 
       name in Language.reserved_names() ->
         error("nome de tipo reservado: #{name}", meta)

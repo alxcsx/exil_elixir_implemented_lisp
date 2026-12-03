@@ -91,7 +91,7 @@ defmodule Midfield.Check.Inference.Calls.OverloadTest do
       assert_error(bad, "argumentos incompatíveis com a sobrecarga")
     end
 
-    test "sobrecarga estática com múltiplos candidatos escolhe o primeiro sem cast gradual" do
+    test "sobrecarga estática com múltiplos candidatos escolhe o primeiro" do
       source = """
       (spec f (-> [Int] Int))
       (spec-overload f (-> [Num] Num))

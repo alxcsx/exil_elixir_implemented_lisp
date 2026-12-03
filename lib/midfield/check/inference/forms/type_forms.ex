@@ -10,6 +10,8 @@ defmodule Midfield.Check.Inference.Forms.TypeForms do
   alias Midfield.Check.TypeChecker
   alias Midfield.Constants.Language
 
+  @removed_types Language.removed_types()
+
   @primitive_types Language.primitive_types()
   @type_operators Language.type_operators()
 
@@ -94,7 +96,7 @@ defmodule Midfield.Check.Inference.Forms.TypeForms do
           %Identifier{name: name} ->
             if Env.has_var?(env, name) do
               case TypeChecker.check(node, env, :expression) do
-                {:ok, rewritten, new_env} -> {:dynamic, rewritten, new_env}
+                {:ok, rewritten, new_env} -> {:runtime, rewritten, new_env}
                 {:error, _} = error -> error
               end
             else
@@ -102,7 +104,7 @@ defmodule Midfield.Check.Inference.Forms.TypeForms do
             end
 
           %List{elements: [%Identifier{name: name} | _]}
-          when name in @type_operators or name in @primitive_types ->
+          when name in @type_operators or name in @primitive_types or name in @removed_types ->
             {:error, reason}
 
           %List{elements: [%Identifier{name: name} | _]} ->
@@ -110,14 +112,14 @@ defmodule Midfield.Check.Inference.Forms.TypeForms do
               {:error, reason}
             else
               case TypeChecker.check(node, env, :expression) do
-                {:ok, rewritten, new_env} -> {:dynamic, rewritten, new_env}
+                {:ok, rewritten, new_env} -> {:runtime, rewritten, new_env}
                 {:error, _} = error -> error
               end
             end
 
           _ ->
             case TypeChecker.check(node, env, :expression) do
-              {:ok, rewritten, new_env} -> {:dynamic, rewritten, new_env}
+              {:ok, rewritten, new_env} -> {:runtime, rewritten, new_env}
               {:error, _} = error -> error
             end
         end
@@ -128,7 +130,7 @@ defmodule Midfield.Check.Inference.Forms.TypeForms do
     {%AST.Literal{type: :Type, value: parsed, meta: meta}, env}
   end
 
-  defp to_runtime_operand({:dynamic, rewritten, new_env}, _meta, _env) do
+  defp to_runtime_operand({:runtime, rewritten, new_env}, _meta, _env) do
     {rewritten, new_env}
   end
 end

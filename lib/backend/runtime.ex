@@ -203,83 +203,10 @@ defmodule Backend.Runtime do
     Type.substitute(type, substitutions)
   end
 
-  @doc false
-  def invoke_narrowed(value, args, source, line) do
-    args = :erlang.tuple_to_list(args)
-    {required, _} = narrowing_source_signature(value, source, length(args))
-    site = {:conversion, line}
-    checked = Enum.zip_with(args, required, &boundary_result(&1, &2, site))
-    check_source_overloads(value, checked, site)
-
-    case value do
-      %FunctionValue{} -> apply_callee(value, checked, %{})
-      native -> apply(native, checked)
-    end
-  end
-
-  @doc false
-  def map_narrowed(values, callback),
-    do: Enum.map(values, &apply_callee(callback, [&1], %{}))
-
-  @doc false
-  def conversion_message(value, type, line),
-    do:
-      "erro de conversão na linha #{line}: esperado #{Type.format(type)}, recebido #{inspect(value)}"
-
   def runtime_arguments?(args, params) do
     length(args) == length(params) and
       Enum.all?(Enum.zip(args, params), fn {arg, expected} -> runtime_test?(arg, expected) end)
   end
-
-  defp check_source_overloads(
-         %FunctionValue{signature: %{overloads: [_, _ | _] = variants}},
-         args,
-         site
-       ) do
-    types =
-      Enum.map(variants, fn signature ->
-        {:Fn, Enum.map(signature.args, &boundary_type(&1, signature)),
-         boundary_type(signature.result, signature)}
-      end)
-
-    unless Enum.any?(types, fn {:Fn, params, _} -> runtime_arguments?(args, params) end),
-      do: boundary_error(args, {:Intersection, types}, site)
-  end
-
-  defp check_source_overloads(_value, _args, _site), do: :ok
-
-  defp narrowing_source_signature(%FunctionValue{signature: %{overloads: [_, _ | _]}}, _, arity),
-    do: {Elixir.List.duplicate(:Dynamic, arity), :Dynamic}
-
-  defp narrowing_source_signature(%FunctionValue{signature: signature}, _, arity) do
-    %{args: args, result: result} = signature
-    args = Map.get(signature, :runtime_args, args)
-    args = Enum.map(args, &boundary_type(&1, signature))
-
-    args =
-      case signature[:variadic_fixed] do
-        nil ->
-          args
-
-        fixed ->
-          {prefix, [{:List, element}]} = Enum.split(args, fixed)
-          prefix ++ Elixir.List.duplicate(element, arity - fixed)
-      end
-
-    {args, boundary_type(result, signature)}
-  end
-
-  defp narrowing_source_signature(_, {:Fn, args, result}, _), do: {args, result}
-
-  defp narrowing_source_signature(_, _source, arity),
-    do: {Elixir.List.duplicate(:Dynamic, arity), :Dynamic}
-
-  defp assert_narrowing_arity(values, args, target, site) do
-    if length(values) != length(args), do: boundary_error(values, target, site)
-  end
-
-  defp boundary_error(value, type, {:conversion, line}),
-    do: raise(conversion_message(value, type, line))
 
   defp boundary_error(value, type, name),
     do:
@@ -293,40 +220,6 @@ defmodule Backend.Runtime do
     end
 
     value
-  end
-
-  # Só se chega aqui com um descritor descoberto em execução a partir
-  # da assinatura da função original. Para tipos conhecidos o checker gera a fn.
-  defp boundary_result(value, {:Fn, args, result} = type, {:conversion, line} = site) do
-    assert_boundary(value, type, site)
-
-    callable = fn values ->
-      assert_narrowing_arity(values, args, type, site)
-      checked = Enum.zip_with(values, args, &boundary_result(&1, &2, site))
-      returned = invoke_narrowed(value, Elixir.List.to_tuple(checked), :Dynamic, line)
-      boundary_result(returned, result, site)
-    end
-
-    %FunctionValue{callable: callable, signature: %{args: args, result: result}}
-  end
-
-  defp boundary_result(value, {:Intersection, members} = type, {:conversion, _} = site) do
-    assert_boundary(value, type, site)
-
-    if Enum.all?(members, &match?({:Fn, _, _}, &1)) do
-      {:Fn, args, _} = hd(members)
-
-      callable = fn args ->
-        selected = Enum.find(members, fn {:Fn, params, _} -> runtime_arguments?(args, params) end)
-        if is_nil(selected), do: boundary_error(args, type, site)
-        wrapped = boundary_result(value, selected, site)
-        apply_callee(wrapped, args, %{})
-      end
-
-      %FunctionValue{callable: callable, signature: %{args: args, result: :Unknown}}
-    else
-      Enum.reduce(members, value, &boundary_result(&2, &1, site))
-    end
   end
 
   defp boundary_result(value, {:Fn, args, result} = type, name) when is_function(value) do
@@ -413,7 +306,7 @@ defmodule Backend.Runtime do
     types
     |> Enum.filter(&runtime_test?(value, &1))
     |> Enum.reduce(fn type, best ->
-      if best == :Dynamic or Type.subtype?(type, best), do: type, else: best
+      if Type.subtype?(type, best), do: type, else: best
     end)
   end
 
@@ -443,8 +336,6 @@ defmodule Backend.Runtime do
       fn unquote_splicing(args) -> callback.([unquote_splicing(args)]) end
     end
   end
-
-  def runtime_test?(_value, :Dynamic), do: true
 
   def runtime_test?(value, {:Union, types}), do: Enum.any?(types, &runtime_test?(value, &1))
 

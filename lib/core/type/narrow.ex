@@ -68,15 +68,6 @@ defmodule Core.Type.Narrow do
   defp refine(_, :Never, _seen), do: :Never
   defp refine(type, type, _seen), do: type
 
-  defp refine(:Dynamic, {:Fn, _, _} = arity_check, _seen),
-    do: {:Intersection, [:Dynamic, arity_check]}
-
-  defp refine(:Dynamic, {:Rec, _, _} = pattern, _seen), do: pattern
-
-  defp refine(:Dynamic, {:Union, patterns}, seen),
-    do: Type.union(Enum.map(patterns, &refine(:Dynamic, &1, seen)))
-
-  defp refine(:Dynamic, pattern, _seen), do: refine_dynamic_members(pattern)
   defp refine({:infer, _}, pattern, _seen), do: pattern
 
   defp refine({:Union, members}, pattern, seen),
@@ -126,19 +117,8 @@ defmodule Core.Type.Narrow do
     if Subtype.overlap?(type, pattern), do: Type.meet(type, pattern), else: :Never
   end
 
-  defp refine_dynamic_members({:List, element}), do: {:List, refine(:Dynamic, element)}
-
-  defp refine_dynamic_members({:Map, fields}),
-    do: {:Map, Map.new(fields, fn {key, type} -> {key, refine(:Dynamic, type)} end)}
-
-  defp refine_dynamic_members({:Tuple, elements}),
-    do: {:Tuple, Enum.map(elements, &refine(:Dynamic, &1))}
-
-  defp refine_dynamic_members(type), do: type
-
   @doc "Remove alternativas inteiramente cobertas, conservando aproximações parciais."
   def subtract(:Unknown, _pattern), do: :Unknown
-  def subtract(:Dynamic, _pattern), do: :Dynamic
   def subtract(type, type), do: :Never
 
   def subtract({:Fn, args, _} = type, {:Fn, expected, _}),

@@ -6,9 +6,9 @@ defmodule Core.Type do
   Totalmente desacoplado de fases do compilador (`Midfield` e `Parser`).
   """
 
-  alias Core.Type.{Format, Gradual, Narrow, Subtype}
+  alias Core.Type.{Format, Narrow, Subtype}
 
-  @primitive_types [:Never, :Unknown, :Dynamic, :Int, :Float, :Symbol, :Str, :List, :Tuple, :Map]
+  @primitive_types [:Never, :Unknown, :Int, :Float, :Symbol, :Str, :List, :Tuple, :Map]
 
   defmodule FunctionValue do
     @moduledoc "Função acompanhada da assinatura verificada pelo checker."
@@ -24,9 +24,6 @@ defmodule Core.Type do
   defdelegate overlap?(left, right), to: Subtype
   defdelegate function_matches?(signature, expected), to: Subtype
   defdelegate merge_map_requirements(types), to: Subtype
-  defdelegate consistent?(left, right), to: Gradual
-  defdelegate assignable?(actual, expected), to: Gradual
-  defdelegate gradual?(type), to: Gradual
   defdelegate testable(type), to: Narrow
   defdelegate refine(type, pattern), to: Narrow
   defdelegate subtract(type, pattern), to: Narrow

@@ -48,7 +48,7 @@
 {<<"samples/errors/generic_constraint_error.exl">>,
  {error,<<"{ROOT}/samples/errors/generic_constraint_error.exl: argumento de compare tem tipo Str, esperado A na linha 11">>}}.
 {<<"samples/errors/gradual_conversion.exl">>,
- {error,<<"erro de conversão na linha 4: esperado Int, recebido \"abc\""/utf8>>}}.
+ {error,<<"{ROOT}/samples/errors/gradual_conversion.exl: argumento de / tem tipo Unknown, esperado Int na linha 4"/utf8>>}}.
 {<<"samples/errors/incomplete_type_case.exl">>,
  {error,<<"{ROOT}/samples/errors/incomplete_type_case.exl: argumento de absurd: esperado Never; tipos restantes: Str na linha 3 (na expansão de type-case)"/utf8>>}}.
 {<<"samples/errors/is_untestable_type.exl">>,
@@ -60,7 +60,7 @@
 {<<"samples/errors/overload_arity.exl">>,
  {error,<<"specs de f exigem funções com a mesma aridade na linha 3 (na expansão de spec-overload)"/utf8>>}}.
 {<<"samples/errors/removed_any.exl">>,
- {error,<<"Any foi removido; use Unknown ou Dynamic na linha 2">>}}.
+ {error,<<"Any foi removido; use Unknown na linha 2">>}}.
 {<<"samples/errors/structural_type_mismatch.exl">>,
  {error,<<"{ROOT}/samples/errors/structural_type_mismatch.exl: argumento de greet tem tipo {:id Int}, esperado {:id Int :name Str} na linha 13">>}}.
 {<<"samples/errors/unbound_identifier.exl">>,

@@ -8,6 +8,8 @@ defmodule Midfield.Check.Annotations.TypeParser do
   alias Midfield.Check.Annotations.{SignatureParser, TypeAlias}
   alias Midfield.Constants.Language
 
+  @removed_types Language.removed_types()
+
   @primitive_types Language.primitive_types()
   @type_operators Language.type_operators()
 
@@ -42,14 +44,16 @@ defmodule Midfield.Check.Annotations.TypeParser do
     end
   end
 
-  def removed_any(meta), do: error("Any foi removido; use Unknown ou Dynamic", meta)
+  def removed_type(name, meta), do: error("#{name} foi removido; use Unknown", meta)
 
-  def parse_type(%Identifier{name: :Any, meta: meta}, _env), do: removed_any(meta)
+  def parse_type(%Identifier{name: name, meta: meta}, _env) when name in @removed_types,
+    do: removed_type(name, meta)
 
-  def parse_type(%List{elements: [%Identifier{name: :Any} | _], meta: meta}, _env),
-    do: removed_any(meta)
+  def parse_type(%List{elements: [%Identifier{name: name} | _], meta: meta}, _env)
+      when name in @removed_types,
+      do: removed_type(name, meta)
 
-  def parse_type(:Any, _env), do: removed_any(%{})
+  def parse_type(name, _env) when name in @removed_types, do: removed_type(name, %{})
 
   def parse_type(type, _env) when is_atom(type) or (is_tuple(type) and not is_struct(type)),
     do: {:ok, type}

@@ -5,7 +5,6 @@ defmodule Midfield.Check.Inference.Calls.Arguments do
 
   alias Core.AST.{Identifier, List}
   alias Core.{Env, Infer, Type}
-  alias Midfield.Check.Gradual.Gradual
   alias Midfield.Check.Inference.Bindings.Binding
   alias Midfield.Check.TypeChecker
 
@@ -27,33 +26,6 @@ defmodule Midfield.Check.Inference.Calls.Arguments do
     {:ok, %{node | elements: [head | args], meta: Map.put(node.meta, :result_type, result)}, env}
   end
 
-  def check_dynamic_call(node, head, args, env) do
-    target = {:Fn, Elixir.List.duplicate(:Dynamic, length(args)), :Dynamic}
-    checked_call(node, Gradual.narrow_explicitly(head, :Dynamic, target), args, :Dynamic, env)
-  end
-
-  def narrow_call_arguments(nodes, expected, signature, env, binding) do
-    targets =
-      case Map.get(signature, :variadic_fixed) do
-        nil ->
-          expected
-
-        count ->
-          {:List, element} = Enum.at(expected, count)
-          Enum.take(expected, count) ++ Elixir.List.duplicate(element, length(nodes) - count)
-      end
-
-    Enum.zip_with(nodes, targets, fn arg, target ->
-      actual =
-        Binding.unwrap_ffi_argument(
-          Binding.binding_for(arg, env).type,
-          Map.get(binding, :ffi_unwrap, false)
-        )
-
-      Gradual.narrow(arg, actual, target)
-    end)
-  end
-
   def constrain_arguments([{actual, :Never}], %{exhaustiveness_check: true}) do
     if Infer.coalesce(actual, :negative) == :Never,
       do: :ok,
@@ -61,12 +33,10 @@ defmodule Midfield.Check.Inference.Calls.Arguments do
   end
 
   def constrain_arguments(pairs, meta) do
-    pairs
-    |> Enum.sort_by(fn {actual, _} -> Gradual.gradual?(actual) end)
-    |> Enum.reduce_while(:ok, fn {actual, required}, :ok ->
+    Enum.reduce_while(pairs, :ok, fn {actual, required}, :ok ->
       if match?({:Fn, _, _}, required), do: Infer.note_use(actual, Map.get(meta, :line, "?"))
 
-      case Gradual.constrain(actual, required) do
+      case Infer.constrain(actual, required) do
         :ok -> {:cont, :ok}
         {:error, detail} -> {:halt, {:error, {actual, required, detail}}}
       end
@@ -173,7 +143,7 @@ defmodule Midfield.Check.Inference.Calls.Arguments do
       %{type: {:infer, _}} ->
         :ok
 
-      %{type: type} when type in [:Never, :Dynamic] ->
+      %{type: :Never} ->
         :ok
 
       %{type: type} ->

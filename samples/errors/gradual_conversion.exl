@@ -1,4 +1,4 @@
-;; Erro esperado: a conversão para Int falha antes de chamar a divisão.
-(spec value Dynamic)
+;; Erro esperado: o argumento Unknown precisa ser estreitado antes da divisão.
+(spec value Unknown)
 (def value "abc")
 (/ value 2)

@@ -8,13 +8,15 @@ defmodule Midfield.Check.Annotations.SignatureParser do
   alias Midfield.Check.Annotations.{TypeAlias, TypeParser}
   alias Midfield.Constants.{Language, SourceFiles}
 
+  @removed_types Language.removed_types()
+
   @prelude_file SourceFiles.prelude_file()
   @type_operators Language.type_operators()
 
   def read_spec(%List{elements: [%Identifier{name: :spec}, %Identifier{} = name, type]}, env) do
     cond do
-      name.name == :Any ->
-        TypeParser.removed_any(name.meta)
+      name.name in @removed_types ->
+        TypeParser.removed_type(name.name, name.meta)
 
       name.name in Language.reserved_names() ->
         error("identificador reservado #{name.name}", name.meta)

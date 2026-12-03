@@ -9,6 +9,8 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
   alias Midfield.Check.Inference.Bindings.{Ffi, Inference}
   alias Midfield.Constants.{Bindings, Language}
 
+  @removed_types Language.removed_types()
+
   @ffi_forms Language.ffi_forms()
 
   @unknown_binding Bindings.unknown_binding()
@@ -62,8 +64,8 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
 
   def bind_name(%Identifier{name: name, meta: meta}, env, binding) do
     cond do
-      name == :Any ->
-        TypeParser.removed_any(meta)
+      name in @removed_types ->
+        TypeParser.removed_type(name, meta)
 
       name in Language.reserved_names() ->
         error("identificador reservado #{name}", meta)
@@ -231,9 +233,8 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
         {name, if(Map.has_key?(bounds, name), do: Infer.fresh(), else: Infer.fresh_generic())}
       end)
 
-    Enum.each(bounds, fn
-      {_name, :Dynamic} -> :ok
-      {name, bound} -> Infer.constrain(Map.fetch!(mapping, name), Type.substitute(bound, mapping))
+    Enum.each(bounds, fn {name, bound} ->
+      Infer.constrain(Map.fetch!(mapping, name), Type.substitute(bound, mapping))
     end)
 
     type = Type.substitute({:Fn, signature.args, signature.result}, mapping)

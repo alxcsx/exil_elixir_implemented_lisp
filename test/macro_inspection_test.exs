@@ -65,18 +65,17 @@ defmodule MacroInspectionTest do
              "10\n(+ 41 1)\n(panic \"o programa não devia executar\")\n"
   end
 
-  test "typed expansion exposes generated narrowing and the result can be reparsed" do
+  test "a expansão tipada mostra o teste de tipo e pode ser analisada novamente" do
     source = """
-    (spec __generated_1 Dynamic)
+    (spec __generated_1 Unknown)
     (def __generated_1 5)
-    (/ __generated_1 2)
+    (type-case __generated_1 (case Int n (/ n 2)) (else 0))
     (panic "mostre sem executar")
     """
 
     output = capture_io(fn -> CLI.main(["--expand", "--typed", "-e", source]) end)
     assert output =~ "(let [__generated_2 __generated_1]"
     assert output =~ "(if (Prelude/matches-type? __generated_2 (_type Int))"
-    assert output =~ "(Prelude/panic"
     assert output =~ "(panic \"mostre sem executar\")"
     assert {:ok, [_, _, _]} = Parser.parse(output)
   end

@@ -33,13 +33,6 @@ defmodule Core.Infer do
     end
   end
 
-  @doc "Materializa a parte observável do tipo sem manter referências do solver."
-  def runtime_type(type, polarity \\ :positive) do
-    resolved = coalesce(type, polarity)
-    mapping = Map.new(reachable(resolved, MapSet.new()), &{&1, :Unknown})
-    replace(resolved, mapping)
-  end
-
   def name_parameter({:infer, id}, name), do: update_node(id, &Map.put(&1, :parameter, name))
   def name_parameter(_, _), do: :ok
 

@@ -100,17 +100,6 @@ defmodule PipelineTest do
     assert message =~ "erro de fronteira em cap: esperado Str, recebido 5"
   end
 
-  test "aritmética com Dynamic usa o retorno da assinatura" do
-    assert {:ok, [4], _} =
-             Pipeline.run("""
-             (spec x Dynamic)
-             (def x 8)
-             (spec result Int)
-             (def result (/ x 2))
-             result
-             """)
-  end
-
   test "_ffi é uma forma do núcleo com contrato de fronteira" do
     assert [
              %List{
@@ -241,9 +230,9 @@ defmodule PipelineTest do
              Pipeline.run(~S|(let [mensagem "mensagem"] (panic mensagem))|)
 
     assert {:error, message} =
-             Pipeline.run(~S|(spec x Dynamic) (def x 1) (type-case x (case Int n n))|)
+             Pipeline.run(~S|(spec x Unknown) (def x 1) (type-case x (case Int n n))|)
 
-    assert message =~ "esperado Never; tipos restantes: Dynamic"
+    assert message =~ "esperado Never; tipos restantes: Unknown"
     assert message =~ "na expansão de type-case"
   end
 

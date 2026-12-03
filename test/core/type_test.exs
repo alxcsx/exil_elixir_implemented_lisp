@@ -186,10 +186,6 @@ defmodule Core.TypeTest do
       refute Type.subtype?(int_list, str_list)
       refute Type.subtype?(num_list, int_list)
 
-      assert Type.assignable?(int_list, num_list)
-      assert Type.consistent?(int_list, equiv_int_list)
-      refute Type.consistent?(int_list, str_list)
-
       assert :ok = Core.Infer.constrain(int_list, equiv_int_list)
       assert :ok = Core.Infer.constrain(int_list, num_list)
       assert {:error, _} = Core.Infer.constrain(int_list, str_list)

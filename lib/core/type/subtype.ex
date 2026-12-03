@@ -8,8 +8,6 @@ defmodule Core.Type.Subtype do
   """
   def subtype?(actual, expected), do: subtype?(actual, expected, MapSet.new())
 
-  def subtype?(:Dynamic, _, _seen), do: false
-  def subtype?(_, :Dynamic, _seen), do: false
   def subtype?(:Never, _expected, _seen), do: true
   def subtype?(_actual, :Unknown, _seen), do: true
 
@@ -133,8 +131,6 @@ defmodule Core.Type.Subtype do
   @doc "Verifica se dois tipos podem descrever algum mesmo valor."
   def overlap?(:Never, _), do: false
   def overlap?(_, :Never), do: false
-  def overlap?(:Dynamic, _), do: true
-  def overlap?(_, :Dynamic), do: true
   def overlap?(:Unknown, _), do: true
   def overlap?(_, :Unknown), do: true
   def overlap?({:infer, _}, _), do: true

@@ -10,6 +10,8 @@ defmodule Midfield.Check.Inference.Forms.Literal do
   alias Midfield.Check.TypeChecker
   alias Midfield.Constants.Language
 
+  @removed_types Language.removed_types()
+
   @special_forms Language.special_forms()
 
   def check(%List{elements: []} = node, env), do: {:ok, node, env}
@@ -39,8 +41,8 @@ defmodule Midfield.Check.Inference.Forms.Literal do
     forward = Binding.forward_binding(env, name)
 
     cond do
-      name == :Any ->
-        TypeParser.removed_any(meta)
+      name in @removed_types ->
+        TypeParser.removed_type(name, meta)
 
       name in @special_forms ->
         error("identificador não declarado: #{name}", meta)

@@ -12,9 +12,9 @@ defmodule Midfield.Check.RuntimeSignature do
             Map.put(
               acc,
               key,
-              signature
-              |> Map.put(:runtime_args, Enum.map(args, &Infer.runtime_type(&1, :negative)))
-              |> Map.put_new_lazy(:display_type, fn -> Infer.describe({:Fn, args, result}) end)
+              Map.put_new_lazy(signature, :display_type, fn ->
+                Infer.describe({:Fn, args, result})
+              end)
             )
 
           _ ->

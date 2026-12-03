@@ -66,9 +66,8 @@ defmodule Midfield.Check.Inference.Calls.Call do
             meta
           )
         else
-          args = Arguments.narrow_call_arguments(checked_args, expected, signature, env, binding)
-
-          with {:ok, narrowed_node, args} <- Narrowing.apply_type_predicate(node, args, signature) do
+          with {:ok, narrowed_node, args} <-
+                 Narrowing.apply_type_predicate(node, checked_args, signature) do
             Arguments.checked_call(narrowed_node, checked_head, args, result, env)
           end
         end
@@ -79,12 +78,8 @@ defmodule Midfield.Check.Inference.Calls.Call do
   end
 
   defp check_unannotated_call(%List{} = node, checked_head, checked_args, binding, env, meta) do
-    case Infer.coalesce(binding.type) do
-      :Dynamic ->
-        Arguments.check_dynamic_call(node, checked_head, checked_args, env)
-
-      _ when is_tuple(binding.type) and elem(binding.type, 0) == :infer ->
-        variable = binding.type
+    case binding.type do
+      {:infer, _} = variable ->
         types = Enum.map(checked_args, &Binding.binding_for(&1, env).type)
         result = Infer.fresh()
 
@@ -119,24 +114,20 @@ defmodule Midfield.Check.Inference.Calls.Call do
            Arguments.check_call_arguments(head, args, env) do
       actual = Binding.binding_for(checked_head, env).type
 
-      if Infer.coalesce(actual) == :Dynamic do
-        Arguments.check_dynamic_call(node, checked_head, checked_args, env)
-      else
-        types = Enum.map(checked_args, &Binding.binding_for(&1, env).type)
-        result = Infer.fresh()
+      types = Enum.map(checked_args, &Binding.binding_for(&1, env).type)
+      result = Infer.fresh()
 
-        case with :ok <- Infer.check_call(actual, types, Map.get(meta, :line, "?")),
-                  do: Infer.constrain(actual, {:Fn, types, result}) do
-          :ok ->
-            new_meta = Map.put(meta, :result_type, result)
-            {:ok, %List{node | elements: [checked_head | checked_args], meta: new_meta}, env}
+      case with :ok <- Infer.check_call(actual, types, Map.get(meta, :line, "?")),
+                do: Infer.constrain(actual, {:Fn, types, result}) do
+        :ok ->
+          new_meta = Map.put(meta, :result_type, result)
+          {:ok, %List{node | elements: [checked_head | checked_args], meta: new_meta}, env}
 
-          {:error, {a, b}} ->
-            error("tipos incompatíveis #{Type.format(a)} e #{Type.format(b)}", meta)
+        {:error, {a, b}} ->
+          error("tipos incompatíveis #{Type.format(a)} e #{Type.format(b)}", meta)
 
-          {:error, message} ->
-            {:error, message}
-        end
+        {:error, message} ->
+          {:error, message}
       end
     end
   end
