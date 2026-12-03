@@ -1,37 +1,22 @@
-;; Tipos recursivos (IntList e IntTree) com type-case e acessores via FFI.
-;; A spec fixa a chave com um tipo literal; pedir o campo errado não compila.
+;; Tipos recursivos com desestruturação após o teste de tipo.
 (def-type IntList (U :nil {:head Int :tail IntList}))
 (def-type IntTree (U :leaf {:value Int :left IntTree :right IntTree}))
-
-(spec list-head (-> [:head {:head Int :tail IntList}] Int))
-(def list-head (_ffi :erlang :map_get 2))
-
-(spec list-tail (-> [:tail {:head Int :tail IntList}] IntList))
-(def list-tail (_ffi :erlang :map_get 2))
 
 (spec sum-list (-> [IntList] Int))
 (def sum-list
   (fn [xs]
     (type-case xs
       (case :nil _ 0)
-      (case {:head Int :tail IntList} node
-        (+ (list-head :head node) (sum-list (list-tail :tail node)))))))
-
-(spec tree-val (-> [:value {:value Int :left IntTree :right IntTree}] Int))
-(def tree-val (_ffi :erlang :map_get 2))
-
-(spec tree-branch (-> [(U :left :right) {:value Int :left IntTree :right IntTree}] IntTree))
-(def tree-branch (_ffi :erlang :map_get 2))
+      (case {:head Int :tail IntList} {:head h :tail t}
+        (+ h (sum-list t))))))
 
 (spec sum-tree (-> [IntTree] Int))
 (def sum-tree
-  (fn [t]
-    (type-case t
+  (fn [tree]
+    (type-case tree
       (case :leaf _ 0)
-      (case {:value Int :left IntTree :right IntTree} node
-        (+ (tree-val :value node)
-           (+ (sum-tree (tree-branch :left node))
-              (sum-tree (tree-branch :right node))))))))
+      (case {:value Int :left IntTree :right IntTree} {:value value :left left :right right}
+        (+ value (+ (sum-tree left) (sum-tree right)))))))
 
 (def my-list {:head 1 :tail {:head 2 :tail {:head 3 :tail :nil}}})
 (def my-tree {:value 10 :left {:value 4 :left :leaf :right :leaf} :right {:value 6 :left :leaf :right :leaf}})

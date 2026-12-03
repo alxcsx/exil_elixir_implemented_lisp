@@ -1,6 +1,6 @@
 defmodule Midfield.Macros.TypeCase do
   @moduledoc """
-  **Como garante uma avaliação do sujeito?** Guarda o valor em um vínculo temporário usado pelos testes de todos os ramos.
+  **Como garante uma avaliação do sujeito?** Guarda o valor em um vínculo temporário usado pelos testes e pelos padrões dos ramos.
 
   **O que acontece sem `else`?** A expansão termina em uma chamada marcada a `absurd` para exigir exaustividade.
   """
@@ -12,10 +12,7 @@ defmodule Midfield.Macros.TypeCase do
     value = Core.AST.to_ast(value)
     meta = value.meta
 
-    temporary = %Identifier{
-      name: String.to_atom("#type-case #{System.unique_integer([:positive, :monotonic])}"),
-      meta: meta
-    }
+    temporary = %{AST.gensym() | meta: meta}
 
     id = fn name -> %Identifier{name: name, meta: meta} end
     form = fn elements -> %List{elements: elements, meta: meta} end
@@ -37,17 +34,19 @@ defmodule Midfield.Macros.TypeCase do
           elements: [
             %Identifier{module: nil, name: :case},
             type,
-            %Identifier{module: nil} = name | body
+            pattern | body
           ]
         },
         rest
-        when body != [] ->
+        when body != [] and
+               (is_struct(pattern, Tuple) or is_struct(pattern, AST.Map) or
+                  (is_struct(pattern, Identifier) and is_nil(pattern.module))) ->
           condition = form.([id.(:is?), temporary, type])
-          binding = %Tuple{elements: [name, temporary], meta: meta}
+          binding = %Tuple{elements: [pattern, temporary], meta: meta}
           form.([id.(:if), condition, form.([id.(:let), binding | body]), rest])
 
         _, _ ->
-          raise "ramo de type-case exige case, tipo, nome e corpo"
+          raise "ramo de type-case exige case, tipo, padrão e corpo"
       end)
 
     expanded = form.([id.(:let), %Tuple{elements: [temporary, value], meta: meta}, body])

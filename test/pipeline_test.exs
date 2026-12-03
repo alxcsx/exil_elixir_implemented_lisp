@@ -585,6 +585,20 @@ defmodule PipelineTest do
   end
 
   describe "type-case" do
+    test "desestrutura o resultado de um teste de tipo e rejeita padrões incompatíveis" do
+      assert {:ok, [{42, "texto"}], _} =
+               Pipeline.run("""
+               (type-case (as [42 {:value "texto" :ignored 0}] Unknown)
+                 (case [Int {:value Str :ignored Int}] [n {:value text :ignored _}] [n text])
+                 (else :other))
+               """)
+
+      assert {:error, message} =
+               Pipeline.run("(type-case 42 (case Int [n] n) (else 0))")
+
+      assert message =~ "padrão de let exige"
+    end
+
     test "avalia o discriminante uma vez e retorna a última expressão do ramo" do
       key = :"type-case_once_#{System.unique_integer([:positive])}"
       Process.put(key, 0)
