@@ -6,9 +6,9 @@ defmodule Midfield.Check.Inference.Bindings.Inference do
   """
 
   alias Core.{AST, Env, Type}
-  alias Core.AST.{Identifier, Tuple}
+  alias Core.AST.Tuple
   alias Midfield.Check.Annotations.TypeParser
-  alias Midfield.Check.Inference.Bindings.Binding
+  alias Midfield.Check.Inference.Bindings.{Binding, LetPattern}
   alias Midfield.Constants.Bindings
 
   def fn_binding(%Tuple{elements: params, meta: tmeta} = tup, body, env) do
@@ -47,8 +47,8 @@ defmodule Midfield.Check.Inference.Bindings.Inference do
 
     let_env =
       Enum.reduce_while(pairs, {:ok, Env.new(env)}, fn
-        [%Identifier{} = name, value], {:ok, current_env} ->
-          case Binding.bind_name(name, current_env, Binding.binding_for(value, current_env)) do
+        [pattern, value], {:ok, current_env} ->
+          case LetPattern.bind(pattern, Binding.binding_for(value, current_env), current_env) do
             {:ok, next_env} -> {:cont, {:ok, next_env}}
             {:error, _} -> {:halt, :error}
           end
