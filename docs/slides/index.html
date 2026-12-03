@@ -809,7 +809,7 @@ tipos restantes: Str (na expansão de type-case)</pre>
       </div>
     </div>
   </div>
-  <aside class="speaker">A exaustividade de type-case decorre diretamente de subtract e de absurd exigir Never.</aside>
+  <aside class="speaker">O expansor registra os tipos dos casos para inferir o sujeito. Sem else, o verificador exige que o tipo restante já seja Never.</aside>
 </section>
 
 <!-- 13. ESTREITAMENTO DE UNKNOWN -->
@@ -900,7 +900,7 @@ tipos restantes: Str (na expansão de type-case)</pre>
 
         <rect x="28" y="76" width="374" height="162" rx="12" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
         <text x="46" y="102" fill="#4B275F" font-size="15" font-weight="700">Compilação &amp; Expansão</text>
-        <text x="46" y="122" fill="#141118" font-size="13">spec, def-type, forall, U, &amp;, &lt;:, type-of, def-macro</text>
+        <text x="46" y="122" fill="#141118" font-size="13">spec, def-type, forall, U, &amp;, &lt;:, type-of, as, def-macro</text>
 
         <rect x="48" y="140" width="334" height="82" rx="10" fill="#4B275F"/>
         <text x="215" y="172" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">Núcleo mínimo</text>
@@ -908,12 +908,34 @@ tipos restantes: Str (na expansão de type-case)</pre>
       </svg>
       <ul>
         <li><code>is?</code> é macro sobre <code>matches-type?</code> com assinatura confiada <code>(Narrows 0 1)</code>.</li>
-        <li>Hoje <code>Narrows</code> só é aceito no prelúdio embutido — única exceção restante.</li>
+        <li>O prelúdio embutido pode declarar predicados confiados com <code>Narrows</code>.</li>
         <li><code>panic</code> e <code>absurd</code> são funções comuns no prelúdio.</li>
       </ul>
     </div>
   </div>
   <aside class="speaker">Critério: uma forma só permanece no núcleo se movê-la fizesse perder solidez, inferência, estreitamento ou qualidade de erro.</aside>
+</section>
+
+<section id="macros-de-tipo" class="slide">
+  <p class="kicker">Expansão e checagem</p>
+  <h2>Macros de tipo, ascrição e padrões</h2>
+  <div class="body-grow">
+    <div class="split">
+      <pre class="code" data-lang="exil">(def-macro Pair [a b]
+  (quote [(unquote a) (unquote b)]))
+(def-type Point (Pair Int Int))
+
+(let [[x y] (as [2 3] Point)]
+  (+ x y))
+;; =&gt; 5</pre>
+      <ul>
+        <li>Macros geram a sintaxe que <code>def-type</code> e <code>spec</code> recebem.</li>
+        <li><code>as</code> só verifica a subtipagem na compilação. Não é cast.</li>
+        <li>Um padrão em <code>let</code> deve corresponder a todo valor do tipo atribuído. Um ramo de <code>type-case</code> pode desestruturar o valor já estreitado.</li>
+        <li><code>type-of</code> recebe sintaxe de tipo; <code>get-type</code> inspeciona um valor em execução.</li>
+      </ul>
+    </div>
+  </div>
 </section>
 
 <!-- 16. CODEGEN -->
@@ -1234,7 +1256,7 @@ a[0] = 1; // ArrayStoreException</pre>
     }
     var re;
     if (lang === 'exil') {
-      re = /(;[^\n]*)|("(?:[^"\\]|\\.)*")|(:[A-Za-z0-9_?!+\-*\/<>=&]+)|(\b(?:def-module|def-type|def-macro|def|defn|spec|forall|fn|let|if|is\?|type-case|case|assert|panic|absurd|quote|unquote|_ffi|_unsafe_ffi|type-of|import)\b)|(\b(?:Unknown|Never|Int|Float|Str|Symbol|Bool|Num|List|Tuple|Map|Fn|U|Narrows)\b)|(\b-?\d+(?:\.\d+)?\b)/g;
+      re = /(;[^\n]*)|("(?:[^"\\]|\\.)*")|(:[A-Za-z0-9_?!+\-*\/<>=&]+)|(\b(?:def-module|def-type|def-macro|def|defn|spec|forall|fn|let|as|if|is\?|type-case|case|assert|panic|absurd|quote|unquote|_ffi|_unsafe_ffi|type-of|get-type|gensym|import)\b)|(\b(?:Unknown|Never|Int|Float|Str|Symbol|Bool|Num|List|Tuple|Map|Fn|U|Narrows)\b)|(\b-?\d+(?:\.\d+)?\b)/g;
     } else if (lang === 'erlang') {
       re = /(%[^\n]*)|('(?:[^'\\]|\\.)*')|(\b(?:attribute|module|export|function|clause|call|remote|atom|var|tuple|map|cons|nil|integer)\b)|(\b\d+\b)/g;
     } else if (lang === 'haskell') {

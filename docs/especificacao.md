@@ -111,7 +111,15 @@ de valores, macros e tipos usam a resolução normal de imports e aliases.
 
 ## 5. Estreitamento, `assert` e `type-case`
 
-### 5.1 Primitivas e macros de estreitamento
+### 5.1 Tipos como valores e ascrição
+
+- `(type-of T)` resolve a sintaxe de tipo no escopo do chamador e produz seu descritor.
+  `(get-type expr)` avalia a expressão e descreve o valor em execução.
+- `(as expr T)` exige estaticamente que a expressão satisfaça `T` e dá tipo `T` ao resultado.
+  Uma variável de inferência recebe a restrição. Na BEAM, executa-se somente `expr`.
+  Uma expressão do tipo `Unknown` continua precisando de estreitamento antes de `(as expr Int)`.
+
+### 5.2 Primitivas e macros de estreitamento
 
 - `(is? expr T)` (macro do prelúdio sobre `Prelude/matches-type?` e `type-of`): teste em
   execução com resultado `Bool`. `T` deve ser **testável**: `Int`, `Float`, `Str`,
@@ -126,16 +134,31 @@ de valores, macros e tipos usam a resolução normal de imports e aliases.
 - `(panic mensagem) : Never` (função do prelúdio) aceita uma expressão de tipo `Str`.
 - `(absurd x) : Never` (função do prelúdio) exige `x : Never`.
 
-### 5.2 No prelúdio
+### 5.3 No prelúdio
 
 - `(assert cond msg)`: macro sobre `if` e `panic`; estreita quando `cond` usa `is?`
   sobre um identificador. Fica sempre ligado.
-- `(type-case x (case T nome corpo...) ...)`: macro que expande para `if` + `is?` +
+- `(type-case x (case T padrão corpo...) ...)`: macro que expande para `if` + `is?` +
   `let`. Vence o **primeiro** ramo que casa. Um último ramo `(else corpo...)` cobre
   os valores restantes. Sem `else`, o `absurd` final exige exaustividade estática.
-  A forma especial `typecase` foi removida.
+  O sujeito é avaliado uma vez. Depois do teste, o ramo passa seu padrão para `let`.
 
-### 5.3 Erros em macros
+### 5.4 Padrões de `let`
+
+Cada par de `let` associa um identificador ou padrão ao valor de uma expressão.
+Padrões aceitam tuplas e mapas aninhados. A tupla precisa ter a aridade exata; o
+mapa precisa ter as chaves literais do padrão e pode ter outras. `_` descarta o
+valor. O verificador rejeita chaves ausentes, literais usados como padrões e nomes
+duplicados no mesmo `let`. Em uma união, todo membro precisa garantir a forma,
+e cada variável recebe a união dos tipos possíveis naquela posição.
+
+### 5.5 Macros em anotações
+
+A expansão percorre anotações de `def-type` e `spec` antes da checagem.
+Uma macro pode devolver a sintaxe de um tipo ou a AST de uma declaração inteira.
+`(gensym)` entrega um identificador fresco para vínculos temporários de macros.
+
+### 5.6 Erros em macros
 
 - Nós gerados por uma macro recebem a linha da **chamada** e o nome da macro.
 - A mensagem de erro indica `na linha N (na expansão de <macro>)`.
@@ -235,8 +258,7 @@ Estado: implementado.
 - `is?` é uma macro sobre um predicado do prelúdio (`Prelude/matches-type?`) implementado
   via `_unsafe_ffi`. A assinatura confiada `(Narrows 0 1)` identifica o argumento que será
   estreitado e o argumento que contém o tipo. Só o `Prelude` embutido pode declarar essa
-  assinatura. `type-of` permanece como bloco de compilação que converte a sintaxe de tipos em
-  um descritor. Testar função observa apenas aridade.
+  assinatura. `type-of` converte a sintaxe de tipos em um descritor. Testar função observa apenas aridade.
 - FFI verificada (`_ffi`) instala diretamente a fronteira sobre a função externa. A assinatura declarada é metadado
   dessa função externa, inclusive em sobrecargas. O adaptador de fronteira trata callbacks
   no ABI nativo.
@@ -247,7 +269,7 @@ Estado: implementado.
 
 Estado: implementado.
 
-- Identificadores são em inglês: Elixir e Exil, formas internas (`type-of`, `Narrows`,
+- Identificadores são em inglês: Elixir e Exil, formas internas (`Narrows`,
   `matches-type?`, `expand-type-case`), nomes de tipos e nomes de
   arquivos de amostra e teste.
 - Mensagens de erro continuam em português (preservando redações que já existiam na `master`).

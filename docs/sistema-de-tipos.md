@@ -225,11 +225,11 @@ Compiler Error: ".../unsolved_non_covariant.exl: variável de tipo sem solução
 ## 5. Estreitamento com `is?`, `type-of`, `Narrows`, `assert` e `type-case`
 
 - `is?` é uma macro do prelúdio que expande para `(Prelude/matches-type? valor (type-of T))`.
-- `type-of` é a forma de compilação que resolve aliases/tipos compostos no escopo do chamador e produz o descritor de tipo.
+- `(type-of T)` converte sintaxe de tipo em descritor no escopo do chamador. `(get-type expr)` descreve o valor que a expressão produz em execução.
 - `Prelude/matches-type?` possui a assinatura confiada `(-> [Unknown Unknown] (Narrows 0 1))`: o verificador sabe que, se o resultado for verdadeiro, o argumento `0` tem o tipo descrito no argumento `1` (e, no ramo falso, o tipo é subtraído). **Apenas o `Prelude` embutido pode declarar `Narrows`.**
 - Tipos testáveis em `is?`: `Int`, `Float`, `Str`, `Symbol`, `List`, `Tuple`, `Map`, símbolo literal, listas, tuplas, mapas e uniões de tipos testáveis, aliases recursivos testáveis e funções. Em funções, o teste só observa a aridade. A partir de `Unknown` ele produz `(-> [Never ...] Unknown)`, sem habilitar a passagem de argumentos. `Unknown`, `Never`, interseções e variáveis de tipo não são testáveis diretamente.
 - `(assert cond msg)` expande para `if` + `panic` e estreita o identificador nas expressões seguintes.
-- `(type-case valor (case T nome corpo...) ...)` expande para `if` + `is?` + `let`. Aceita um ramo final `(else corpo...)`; sem `else`, termina em `absurd` exigindo exaustividade estática.
+- `(type-case valor (case T padrão corpo...) ...)` expande para `if` + `is?` + `let`. Aceita um ramo final `(else corpo...)`; sem `else`, termina em `absurd` exigindo exaustividade estática.
 
 Exemplo executável ([`samples/narrowing.exl`](../samples/narrowing.exl)):
 
@@ -245,6 +245,27 @@ Exemplo executável ([`samples/narrowing.exl`](../samples/narrowing.exl)):
  (type-case value (case Int n (+ n 1)) (case Str s s))]
 ;; => {5, 7, 3}
 ```
+
+### Ascrição e padrões
+
+`(as expr T)` checa a subtipagem em compilação e usa `T` como tipo da expressão.
+A expressão mantém seu valor em execução e o compilador não emite cast nem teste.
+Por exemplo, `(as (as 42 Unknown) Int)` é rejeitado. Use `is?` ou `type-case`
+para estabelecer o tipo concreto.
+
+`let` também aceita padrões de tupla e mapa aninhados, com `_` para descartar
+valores. A aridade ou as chaves precisam estar garantidas pelo tipo estático,
+inclusive em cada membro de uma união. Em `type-case`, primeiro ocorre o teste
+do tipo do ramo e depois a desestruturação do valor estreitado.
+
+```lisp
+(let [[n {:label text}] [42 {:label "ok"}]]
+  [(as n Num) text])
+;; => {42, "ok"}
+```
+
+A [amostra recursiva](../samples/recursive_types.exl) usa padrões de mapa nos
+ramos que já distinguem uma folha de um nó.
 
 ### Erros reais
 
@@ -340,9 +361,12 @@ Para reduzir formas especiais no compilador e no runtime, grande parte dos recur
 |---|---|---|
 | `_unsafe_ffi` | Núcleo | Acesso primitivo a funções Elixir/Erlang; sem `spec`, expõe `Unknown`. |
 | `if` | Núcleo | Avalia apenas um ramo e propaga o estreitamento (`Narrows`) nos ramos e continuações. |
-| `fn`, `let`, `def` | Núcleo | Criam escopos, fechamentos, restrições, generalização e recursão. |
+| `fn`, `let`, `def` | Núcleo | Criam escopos e vínculos. `let` também desestrutura; `fn` cria fechamentos. |
 | `spec`, `def-type`, `forall`, `->`, `U`, `&` | Compilação | Elaboram anotações, aliases, limites e sobrecargas antes da execução. |
 | `type-of` | Compilação | Resolve a sintaxe de tipo no escopo do chamador em um descritor para `matches-type?`. |
+| `as` | Compilação | Verifica a relação de subtipagem e atribui o tipo indicado ao resultado. |
+| `get-type` | `Prelude` (função) | Descreve o tipo do valor observado em execução. |
+| `gensym` | `Prelude` (função) | Cria um identificador único para uso na expansão de macros. |
 | `<:` | Compilação | Resolve tipos/valores e dobra comparações estáticas (com avaliação em execução quando necessário). |
 | `def-module`, `import` | Compilação | Organizam módulos e dependências. |
 | `def-macro`, `quote`, `unquote`, `unquote-splicing` | Expansão | Manipulam sintaxe não avaliada; corpos de macro são verificados pelo `TypeChecker`. |
@@ -377,6 +401,14 @@ $ ./exil --expand --typed -e '(spec input Unknown) (def input 8) (if (is? input 
 ```
 
 Também há demonstração completa em [`samples/macro_inspection.exl`](../samples/macro_inspection.exl).
+
+### Macros em declarações de tipo
+
+As formas de `def-type` e `spec` passam pela expansão antes da checagem. A
+[amostra de macros de tipo](../samples/type_macros.exl) usa `Pair`, `Optional` e
+`Vec3` para montar anotações. Também mostra uma macro que gera um `def-type`
+completo. Uma macro que introduz um vínculo temporário pode usar `(gensym)`
+para evitar colisões de nomes.
 
 ### Erros reais em macros
 

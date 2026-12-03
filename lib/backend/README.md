@@ -32,6 +32,10 @@ O compilador reutiliza slots para programas sem fechamentos e mantém versões p
 
 Quando as assinaturas geram corpos Erlang diferentes, como no retorno de fechamentos com assinaturas diferentes. Corpos idênticos compartilham uma função.
 
+**Como o backend emite padrões de `let`?**
+
+A expressão é avaliada uma vez e o resultado é ligado às variáveis pelo casamento nativo de tuplas e mapas da BEAM.
+
 ## Arquivos
 
 | Arquivo | Módulo | Função |

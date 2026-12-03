@@ -13,7 +13,7 @@ flowchart LR
 
 **Onde são introduzidos os nomes locais?**
 
-`Fn` e `Let` checam seus corpos em ambientes derivados, depois de vincular parâmetros ou nomes locais.
+`Fn` e `Let` checam seus corpos em ambientes derivados, depois de vincular parâmetros ou nomes locais. `Let` também aceita padrões de mapa e tupla.
 
 **Quem combina os resultados de `if`?**
 
@@ -26,6 +26,10 @@ A forma FFI valida módulo, função e aridade. A checagem de declaração acres
 **O que faz `Type/prev`?**
 
 Seleciona o vínculo anterior no contexto de uma redefinição. Essa referência é marcada para o backend.
+
+**O que `as` muda na AST?**
+
+A checagem registra o tipo pedido no resultado. O backend emite a expressão original.
 
 ## Arquivos
 

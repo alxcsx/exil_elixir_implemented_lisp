@@ -1,6 +1,6 @@
 # Exil: sistema de tipos e compilação — diagnóstico, opções e recomendações
 
-> **Nota histórica.** Este documento registra o diagnóstico inicial de 03/12/2026 e suas propostas. O compilador atual usa `Unknown` com estreitamento explícito e gera Erlang Abstract Format. As regras vigentes estão na [especificação](especificacao.md) e no [guia](sistema-de-tipos.md).
+> **Nota histórica.** Este documento registra o diagnóstico inicial de 03/12/2026 e suas propostas. O compilador atual usa `Unknown` com estreitamento explícito e gera Erlang Abstract Format. A ascrição estática e os padrões de `let` são descritos na seção 5 da especificação atual. As regras vigentes estão na [especificação](especificacao.md) e no [guia](sistema-de-tipos.md).
 
 Data: 03/12/2026. Contexto: protótipo para uma palestra; mudanças incompatíveis são bem-vindas.
 

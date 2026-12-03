@@ -1,34 +1,45 @@
-# Current state (2026-12-03) — read this first
-Branch feat/sistema-de-tipos. 383 tests pass, format and compile clean at dc47cba. No PR yet.
+# Estado atual (2026-12-03)
 
-## Done today
-Legibility refactor (`_ffi` core form, old unification removed, Checker/Call/Binding/Type split),
-positional shadowing with `prev`/`Type/prev` (repeated `spec` replaces), recursive types (R1-R5),
-module cleanup M1-M7.
+Branch `feat/sistema-de-tipos`. Compilação com `--warnings-as-errors`,
+formatação e 396 testes passaram. Sem push ou PR.
 
-## Pending
-1. Destructuring in `type-case`: plano-destructuring.md (planned, NOT approved yet; extends `let`).
-2. Soundness review of recursive types + refactors, by a non-Gemini model (agy wrote most of it).
-3. Open the PR to master after the review.
+## Concluído
 
-## Decisions
-FFI accessors made safe by literal-key `spec`s (no field-access form). `is?`/`type-case` accept unions
-of testable types. No mutual recursion; closures keep the binding seen at definition.
+- `get-type` descreve valores em execução. `type-of` elabora sintaxe de tipo.
+- `as` verifica a subtipagem e usa o tipo indicado no resultado. Em execução,
+  roda apenas a expressão. `gensym` cria um identificador fresco para macros.
+- `samples/type_macros.exl` usa `Pair`, `Optional` e `Vec3` em anotações
+  e mostra uma macro que gera uma declaração `def-type`.
+- `let` aceita padrões irrefutáveis de tupla e mapa. `type-case` aplica o
+  padrão do ramo depois de estreitar o sujeito, como em `samples/recursive_types.exl`.
+- Rechecado `--compile --target` com módulos aninhados. Uma VM nova carregou
+  `exil.Outer%2FInner` com `:code.load_file/1`
+  (`test/backend/compiler_cli_test.exs:40`).
 
-## Leftovers
-Over 300 lines: runtime.ex, module_manager.ex, infer.ex, macro_expander/expander.ex.
-Over 60 lines: Emitter.expression, Subtype.subtype?, Runtime.boundary_result, Infer.step.
-Long REPL/macro sessions cap at 4096 BEAM modules.
+## Decisão sobre a expansão de type-case
 
-## Warning when delegating
-agy repeatedly rewrote code it reported as moved verbatim, and tests missed it (check_composite_call,
-def-macro empty body, malformed import / Type/prev). Compare clause ASTs against the previous commit.
+O expansor existente mantém as duas marcações. No probe com um parâmetro
+inferido e casos `Int` e `Str`, o código original aceita `(visit 42)`.
+O final `(absurd (as tmp Never))` impôs `Never` ao parâmetro e rejeitou
+a chamada. Ascrever o sujeito à união dos tipos originais dos casos também
+muda o comportamento: com um caso `(-> [Int] Int)`, o teste por aridade aceitou
+um sujeito `(-> [Unknown] Unknown)`, mas a ascrição rejeitou sua assinatura.
 
-## Working preferences
-Lecture prototype in Portuguese; breaking changes OK. Code and identifiers in English; Portuguese only in
-comments, docs and error messages. Minimal code, no special rules; FFI without `spec` is `Unknown`.
-Commit after each verified step.
+## Pendências
 
-## On another machine
-`git switch feat/sistema-de-tipos && git pull && mise install && mix deps.get && mix test`
-Only this file and the three plans were published; other `.agents/` notes stay on the original machine.
+1. Limite de 4096 versões persistentes de módulos BEAM em sessões longas.
+2. Avaliar `call`, aplicação de tipos na forma `(Type A)` e `type-info`.
+3. Revisar a solidez dos tipos recursivos e das refatorações antes do PR.
+
+## Decisões anteriores e verificação
+
+FFI sem `spec` expõe `Unknown`. Accessores FFI tipados usam
+`spec` com chave literal. Tipos recursivos são contrativos, sem recursão
+mútua. Closures preservam o vínculo visível na definição.
+Ao revisar movimentações de código, compare a AST das cláusulas com a
+versão anterior. Os testes já deixaram passar mudanças em chamadas compostas,
+macros com corpo vazio e imports ou `Type/prev` malformados.
+
+Em outra máquina, rode `mise install`, `mix deps.get` e `mix test`
+na branch `feat/sistema-de-tipos`. As notas locais de `.agents/` ficam
+no checkout original.

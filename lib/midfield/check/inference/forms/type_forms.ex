@@ -2,6 +2,8 @@ defmodule Midfield.Check.Inference.Forms.TypeForms do
   @moduledoc """
   **Como trata `type-of` e `<:`?** Converte anotações em descritores e resolve comparações estáticas quando possível.
 
+  **O que faz `as`?** Confere o tipo indicado e o registra como tipo estático da expressão.
+
   **Por que trata `Type/prev` durante a checagem?** O vínculo resolvido precisa selecionar a definição imediatamente anterior à redefinição.
   """
 

@@ -24,6 +24,10 @@ Importe `Ast` para usar seus construtores e acessores ou use `quote` com `unquot
 
 `Prelude/matches-type?` declara `Narrows`. O verificador usa essa assinatura para interpretar o predicado.
 
+**Como uma macro cria um nome temporário?**
+
+`(gensym)` devolve um identificador único, que a macro pode inserir onde precisa vincular ou consultar o valor.
+
 ## Arquivos
 
 | Arquivo | Módulo | Função |

@@ -24,6 +24,11 @@ Passe um arquivo para `./exil` ou use `-e` para uma expressão. `--repl` abre a 
 
 O [guia](docs/sistema-de-tipos.md) traz exemplos e a [especificação](docs/especificacao.md) descreve as regras.
 
+**Onde vejo macros em tipos e padrões?**
+
+[Macros de tipo](samples/type_macros.exl) monta anotações em `def-type` e `spec`.
+[Tipos recursivos](samples/recursive_types.exl) usa testes de tipo e padrões para extrair campos.
+
 **Como verifico as mudanças?**
 
 Rode `mix test`. A suíte inclui programas aceitos e rejeitados e compara o resultado do backend com as referências de teste.
