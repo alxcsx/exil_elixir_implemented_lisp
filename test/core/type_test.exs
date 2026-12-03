@@ -193,6 +193,13 @@ defmodule Core.TypeTest do
       assert :ok = Core.Infer.constrain(int_list, num_list)
       assert {:error, _} = Core.Infer.constrain(int_list, str_list)
       assert Core.Infer.coalesce(int_list) == int_list
+
+      assert {:ok, ^int_list} = Type.testable(int_list)
+      assert {:ok, {:Union, [:Int, :Str]}} = Type.testable({:Union, [:Int, :Str]})
+      assert :error = Type.testable({:Union, [:Int, :Unknown]})
+      assert Type.refine(int_list, {:Symbol, :nil}) == {:Symbol, :nil}
+      assert Type.subtract(int_list, {:Symbol, :nil}) == {:Tuple, [:Int, int_list]}
+      assert Type.join({:Symbol, :nil}, int_list) == int_list
     end
   end
 

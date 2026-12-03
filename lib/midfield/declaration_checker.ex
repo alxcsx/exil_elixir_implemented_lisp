@@ -223,9 +223,8 @@ defmodule Midfield.DeclarationChecker do
     with {:ok, rewritten, _} <- TypeChecker.check(value, env, :expression) do
       actual = rewritten |> Binding.binding_for(env) |> Map.fetch!(:type)
 
-      if TypeParser.bounded_subtype?(actual, expected, env) or
-           ((Gradual.gradual?(actual) or Gradual.gradual?(expected)) and
-              Gradual.constrain(actual, expected) == :ok),
+      if Gradual.constrain(actual, expected) == :ok or
+           TypeParser.bounded_subtype?(actual, expected, env),
          do: {:ok, Gradual.narrow(rewritten, actual, expected), env},
          else:
            TypeChecker.error(

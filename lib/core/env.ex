@@ -118,18 +118,26 @@ defmodule Core.Env do
   end
 
   def resolve(env, field, name) do
+    case fetch_resolve(env, field, name) do
+      {:ok, val} -> val
+      :error -> nil
+    end
+  end
+
+  def fetch_resolve(env, field, name) do
     case split_qualified(name) do
       {:qualified, prefix, local} ->
         case find_alias(env, prefix) do
-          nil -> nil
-          mod -> lookup(env, field, {mod, local})
+          nil -> :error
+          mod -> fetch_lookup(env, field, {mod, local})
         end
 
       :local ->
-        lookup(env, field, {env.current_module, name}) ||
-          lookup(env, field, {nil, name}) ||
-          lookup(env, field, {:Prelude, name}) ||
-          lookup_imports(env, field, name)
+        with :error <- fetch_lookup(env, field, {env.current_module, name}),
+             :error <- fetch_lookup(env, field, {nil, name}),
+             :error <- fetch_lookup(env, field, {:Prelude, name}) do
+          fetch_lookup_imports(env, field, name)
+        end
     end
   end
 
@@ -173,7 +181,12 @@ defmodule Core.Env do
 
   defp split_qualified(_name), do: :local
 
-  defp lookup_imports(env, field, name) do
-    Enum.find_value(env.imports, fn mod -> lookup(env, field, {mod, name}) end)
+  defp fetch_lookup_imports(env, field, name) do
+    Enum.reduce_while(env.imports, :error, fn mod, :error ->
+      case fetch_lookup(env, field, {mod, name}) do
+        {:ok, _} = found -> {:halt, found}
+        :error -> {:cont, :error}
+      end
+    end)
   end
 end

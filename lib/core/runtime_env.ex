@@ -56,14 +56,23 @@ defmodule Core.RuntimeEnv do
 
   def get_var(nil, _key), do: nil
 
-  def get_var(%Core.RuntimeEnv{} = env, key) when is_atom(key) do
-    case Env.fetch_lookup(env, :vars, key) do
+  def get_var(%Core.RuntimeEnv{} = env, key) do
+    case fetch_var(env, key) do
       {:ok, val} -> val
-      :error -> Env.resolve(env, :defs, key)
+      :error -> nil
     end
   end
 
-  def get_var(%Core.RuntimeEnv{} = env, key), do: Env.lookup(env, :vars, key)
+  def fetch_var(nil, _key), do: :error
+
+  def fetch_var(%Core.RuntimeEnv{} = env, key) when is_atom(key) do
+    case Env.fetch_lookup(env, :vars, key) do
+      {:ok, _} = found -> found
+      :error -> Env.fetch_resolve(env, :defs, key)
+    end
+  end
+
+  def fetch_var(%Core.RuntimeEnv{} = env, key), do: Env.fetch_lookup(env, :vars, key)
 
   def put_var(%Core.RuntimeEnv{} = env, key, val),
     do: %{env | vars: Map.put(env.vars, key, val)}
@@ -71,7 +80,7 @@ defmodule Core.RuntimeEnv do
   def put_vars(%Core.RuntimeEnv{} = env, new_vars),
     do: %{env | vars: Map.merge(env.vars, new_vars)}
 
-  def has_var?(%Core.RuntimeEnv{} = env, key), do: not is_nil(get_var(env, key))
+  def has_var?(%Core.RuntimeEnv{} = env, key), do: match?({:ok, _}, fetch_var(env, key))
 
   # -- Definições de módulo
 

@@ -816,5 +816,97 @@ defmodule Midfield.TypeCheckerTest do
         "referência recursiva a Bad deve usar os mesmos parâmetros"
       )
     end
+
+    test "def com :nil, formatação de :nil e inferência em spec de mapa" do
+      assert {:ok, [nil], _} = Pipeline.run("(def x :nil) x")
+      assert Core.Type.format({:Symbol, nil}) == ":nil"
+
+      assert {:ok, [%{t: 1}], _} =
+               Pipeline.run("(def f (fn [x] {:t x})) (spec y {:t Int}) (def y (f 1)) y")
+    end
+
+    test "is? e type-case aceitam união de tipos testáveis e rejeitam se algum membro não for testável" do
+      assert {:ok, [{1, "a"}], _} =
+               Pipeline.run("""
+               (spec f (-> [(U Int Str Bool)] (U Int Str)))
+               (def f (fn [x] (if (is? x (U Int Str)) x "a")))
+               [(f 1) (f :true)]
+               """)
+
+      assert_error(
+        """
+        (spec f (-> [Dynamic] Int))
+        (def f (fn [x] (if (is? x (U Int Unknown)) 1 0)))
+        """,
+        "tipo não testável"
+      )
+    end
+
+    test "type-case e runtime_test? funcionam sobre IntList recursiva" do
+      assert {:ok, [6], _} =
+               Pipeline.run("""
+               (def-type IntList (U :nil [Int IntList]))
+               (spec fst (-> [Int [Int IntList]] Int))
+               (def fst (_unsafe_ffi :erlang :element 2))
+               (spec snd (-> [Int [Int IntList]] IntList))
+               (def snd (_unsafe_ffi :erlang :element 2))
+               (spec sum-list (-> [IntList] Int))
+               (def sum-list
+                 (fn [xs]
+                   (type-case xs
+                     (case :nil _ 0)
+                     (case [Int IntList] pair
+                       (+ (fst 1 pair) (sum-list (snd 2 pair)))))))
+               (sum-list [1 [2 [3 :nil]]])
+               """)
+
+      assert {:ok, [false], _} =
+               Pipeline.run("""
+               (def-type IntList (U :nil [Int IntList]))
+               (spec check-list (-> [Dynamic] Bool))
+               (def check-list (fn [x] (is? x IntList)))
+               (check-list [1 ["bad" :nil]])
+               """)
+    end
+
+    test "cast gradual de Dynamic para tipo recursivo sem função funciona em execução e falha para tipo com ->" do
+      assert {:ok, [42], _} =
+               Pipeline.run("""
+               (def-type IntList (U :nil [Int IntList]))
+               (spec fst (-> [Int [Int IntList]] Int))
+               (def fst (_unsafe_ffi :erlang :element 2))
+               (spec take-list (-> [IntList] Int))
+               (def take-list
+                 (fn [xs]
+                   (type-case xs
+                     (case :nil _ 0)
+                     (case [Int IntList] pair (fst 1 pair)))))
+               (spec dyn (-> [] Dynamic))
+               (def dyn (fn [] [42 :nil]))
+               (take-list (dyn))
+               """)
+
+      assert {:error, _} =
+               Pipeline.run("""
+               (def-type IntList (U :nil [Int IntList]))
+               (spec take-list (-> [IntList] Int))
+               (def take-list (fn [xs] 0))
+               (spec dyn (-> [] Dynamic))
+               (def dyn (fn [] [1 ["bad" :nil]]))
+               (take-list (dyn))
+               """)
+
+      assert_error(
+        """
+        (def-type RecFn (U :nil [(-> [Int] Int) RecFn]))
+        (spec take-fn (-> [RecFn] Int))
+        (def take-fn (fn [x] 0))
+        (spec d Dynamic)
+        (def d :nil)
+        (take-fn d)
+        """,
+        "esperado RecFn"
+      )
+    end
   end
 end

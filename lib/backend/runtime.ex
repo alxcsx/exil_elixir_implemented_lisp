@@ -35,13 +35,7 @@ defmodule Backend.Runtime do
 
   def lookup_identifier(%Identifier{name: name}, env), do: get_var_value(env, name)
 
-  defp get_var_value(env, name) do
-    if RuntimeEnv.has_var?(env, name) do
-      {:ok, RuntimeEnv.get_var(env, name)}
-    else
-      :error
-    end
-  end
+  defp get_var_value(env, name), do: RuntimeEnv.fetch_var(env, name)
 
   def define(env1, name, value) do
     new_env = RuntimeEnv.put_def(env1, name, value)
@@ -380,7 +374,13 @@ defmodule Backend.Runtime do
     end)
   end
 
+  defp boundary_result(value, {:Rec, _, _} = type, name),
+    do: boundary_result(value, Type.unfold(type), name)
+
   defp boundary_result(value, type, name), do: assert_boundary(value, type, name)
+
+  defp boundary_argument(value, {:Rec, _, _} = type, name),
+    do: boundary_argument(value, Type.unfold(type), name)
 
   defp boundary_argument(value, {:Union, types} = type, name) do
     assert_boundary(value, type, name)
@@ -481,6 +481,9 @@ defmodule Backend.Runtime do
           :error -> false
         end
       end)
+
+  def runtime_test?(value, {:Rec, _, _} = pattern),
+    do: runtime_test?(value, Type.unfold(pattern))
 
   def runtime_test?(value, pattern), do: Type.subtype?(Type.of_value(value), pattern)
 

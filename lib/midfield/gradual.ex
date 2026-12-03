@@ -11,21 +11,21 @@ defmodule Midfield.Gradual do
 
   def constrain(actual, expected) do
     if gradual?(actual) or gradual?(expected) do
-      assign(actual, expected)
+      assign(actual, expected, MapSet.new())
     else
       Infer.constrain(actual, expected)
     end
   end
 
-  defp assign(type, type), do: :ok
-  defp assign({:type_var, _} = actual, expected), do: Infer.constrain(actual, expected)
+  defp assign(type, type, _seen), do: :ok
+  defp assign({:type_var, _} = actual, expected, _seen), do: Infer.constrain(actual, expected)
   # Um argumento Never é uma prova de que a chamada é inalcançável.
-  defp assign(:Dynamic, :Never), do: {:error, {:Dynamic, :Never}}
+  defp assign(:Dynamic, :Never, _seen), do: {:error, {:Dynamic, :Never}}
 
-  defp assign(:Dynamic, {:type_var, _} = expected), do: {:error, {:Dynamic, expected}}
-  defp assign(_, :Dynamic), do: :ok
+  defp assign(:Dynamic, {:type_var, _} = expected, _seen), do: {:error, {:Dynamic, expected}}
+  defp assign(_, :Dynamic, _seen), do: :ok
 
-  defp assign(:Dynamic, {:infer, _} = expected) do
+  defp assign(:Dynamic, {:infer, _} = expected, seen) do
     case resolved_target(expected) do
       ^expected ->
         Infer.constrain(:Dynamic, expected)
@@ -34,76 +34,106 @@ defmodule Midfield.Gradual do
         :ok
 
       target ->
-        with :ok <- assign(:Dynamic, target), do: Infer.constrain(target, expected)
+        with :ok <- assign(:Dynamic, target, seen), do: Infer.constrain(target, expected)
     end
   end
 
-  defp assign(:Dynamic, {:Fn, _, result} = expected) do
-    if rigid?(expected), do: {:error, {:Dynamic, expected}}, else: assign(:Dynamic, result)
+  defp assign(:Dynamic, {:Fn, _, result} = expected, seen) do
+    if rigid?(expected), do: {:error, {:Dynamic, expected}}, else: assign(:Dynamic, result, seen)
   end
 
-  defp assign(:Dynamic, {:List, item}), do: assign(:Dynamic, item)
+  defp assign(:Dynamic, {:List, item}, seen), do: assign(:Dynamic, item, seen)
 
-  defp assign(:Dynamic, {:Tuple, items}), do: each(items, &assign(:Dynamic, &1))
+  defp assign(:Dynamic, {:Tuple, items}, seen), do: each(items, &assign(:Dynamic, &1, seen))
 
-  defp assign(:Dynamic, {:Map, fields}), do: each(Map.values(fields), &assign(:Dynamic, &1))
+  defp assign(:Dynamic, {:Map, fields}, seen),
+    do: each(Map.values(fields), &assign(:Dynamic, &1, seen))
 
-  defp assign(:Dynamic, expected) do
+  defp assign(:Dynamic, {:Rec, _, _} = expected, _seen) do
+    if contains_fn?(expected) or rigid?(expected),
+      do: {:error, {:Dynamic, expected}},
+      else: :ok
+  end
+
+  defp assign(:Dynamic, expected, _seen) do
     if rigid?(expected), do: {:error, {:Dynamic, expected}}, else: :ok
   end
 
-  defp assign({:infer, _} = actual, expected) do
+  defp assign({:infer, _} = actual, expected, seen) do
     resolved = Infer.coalesce(actual)
 
     if Type.gradual?(resolved),
-      do: assign(resolved, expected),
+      do: assign(resolved, expected, seen),
       else: Infer.constrain(actual, expected)
   end
 
-  defp assign(actual, {:infer, _} = expected) do
+  defp assign(actual, {:infer, _} = expected, seen) do
     case Infer.coalesce(expected, :negative) do
       ^expected ->
         Infer.constrain(actual, expected)
 
       target ->
-        with :ok <- assign(actual, target) do
+        with :ok <- assign(actual, target, seen) do
           # Use os limites estáticos no grafo. A expressão original recebe o cast.
           Infer.constrain(target, expected)
         end
     end
   end
 
-  defp assign({:Union, members}, expected),
-    do: each(members, &assign(&1, expected))
+  defp assign({:Rec, _, _} = actual, expected, seen) do
+    if MapSet.member?(seen, {actual, expected}) do
+      :ok
+    else
+      assign(Type.unfold(actual), expected, MapSet.put(seen, {actual, expected}))
+    end
+  end
 
-  defp assign(actual, {:Union, members} = expected),
-    do: choose(members, &assign(actual, &1), {actual, expected})
+  defp assign(actual, {:Rec, _, _} = expected, seen) do
+    if contains_fn?(expected) and gradual?(actual) do
+      {:error, {actual, expected}}
+    else
+      if MapSet.member?(seen, {actual, expected}) do
+        :ok
+      else
+        assign(actual, Type.unfold(expected), MapSet.put(seen, {actual, expected}))
+      end
+    end
+  end
 
-  defp assign(actual, {:Intersection, members}),
-    do: each(members, &assign(actual, &1))
+  defp assign({:Union, members}, expected, seen),
+    do: each(members, &assign(&1, expected, seen))
 
-  defp assign({:Intersection, members} = actual, expected),
-    do: choose(members, &assign(&1, expected), {actual, expected})
+  defp assign(actual, {:Union, members} = expected, seen),
+    do: choose(members, &assign(actual, &1, seen), {actual, expected})
 
-  defp assign({:List, a}, {:List, b}), do: assign(a, b)
+  defp assign(actual, {:Intersection, members}, seen),
+    do: each(members, &assign(actual, &1, seen))
 
-  defp assign({:Tuple, a}, {:Tuple, b}) when length(a) == length(b),
-    do: each(Enum.zip(a, b), fn {x, y} -> assign(x, y) end)
+  defp assign({:Intersection, members} = actual, expected, seen),
+    do: choose(members, &assign(&1, expected, seen), {actual, expected})
 
-  defp assign({:Map, actual} = a, {:Map, expected} = b) do
+  defp assign({:List, a}, {:List, b}, seen), do: assign(a, b, seen)
+
+  defp assign({:Tuple, a}, {:Tuple, b}, seen) when length(a) == length(b),
+    do: each(Enum.zip(a, b), fn {x, y} -> assign(x, y, seen) end)
+
+  defp assign({:Map, actual} = a, {:Map, expected} = b, seen) do
     each(expected, fn {key, type} ->
       case Map.fetch(actual, key) do
-        {:ok, source} -> assign(source, type)
+        {:ok, source} -> assign(source, type, seen)
         :error -> {:error, {a, b}}
       end
     end)
   end
 
-  defp assign({:Fn, a, r}, {:Fn, b, s}) when length(a) == length(b) do
-    with :ok <- assign({:Tuple, b}, {:Tuple, a}), do: assign(r, s)
+  defp assign({:Fn, a, r}, {:Fn, b, s}, seen) when length(a) == length(b) do
+    with :ok <- assign({:Tuple, b}, {:Tuple, a}, seen), do: assign(r, s, seen)
   end
 
-  defp assign(actual, expected), do: Infer.constrain(actual, expected)
+  defp assign(actual, expected, _seen), do: Infer.constrain(actual, expected)
+
+  defp contains_fn?({:Fn, _, _}), do: true
+  defp contains_fn?(type), do: Type.any_child?(type, &contains_fn?/1)
 
   defp rigid?({:type_var, _}), do: true
   defp rigid?(type), do: Type.any_child?(type, &rigid?/1)
