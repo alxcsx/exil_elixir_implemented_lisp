@@ -1,0 +1,261 @@
+# Exil: especificação das mudanças no sistema de tipos
+
+Estado: implementado (03/12/2026).
+Contexto histórico: [`docs/relatorio-sistema-de-tipos.md`](relatorio-sistema-de-tipos.md).
+Guia de uso com exemplos verificados e limitações conhecidas: [`docs/sistema-de-tipos.md`](sistema-de-tipos.md).
+
+A execução usa código BEAM gerado a partir da AST tipada, inclusive na expansão de macros.
+
+## 1. `Never`
+
+- Primitivo, sem valores. `Never <: T` para todo `T`.
+- Em uniões é neutro: `(U Never T) = T`. A união vazia `(U)` é `Never`.
+- Uma operação sobre uma expressão `Never` é aceita (o código nunca chega lá).
+- Pode ser escrito em anotações.
+
+## 2. Inferência recursiva e referências antecipadas
+
+- Para `def` de `fn` sem `spec`, o tipo recursivo é inferido por restrições (`Core.Infer`):
+  os parâmetros e o retorno recebem variáveis de inferência com limites inferiores e
+  superiores, e o tipo inferido do corpo precisa ser compatível com as restrições
+  impostas pelas chamadas recursivas (caso contrário, erro de definição recursiva
+  incompatível).
+- Recursão mútua no mesmo módulo é suportada quando as funções possuem `spec` explícita
+  (referências antecipadas são permitidas dentro de corpos de `fn`), desde que nenhuma
+  expressão de topo invoque uma função antes que todas as definições das quais ela
+  depende já tenham sido definidas.
+
+```lisp
+(def bad (fn [n] (if (== n 0) "not-an-int" (/ (bad (- n 1)) 2))))
+;; erro: definição recursiva incompatível: Str não é subtipo de Int
+```
+
+## 3. Tipos de função
+
+### 3.1 O que pode ser chamado
+
+| Tipo do chamado | Regra |
+|---|---|
+| `(-> [A] B)` | argumento `<: A`; resultado `B` |
+| união de funções de mesma aridade | argumento serve a **todas**; resultado é a união dos retornos |
+| interseção de funções (sobrecarga) | usa o primeiro membro que aceita os argumentos; ver abaixo para argumentos união |
+| `Dynamic` | aceito com checagem em execução; resultado `Dynamic` (§10) |
+| `Never` | aceito; resultado `Never` |
+| `Unknown`, união com não-função, aridades diferentes | **erro** |
+
+Se nenhum membro aceita sozinho um argumento união, a chamada ainda é válida quando
+cada combinação das alternativas é aceita por algum membro; o resultado é a união dos
+retornos usados. Assim, `(& (-> [Int] Int) (-> [Float] Float))` aceita um `(U Int Float)`
+e é subtipo de `(-> [Num] Num)`.
+
+### 3.2 União, junção e interseção
+
+`(U (-> [Int] Int) (-> [Float] Float)) <: (-> [Num] Num)` é **falso**: um valor que é
+apenas `(-> [Int] Int)` não aceita `Float`. O limite comum é calculável:
+
+- junção (supertipo): `(-> [A ∧ C] (B ∨ D))`; no exemplo, `(-> [Never] Num)`, que
+  nunca pode ser chamada com um valor;
+- a interseção `(& (-> [Int] Int) (-> [Float] Float))` é subtipo de
+  `(-> [(U Int Float)] (U Int Float))`.
+
+`Core.Type` expõe `join` e `meet`. Tipos primitivos distintos têm `meet = Never`.
+
+Subtipagem de interseção de funções, aridade 1 (regra de Frisch, Castagna e Benzaken,
+*Semantic Subtyping*): `&(sᵢ→tᵢ) <: s→t` se, e somente se, `s <: ∨sᵢ` e, para todo
+subconjunto próprio `P` dos índices, `s <: ∨(sᵢ, i∈P)` ou `∧(tᵢ, i∉P) <: t`. Para
+aridade maior que 1, aplica-se a regra conservadora: algum membro, sozinho, é subtipo.
+
+### 3.3 Parâmetros sem anotação e sobrecarga
+
+- O primeiro uso de um parâmetro como função cria uma restrição de função sobre a
+  variável de inferência do parâmetro.
+- Um uso posterior com tipos concretos incompatíveis é **erro**, citando as duas linhas.
+- Sobrecarga não é inferida. Ela só existe se declarada no contexto com `spec` e `&`
+  (ou múltiplas `spec`); uma `fn` com essa `spec` é verificada uma vez para cada membro.
+- Valores do contexto com tipo união exigem estreitamento (`if` + `is?`, `assert` ou
+  `type-case`) para operações que não valem para todos os membros.
+
+### 3.4 Várias `spec` para o mesmo nome
+
+Várias `spec` do mesmo nome, no mesmo módulo, formam uma **sobrecarga**:
+
+```lisp
+(spec double (-> [Int] Int))
+(spec double (-> [Float] Float))
+;; equivale a (spec double (& (-> [Int] Int) (-> [Float] Float)))
+```
+
+- A combinação é a interseção (`&`): a função cumpre **todas** as assinaturas e quem
+  chama pode usar qualquer uma. Uma união (`U`) significaria "cumpre alguma delas" e,
+  com domínios disjuntos, não poderia ser chamada.
+- A `fn` é verificada uma vez para cada assinatura, na ordem de declaração.
+- Aridades diferentes são erro. Assinaturas repetidas contam uma vez.
+- `spec` depois do `def` correspondente é erro.
+
+## 4. Genéricos
+
+- `def` sem `spec` **generaliza** as variáveis que sobram, preservando limites:
+  `(def bad (fn [x] (apply-int x)))` recebe
+  `(forall [(A Int)] (-> [(List A)] Int))`.
+- Cada uso **instancia** variáveis novas, levando os limites.
+- No corpo, a variável é um tipo **rígido**: só é subtipo de si mesma, do seu limite e
+  de `Unknown`. Nunca é trocada por `Unknown` e não pode ser chamada mesmo dentro de `fn`
+  aninhadas sem anotação.
+- Variável sem solução no uso vira `Never` quando só aparece em posição covariante do
+  resultado; caso contrário, é erro.
+- Quantificação apenas no topo da assinatura (posto 1).
+- A travessia de tipos cobre `List`, `Tuple`, `Fn`, `Union`, `Map` e interseção.
+
+## 5. Estreitamento, `assert` e `type-case`
+
+### 5.1 Primitivas e macros de estreitamento
+
+- `(is? expr T)` (macro do prelúdio sobre `Prelude/matches-type?` e `_type`): teste em
+  execução com resultado `Bool`. `T` deve ser **testável**: `Int`, `Float`, `Str`,
+  `Symbol`, `List`, `Tuple`, `Map`, símbolo literal, tupla, mapa e lista de tipos
+  testáveis, e função **apenas pela aridade**. `Unknown`, `Never`, uniões, interseções
+  e variáveis de tipo não são testáveis diretamente.
+- `(if (is? x T) a b)`: quando `x` é um identificador, em `a` vale `x : tipo(x) ∧ T` e
+  em `b` vale `x : tipo(x) − T`. De `Unknown` não se subtrai nada. Testar a aridade a
+  partir de `Unknown` dá `(-> [Never ...] Unknown)`; a partir de `Dynamic` produz
+  `(& Dynamic (-> [Never ...] Unknown))`, mantendo a chamada gradual verificada.
+- `(panic mensagem) : Never` (função do prelúdio) aceita uma expressão de tipo `Str`.
+- `(absurd x) : Never` (função do prelúdio) exige `x : Never`.
+
+### 5.2 No prelúdio
+
+- `(assert cond msg)`: macro sobre `if` e `panic`; estreita quando `cond` usa `is?`
+  sobre um identificador. Fica sempre ligado.
+- `(type-case x (case T nome corpo...) ...)`: macro que expande para `if` + `is?` +
+  `let`. Vence o **primeiro** ramo que casa. Um último ramo `(else corpo...)` cobre
+  os valores restantes. Sem `else`, o `absurd` final exige exaustividade estática.
+  A forma especial `typecase` foi removida.
+
+### 5.3 Erros em macros
+
+- Nós gerados por uma macro recebem a linha da **chamada** e o nome da macro.
+- A mensagem de erro indica `na linha N (na expansão de <macro>)`.
+- Corpos de `def-macro` são verificados pelo `TypeChecker` comum (erros no corpo citam
+  `(no corpo de <macro>)`).
+- `(macro-error msg)` (alias de `panic` no prelúdio) produz erro de compilação na chamada.
+- Um retorno de macro que não é AST (e não convertível por `Core.AST.to_ast/1`) é erro
+  de compilação, nunca exceção interna.
+- Exaustividade: o erro de `absurd` em um `type-case` lista os tipos restantes.
+
+## 6. FFI com checagem de fronteira
+
+- `_ffi` é uma macro do prelúdio sobre `_unsafe_ffi` + `Prelude/guard-boundary` (§9, §11).
+- Uma definição `_ffi` usa a `spec` quando declarada. Sem `spec`, os argumentos e o
+  retorno têm tipo `Unknown`. Isso também vale dentro de corpos de macros.
+- A `spec` gera checagens em tempo de execução: o **resultado** de cada chamada (incluindo
+  valores aninhados em `List`, `Tuple`, `Map` e `Union`) e os argumentos/resultados de
+  funções que atravessam a fronteira são testados contra o tipo declarado. Falha produz
+  um erro de fronteira que cita o nome, o tipo esperado e o valor recebido.
+- Resultado genérico é testado contra o limite da variável. Limitação conhecida: isso
+  não prova que o resultado é o mesmo `A` dos argumentos.
+- Funções Exil passadas ao lado externo têm a **aridade real** (suportado para aridades
+  de 0 a 254; aridade 255 não é suportada) e conferem argumentos e resultado.
+- Todo valor função em execução, inclusive o de `_ffi`/`_unsafe_ffi`, conhece sua aridade.
+
+## 7. Erros permitidos em execução
+
+Um programa bem tipado só deve falhar em execução por: divisão por zero; domínio de
+operador parcial (por exemplo `(** 2 -1)`); `panic`/`assert`; erro de fronteira na FFI;
+erro de conversão gradual; exceção do código externo; falta de recursos. (A solidez foi
+verificada empiricamente por quatro rodadas de auditoria adversarial e testes de
+regressão, não por prova formal.)
+
+## 8. Inferência de funções de ordem superior (correção de regressão)
+
+Estado: implementado.
+
+Uma versão intermediária passou a rejeitar programas válidos de ordem superior em relação
+à `master`. Parâmetros sem anotação agora recebem **variáveis de inferência** com limites
+inferiores e superiores, resolvidos por restrições (`Core.Infer`) e generalizados no `def`
+(inspirado em Parreaux, *The Simple Essence of Algebraic Subtyping*, ICFP 2020).
+
+| Programa | Esperado |
+|---|---|
+| `(def aplica (fn [f x] (f x)))` com `(aplica (fn [n] (+ n 1)) 1)` e `(aplica (fn [s] s) "oi")` | aceito, `{2, "oi"}` |
+| `(def compoe (fn [f g] (fn [x] (f (g x)))))` com duas `inc` | aceito, `3` |
+| a mesma `compoe` com `g` retornando `Str` e `f` somando | rejeitado na tipagem |
+| `(def duas (fn [f x] (f (f x))))` com `(duas (fn [n] (+ n 1)) 1)` | aceito, `3` |
+| `(def const (fn [x] (fn [y] x)))`, `(+ ((const 1) "a") 2)` | aceito, `3` |
+| `spec mapa (forall [A B] (-> [(-> [A] B) A] B))`, `(mapa (fn [n] (+ n 1)) 1)` | aceito, `2` |
+| a mesma `mapa` com segundo argumento `"a"` | rejeitado |
+| `(aplica id 1)` somado a 1 e `(aplica id "a")`, com `id` sem `spec` | aceito, `{2, "a"}` |
+| `(aplica2 + 1 2)`, com `aplica2` sem `spec` | aceito, `3` |
+| `(def n-vezes (fn [f n x] (if (== n 0) x (n-vezes f (- n 1) (f x)))))` | aceito, `8` para dobrar 3 vezes a partir de 1 |
+| `(def usa (fn [f] [(f 1) (f "a")]))` | continua rejeitado (posto 1, §3.3) |
+
+A §3.3 continua valendo para tipos concretos incompatíveis; usos que envolvem variáveis
+são unificados. Mensagens não mostram nomes internos como `R_T101_0`.
+
+## 9. `_unsafe_ffi` e `_ffi`
+
+Estado: implementado.
+
+**Princípio de projeto:** o menor código possível e nenhuma regra especial. A dificuldade de
+usar FFI sem anotação vem do próprio sistema de tipos (`Unknown`), não de uma proibição.
+
+| Forma | Sem `spec` | Com `spec` | Guardas em execução |
+|---|---|---|---|
+| `_ffi` | aceito: `(-> [Unknown ...] Unknown)` | usa a assinatura | sim, derivadas da assinatura (§6) |
+| `_unsafe_ffi` | aceito: `(-> [Unknown ...] Unknown)` | assinatura **confiada** | não: um erro pode surgir mais adiante no código |
+
+- A única diferença principal entre as duas formas são as guardas.
+- As duas valem em qualquer lugar, inclusive no corpo de macros.
+- Corpos de macro são código comum: o verificador de tipos os confere, e usar um `Unknown`
+  exige estreitamento também ali. O retorno da macro continua validado como AST na expansão.
+- `_ffi` é uma macro do prelúdio sobre `_unsafe_ffi` mais a checagem de fronteira.
+- **Guia de estilo (não é regra):** prefira declarar `spec` + `_ffi` no topo, fora do lugar de
+  uso.
+
+## 10. `Unknown` e `Dynamic`
+
+Estado: implementado. Escrever `Any` é erro com sugestão de `Unknown` ou `Dynamic`.
+
+- `Unknown` é o topo. Todo tipo é subtipo dele. Só pode ser repassado onde se espera
+  `Unknown`, comparado e estreitado (`is?`, `type-case`, `assert`).
+- `Dynamic` é o tipo gradual. Não entra em `subtype?`: usa uma relação separada,
+  `consistente?`, não transitiva (Siek e Taha). `T` entra onde se espera `Dynamic`;
+  `Dynamic` entra onde se espera `T` **com checagem inserida** em execução. Chamar ou operar
+  sobre `Dynamic` é aceito com checagem, e o resultado é `Dynamic`.
+- Estreitar um `Dynamic` produz um tipo estático (exceto ao testar função por aridade, que
+  mantém a interseção gradual `(& Dynamic (-> [Never ...] Unknown))`).
+- `Dynamic` só nasce de anotação explícita. Nunca é introduzido pela inferência.
+- Vale dentro de listas, tuplas, mapas e funções; funções convertidas recebem invólucro.
+- A checagem reutiliza o mecanismo de fronteira da §6. Falha é um erro de conversão que cita
+  a linha, o tipo esperado e o valor, e entra na lista da §7.
+
+## 11. Núcleo mínimo
+
+Estado: implementado.
+
+- `panic`, `absurd` e `macro-error` são funções do prelúdio. `absurd` recebe `Never`.
+  Uma conversão implícita a partir de `Dynamic` não prova que um argumento é `Never`.
+- `is?` é uma macro sobre um predicado do prelúdio (`Prelude/matches-type?`) implementado
+  via `_unsafe_ffi`. A assinatura confiada `(Narrows 0 1)` identifica o argumento que será
+  estreitado e o argumento que contém o tipo. Só o `Prelude` embutido pode declarar essa
+  assinatura. `_type` permanece como bloco de compilação que converte a sintaxe de tipos em
+  um descritor. Testar função observa apenas aridade.
+- FFI verificada (`_ffi`) expande para uma chamada comum (`Prelude/guard-boundary`) que
+  instala a fronteira sobre a função de `_unsafe_ffi`. A assinatura declarada é metadado
+  dessa função externa, inclusive em sobrecargas. O adaptador de fronteira trata callbacks
+  no ABI nativo.
+- Conversões graduais geram `let`, testes (`Prelude/matches-type?` + `_type`), `panic` e
+  invólucros `fn`, sem formas especiais `_cast` ou `_ffi_boundary`. Quando a assinatura do
+  callable original só é conhecida em execução, o invólucro também confere o contrato
+  observado antes da chamada. Erros de conversão incluem linha, tipo esperado e valor recebido.
+- Corpos de macro passam pelo verificador comum, com nomes resolvidos no escopo
+  da definição. A expansão valida o valor retornado como AST.
+
+## 12. Idioma do código
+
+Estado: implementado.
+
+- Identificadores são em inglês: Elixir e Exil, formas internas (`_type`, `Narrows`,
+  `guard-boundary`, `matches-type?`, `expand-type-case`), nomes de tipos e nomes de
+  arquivos de amostra e teste.
+- Mensagens de erro continuam em português (preservando redações que já existiam na `master`).
+- Português aparece também em comentários e na documentação.

@@ -1,0 +1,3 @@
+;; Erro esperado: specs sobrecarregadas devem ter a mesma aridade.
+(spec f (-> [Int] Int))
+(spec f (-> [Int Int] Int))

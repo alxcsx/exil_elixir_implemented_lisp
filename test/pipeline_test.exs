@@ -4,6 +4,244 @@ defmodule PipelineTest do
   alias Core.AST.{Identifier, List, Literal, Module, Tuple}
   alias Core.Env
 
+  test "exibe valores de função sem mostrar a representação interna" do
+    assert {:ok, results, _} = Pipeline.run("(def auto (fn [f] (f f))) (auto (fn [x] x))")
+    assert REPL.format_output(results) == "[#Função<(-> [A] A)>]"
+  end
+
+  test "macros reportam erros na chamada e rejeitam resultados inválidos" do
+    for {source, expected} <- [
+          {"(def-macro falha [] (macro-error \"problema\"))\n(falha)", "problema"},
+          {"(def-macro ruim [] (_unsafe_ffi :erlang :self 0))\n(ruim)", "não é AST"},
+          {"(def-macro ruim [] (quote (absurd 1)))\n(ruim)", "absurd"}
+        ] do
+      assert {:error, message} = Pipeline.run(source)
+      assert message =~ expected
+      assert message =~ "linha 2"
+      assert message =~ "expansão de"
+    end
+
+    assert {:error, message} = Pipeline.run("(type-case 1 (case Str s s))")
+    assert message =~ "type-case"
+    assert message =~ "Int"
+  end
+
+  test "fronteiras FFI verificam resultados e callbacks" do
+    assert {:ok, [3], _} = Pipeline.run("((_ffi :erlang :+ 2) 1 2)")
+
+    assert {:error, message} = Pipeline.run("(+ ((_ffi :erlang :+ 2) 1 2) 1)")
+    assert message =~ "tem tipo Unknown"
+
+    assert {:error, message} =
+             Pipeline.run(
+               ~S|(spec tamanho (-> [Str] Str)) (def tamanho (_ffi :erlang :byte_size 1)) (tamanho "abc")|
+             )
+
+    assert message =~ "fronteira" and message =~ "tamanho" and message =~ "Str" and message =~ "3"
+
+    assert {:ok, [[2, 3, 4]], _} =
+             Pipeline.run("""
+             (spec map-list (-> [(-> [Int] Int) (List Int)] (List Int)))
+             (def map-list (_ffi :lists :map 2))
+             (map-list (fn [x] (+ x 1)) (list 1 2 3))
+             """)
+
+    assert {:error, message} =
+             Pipeline.run("""
+             (spec map-list (-> [(-> [Int] Int) (List Str)] (List Int)))
+             (def map-list (_ffi :lists :map 2))
+             (map-list (fn [x] (+ x 1)) (list "ruim"))
+             """)
+
+    assert message =~ "fronteira" and message =~ "Int" and message =~ "ruim"
+  end
+
+  test "funções em estruturas retornadas pela FFI conservam a fronteira" do
+    assert {:ok, [5], _} =
+             Pipeline.run("""
+             (spec cap (-> [Symbol Symbol Int] (U (-> [Int] Int) Int)))
+             (def cap (_ffi :Elixir.Function :capture 3))
+             (def f (cap :erlang :abs 1))
+             (if (is? f (-> [Int] Int)) (f -5) 0)
+             """)
+
+    assert {:ok, [6], _} =
+             Pipeline.run("""
+             (spec hd (forall [A] (-> [(List A)] A)))
+             (def hd (_ffi :erlang :hd 1))
+             (spec dup-fn (-> [Int (-> [Int] Int)] (List (-> [Int] Int))))
+             (def dup-fn (_ffi :lists :duplicate 2))
+             (let [fs (dup-fn 1 (fn [x] (+ x 1)))] ((hd fs) 5))
+             """)
+
+    assert {:ok, [6], _} =
+             Pipeline.run("""
+             (spec pair (-> [Int (-> [Int] Int)] [(-> [Int] Int) (-> [Int] Int)]))
+             (def pair (_ffi :erlang :make_tuple 2))
+             (spec first (-> [Int [(-> [Int] Int) (-> [Int] Int)]] (-> [Int] Int)))
+             (def first (_ffi :erlang :element 2))
+             (def f (first 1 (pair 2 (fn [x] (+ x 1)))))
+             (f 5)
+             """)
+
+    assert {:ok, [6], _} =
+             Pipeline.run("""
+             (spec make-map (-> [(List [:f (-> [Int] Int)])] {:f (-> [Int] Int)}))
+             (def make-map (_ffi :maps :from_list 1))
+             (spec get-f (-> [Symbol {:f (-> [Int] Int)}] (-> [Int] Int)))
+             (def get-f (_ffi :maps :get 2))
+             (spec inc (-> [Int] Int))
+             (def inc (fn [x] (+ x 1)))
+             (def f (get-f :f (make-map (list [:f inc]))))
+             (f 5)
+             """)
+
+    assert {:error, message} = Pipeline.run_file("samples/errors/ffi_nested_function.exl")
+    assert message =~ "erro de fronteira em cap: esperado Str, recebido 5"
+  end
+
+  test "_unsafe_ffi confia na spec e mantém Unknown quando não há spec" do
+    assert {:ok, [3], _} =
+             Pipeline.run("""
+             (def-macro bytes [] ((_unsafe_ffi :erlang :byte_size 1) "abc"))
+             (bytes)
+             """)
+
+    assert {:ok, [3], _} =
+             Pipeline.run("""
+             (spec tamanho (-> [Str] Str))
+             (def tamanho (_unsafe_ffi :erlang :byte_size 1))
+             (tamanho "abc")
+             """)
+
+    assert {:error, message} =
+             Pipeline.run("""
+             (def tamanho (_unsafe_ffi :erlang :byte_size 1))
+             (+ (tamanho "abc") 1)
+             """)
+
+    assert message =~ "argumento de + tem tipo Unknown"
+  end
+
+  test "macro chama _ffi de topo e verifica argumentos e retorno durante a expansão" do
+    assert {:ok, [4], _} =
+             Pipeline.run("""
+             (spec tamanho (-> [Str] Int))
+             (def tamanho (_ffi :erlang :byte_size 1))
+             (def-macro bytes [] (tamanho "abc"))
+             (+ (bytes) 1)
+             """)
+
+    for {argumento, retorno} <- [{~s|(falso "abc")|, "Int"}, {~s("abc"), "Str"}] do
+      assert {:error, message} =
+               Pipeline.run("""
+               (spec falso (-> [Str] Str))
+               (def falso (_unsafe_ffi :erlang :byte_size 1))
+               (spec tamanho (-> [Str] #{retorno}))
+               (def tamanho (_ffi :erlang :byte_size 1))
+               (def-macro bytes [] (tamanho #{argumento}))
+               (bytes)
+               """)
+
+      assert message =~ "erro de fronteira em tamanho: esperado Str, recebido 3"
+      assert message =~ "na expansão de bytes"
+    end
+  end
+
+  test "a macro pode emitir _ffi e chamar uma função _ffi do seu próprio módulo" do
+    assert {:ok, [_, 3], _} =
+             Pipeline.run("""
+             (def-module auxiliares
+               (def-macro declarar []
+                 (quote (def tamanho (_ffi :erlang :byte_size 1))))
+               (spec tamanho (-> [Str] Int))
+               (declarar)
+               (def-macro bytes [] (tamanho "abc")))
+             (import auxiliares as aux)
+             (aux/bytes)
+             """)
+  end
+
+  test "as duas formas FFI são aceitas em macros e o resultado sem spec exige estreitamento" do
+    for ffi <- [:_ffi, :_unsafe_ffi] do
+      assert {:ok, [4], _} =
+               Pipeline.run("""
+               (def somar-um (fn [n] (+ n 1)))
+               (def-macro bytes []
+                 (let [n ((#{ffi} :erlang :byte_size 1) "abc")]
+                   (if (is? n Int) (somar-um n) 0)))
+               (bytes)
+               """)
+
+      assert {:error, message} =
+               Pipeline.run("""
+               (def-macro bytes []
+                 (+ ((#{ffi} :erlang :byte_size 1) "abc") 1))
+               """)
+
+      assert message =~ "argumento de + tem tipo Unknown"
+      assert message =~ "no corpo de bytes"
+    end
+  end
+
+  test "corpos de macro resolvem imports e conferem nome e aridade" do
+    assert {:ok, [_, _, 2], _} =
+             Pipeline.run("""
+             (def-module util (def inc (fn [n] (+ n 1))))
+             (def-module macros
+               (import util as u)
+               (def-macro passo [] (u/inc 1)))
+             (import macros as m)
+             (m/passo)
+             """)
+
+    for {body, expected} <- [
+          {"(inexistente 1)", "identificador não declarado: inexistente"},
+          {"(+ 1)", "+ espera 2 argumento(s)"}
+        ] do
+      assert {:error, message} = Pipeline.run("(def-macro ruim [] #{body})")
+      assert message =~ expected
+      assert message =~ "no corpo de ruim"
+    end
+  end
+
+  test "panic recebe Str como função comum e absurd continua exigindo prova estática" do
+    assert {:error, "mensagem"} =
+             Pipeline.run(~S|(let [mensagem "mensagem"] (panic mensagem))|)
+
+    assert {:error, message} =
+             Pipeline.run(~S|(spec x Dynamic) (def x 1) (type-case x (case Int n n))|)
+
+    assert message =~ "esperado Never; tipos restantes: Dynamic"
+    assert message =~ "na expansão de type-case"
+  end
+
+  test "aridade FFI e limites de specs polimórficas" do
+    assert {:ok, [3], _} =
+             Pipeline.run("""
+             (spec soma (-> [Unknown Unknown] Unknown)) (def soma (_ffi :erlang :+ 2))
+             (def x (if :true soma 1))
+             (type-case x (case (-> [Unknown Unknown] Unknown) f (f 1 2)) (case Int n n))
+             """)
+
+    assert {:error, message} = Pipeline.run(~S|
+    (spec apply-int (forall [(A Int)] (-> [(List A)] Int)))
+    (def apply-int (fn [xs] 1))
+    (def bad (fn [x] (apply-int x)))
+    (bad (list "not-int"))|)
+    assert message =~ "(List Int)"
+
+    assert {:ok, [{1, "x"}], _} = Pipeline.run(~S|
+    (spec id (forall [(A Int)] (-> [A] A)))
+    (spec id (forall [(B Str)] (-> [B] B)))
+    (def id (fn [x] x))
+    [(id 1) (id "x")]|)
+  end
+
+  test "amostra de tipos executa" do
+    assert {:ok, [_], _} = Pipeline.run_file("samples/types.exl")
+  end
+
   test "runs a file with loose expressions end to end" do
     assert {:ok, _results, _env} = Pipeline.run("(def a 1)\n(+ a 2)")
   end
@@ -174,7 +412,7 @@ defmodule PipelineTest do
     assert [
              %List{
                elements: [
-                 %List{elements: [%Identifier{name: :_ffi} | _]} | _
+                 %List{elements: [%Identifier{name: :_unsafe_ffi} | _]} | _
                ]
              }
            ] = main_body("(quote (def a 1))")
@@ -318,105 +556,74 @@ defmodule PipelineTest do
     end
   end
 
-  describe "typecase" do
+  describe "type-case" do
     test "avalia o discriminante uma vez e retorna a última expressão do ramo" do
-      key = :"typecase_once_#{System.unique_integer([:positive])}"
+      key = :"type-case_once_#{System.unique_integer([:positive])}"
       Process.put(key, 0)
       on_exit(fn -> Process.delete(key) end)
 
       source =
         "(spec change (-> [Symbol Int] (U Int Str))) " <>
           "(def change (_ffi :erlang :put 2)) " <>
-          "(typecase (change :#{key} 1) " <>
+          "(type-case (change :#{key} 1) " <>
           "(case Int n (type-of n) n) (case Str s s))"
 
       assert {:ok, [0], _} = Pipeline.run(source)
       assert Process.get(key) == 1
     end
 
-    test "typecase escolhe o ramo mais restritivo, depois o primeiro em empate" do
+    test "type-case escolhe o primeiro ramo compatível" do
       source = "(def x (if :true {:a 1 :b \"x\"} {:a 2})) "
 
-      assert {:ok, [:narrow], _} =
+      assert {:ok, [:wide], _} =
                Pipeline.run(
                  source <>
-                   "(typecase x (case {:a Int} wide :wide) " <>
+                   "(type-case x (case {:a Int} wide :wide) " <>
                    "(case {:a Int :b Str} narrow :narrow))"
                )
 
       assert {:ok, [:first], _} =
                Pipeline.run(
                  source <>
-                   "(typecase x (case {:a Int} first :first) (case {:b Str} second :second))"
+                   "(type-case x (case {:a Int} first :first) (case {:b Str} second :second))"
                )
     end
 
-    test "typecase distingue assinaturas de função e instancia função genérica" do
-      source =
-        "(def id (fn [x] x)) " <>
-          "(spec int-id (-> [Int] Int)) (def int-id (fn [x] x)) " <>
-          "(def chosen (if :true id int-id)) "
+    test "nomes do usuário e chamadas aninhadas não são capturados" do
+      source = ~S| (let [type-case-value 40]
+        (type-case (if :true 2 "x")
+          (case Int x (type-case x (case Int y (+ type-case-value y))))
+          (case Str s 0))) |
+      assert {:ok, [42], _} = Pipeline.run(source)
+    end
 
-      assert {:ok, [2], _} =
-               Pipeline.run(
-                 source <>
-                   "(typecase chosen (case (-> [Int] Int) f (f 2)) (case Any other :other))"
-               )
-
-      assert {:error, message} =
-               Pipeline.run(
-                 "(def chosen (if :true (fn [x] 1) (fn [x] 2))) " <>
-                   "(typecase chosen (case (-> [Str] Str) f :bad) (case Any other :ok))"
-               )
-
-      assert message =~ "ramo impossível"
-
-      bounded =
-        "(def doubler (fn [x] (+ x x))) " <>
-          "(spec int-id (-> [Int] Int)) (def int-id (fn [x] x)) " <>
-          "(def chosen (if :true doubler int-id)) "
-
-      assert {:ok, [6], _} =
-               Pipeline.run(
-                 bounded <>
-                   "(typecase chosen (case (-> [Int] Int) f (f 3)) (case Any other :other))"
-               )
-
-      assert {:error, message} =
-               Pipeline.run(
-                 bounded <> "(typecase chosen (case (-> [Str] Str) f :bad) (case Any other :ok))"
-               )
-
-      assert message =~ "ramo impossível"
+    test "assert estreita e produz a mensagem quando falha" do
+      source = ~S| (def f (fn [x] (assert (is? x Int) "quero int") (+ x 1))) |
+      assert {:ok, [2], _} = Pipeline.run(source <> " (f 1)")
+      assert {:error, "quero int"} = Pipeline.run(source <> ~S| (f "x") |)
     end
 
     test "type-of preserva a assinatura verificada e FFIs recebem a função Elixir" do
       source = "(spec id (-> [Int] Int)) (def id (fn [x] x)) "
 
       assert {:ok, [{:Fn, [:Int], :Int}], _} = Pipeline.run(source <> "(type-of id)")
-      assert {:ok, [true], _} = Pipeline.run(source <> "((_ffi :erlang :is_function 1) id)")
+
+      assert {:ok, [true], _} =
+               Pipeline.run(
+                 source <>
+                   "(spec funcao? (-> [(-> [Int] Int)] Bool)) (def funcao? (_ffi :erlang :is_function 1)) (funcao? id)"
+               )
     end
 
-    test "typecase da lista vazia usa primeiro ramo quando tipos são incomparáveis" do
+    test "type-case da lista vazia usa primeiro ramo quando tipos são incomparáveis" do
       source = """
       (spec ints (-> [] (List Int))) (def ints (fn [] (list)))
       (spec strs (-> [] (List Str))) (def strs (fn [] (list)))
       (def xs (if :true (ints) (strs)))
-      (typecase xs (case (List Str) s :str) (case (List Int) i :int))
+      (type-case xs (case (List Str) s :str) (case (List Int) i :int))
       """
 
       assert {:ok, [:str], _} = Pipeline.run(source)
-    end
-
-    test "typecase de lista compara assinaturas dos elementos funcionais" do
-      source = """
-      (def id (fn [x] x))
-      (spec mono (-> [Int] Int)) (def mono (fn [x] x))
-      (def xs (if :true (list id) (list mono)))
-      (typecase xs (case (List (-> [Int] Int)) fs :matches) (case Any rest :fallback))
-      """
-
-      assert {:ok, [:matches], _} = Pipeline.run(source)
     end
   end
 

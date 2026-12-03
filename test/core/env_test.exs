@@ -1,5 +1,28 @@
 defmodule Core.EnvTest do
   use ExUnit.Case, async: true
+
+  test "imports e aliases não atravessam fronteiras de módulo" do
+    parent =
+      Core.Env.new()
+      |> Core.Env.put_def(:x, %{type: :Int})
+      |> Core.Env.import_module(:Outros)
+      |> Core.Env.alias_module(:o, :Outros)
+
+    parent = %{parent | defs: Map.put(parent.defs, {:Outros, :valor}, %{type: :Int})}
+    child = %{Core.Env.new(parent) | current_module: :Filho, imports: [], aliases: %{}}
+    assert Core.Env.get_def(child, :valor) == nil
+    assert Core.Env.get_def(child, :"o/valor") == nil
+
+    lexical =
+      child
+      |> Core.Env.import_module(:Outros)
+      |> Core.Env.alias_module(:o, :Outros)
+      |> Core.Env.new()
+
+    assert Core.Env.get_def(lexical, :valor)
+    assert Core.Env.get_def(lexical, :"o/valor")
+  end
+
   alias Core.Env
 
   describe "Env Instatiation" do

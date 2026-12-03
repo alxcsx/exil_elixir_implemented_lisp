@@ -16,8 +16,25 @@ defmodule REPL do
         case String.trim(source) do
           "" -> loop(env, opts)
           cmd when cmd in [":q", ":quit"] -> IO.puts("Bye!")
-          code -> eval_and_loop(code, env, opts)
+          code -> dispatch(code, env, opts)
         end
+    end
+  end
+
+  defp dispatch(code, env, opts) do
+    case String.split(code, ~r/\s+/, parts: 2) do
+      [command, expression] when command in [":expand", ":expand-1"] ->
+        mode = if command == ":expand-1", do: :once, else: :full
+        inspection = Keyword.merge(opts, env: env, expansion: mode)
+        CLI.print_expansion(Pipeline.expand(expression, inspection))
+        loop(env, opts)
+
+      [command] when command in [":expand", ":expand-1"] ->
+        IO.puts("informe uma expressão após #{command}")
+        loop(env, opts)
+
+      _ ->
+        eval_and_loop(code, env, opts)
     end
   end
 

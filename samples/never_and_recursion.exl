@@ -1,0 +1,5 @@
+;; A recursão sem spec infere o retorno por ponto fixo, começando em Never.
+(def factorial (fn [n] (if (== n 0) 1 (* n (factorial (- n 1))))))
+;; panic tem tipo Never; o ramo normal determina o tipo do resultado.
+(def safe (fn [n] (if (== n 0) (panic "zero") n)))
+[(factorial 5) (safe 2)]

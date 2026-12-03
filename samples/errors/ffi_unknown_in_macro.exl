@@ -1,0 +1,2 @@
+;; Erro esperado: o resultado Unknown precisa ser estreitado mesmo em uma macro.
+(def-macro bytes [] (+ ((_ffi :erlang :byte_size 1) "abc") 1))

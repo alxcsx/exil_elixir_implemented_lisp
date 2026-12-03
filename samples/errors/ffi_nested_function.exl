@@ -1,0 +1,4 @@
+(spec cap (-> [Symbol Symbol Int] (U (-> [Int] Str) Int)))
+(def cap (_ffi :Elixir.Function :capture 3))
+(def f (cap :erlang :abs 1))
+(if (is? f (-> [Int] Str)) (f -5) "zero")

@@ -29,7 +29,7 @@ defmodule Midfield.MacroExpanderTests do
     end
 
     test "def-macro stores definition in Env" do
-      env = Env.new(macro_engine: :interpreter)
+      env = Env.new()
 
       # (def-macro identity [x] x)
       macro_ast =
@@ -52,7 +52,7 @@ defmodule Midfield.MacroExpanderTests do
     end
 
     test "def-macro is removed from the AST after evaluated" do
-      env = Env.new(macro_engine: :interpreter)
+      env = Env.new()
 
       # (def-macro identity (x) x)
       macro_ast =
@@ -71,8 +71,9 @@ defmodule Midfield.MacroExpanderTests do
       # (quote (+ 1 2))
       ast = lst([id(:quote), lst([id(:+), int(1), int(2)])])
 
-      assert {%AST.List{elements: [%AST.List{elements: [%AST.Identifier{name: :_ffi} | _]} | _]},
-              _env} =
+      assert {%AST.List{
+                elements: [%AST.List{elements: [%AST.Identifier{name: :_unsafe_ffi} | _]} | _]
+              }, _env} =
                MacroExpander.expand(ast, env)
     end
 
@@ -177,7 +178,7 @@ defmodule Midfield.MacroExpanderTests do
     end
 
     test "import is pruned and registered in Env" do
-      env = Env.new(macro_engine: :interpreter)
+      env = Env.new()
 
       assert {nil, env} = MacroExpander.expand(lst([id(:import), id(:foo)]), env)
       assert env.imports == [:foo]
@@ -192,7 +193,7 @@ defmodule Midfield.MacroExpanderTests do
 
   describe "Macro invocation" do
     test "a macro body can return one of its arguments directly" do
-      env = Env.new(macro_engine: :interpreter)
+      env = Env.new()
 
       # (def-macro identity (x) x)
       macro_def = %{name: :identity, args: [id(:x)], rest: nil, body: [id(:x)]}
@@ -432,7 +433,7 @@ defmodule Midfield.MacroExpanderTests do
 
       {nil, env} = MacroExpander.expand(macro, env)
 
-      assert_raise RuntimeError, ~r/expected 2 arguments, got 1/i, fn ->
+      assert_raise RuntimeError, ~r/Macro fixed expected 2 arguments, got 1/, fn ->
         MacroExpander.expand(lst([id(:fixed), int(1)]), env)
       end
     end

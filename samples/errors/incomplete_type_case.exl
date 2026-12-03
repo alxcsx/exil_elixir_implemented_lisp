@@ -1,0 +1,3 @@
+;; Erro esperado: type-case não cobre Str.
+(def x (if :true 1 "texto"))
+(type-case x (case Int n n))

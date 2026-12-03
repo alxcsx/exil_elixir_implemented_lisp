@@ -29,6 +29,147 @@ defmodule Midfield.TypeCheckerTest do
     message
   end
 
+  test "rejeita chamada de variável rígida dentro de função inferida" do
+    assert_error(
+      "(spec f (forall [A] (-> [A] Int))) (def f (fn [x] ((fn [y] (x 1) 0) 0))) (f 42)",
+      "valor do tipo A não pode ser chamado"
+    )
+  end
+
+  test "retornos equivalentes de sobrecargas não viram Never" do
+    assert_error(
+      ~S|(spec f (-> [Int] (& {:a Int} {:b Str})))
+    (spec f (-> [Str] {:a Int :b Str}))
+    (def f (fn [x] {:a 1 :b "hi"}))
+    (/ (f (if :true 1 "a")) 2)|,
+      "argumento de /"
+    )
+  end
+
+  test "sobrecargas cobrem uniões e validam aridades" do
+    source = "(spec f (-> [Int] Int)) (spec f (-> [Float] Float)) (def f (fn [x] x))"
+    checked!(source <> " (f (if :true 1 1.0))")
+    assert_error(source <> " (f (if :true 1 \"x\"))", "argumentos incompatíveis")
+    assert_error("(spec f (-> [Int] Int)) (spec f (-> [Int Int] Int))", "mesma aridade")
+  end
+
+  test "variável sem solução contravariante é rejeitada" do
+    source = "(spec f (forall [A] (-> [] (-> [A] Int)))) (def f (fn [] (fn [x] 1)))"
+    assert_error(source <> " (f)", "sem solução")
+  end
+
+  describe "testes de tipos e exaustividade" do
+    test "estreita os dois ramos e permite absurd após cobrir a união" do
+      checked!(~S|(spec f (-> [(U Int Str)] Int))
+      (def f (fn [x] (if (is? x Int) (+ x 1) (if (is? x Str) 0 (absurd x)))))|)
+
+      assert_error(
+        ~S|(spec f (-> [(U Int Str)] Int)) (def f (fn [x] (if (is? x Int) 1 (absurd x))))|,
+        "Str"
+      )
+
+      assert_error(
+        ~S|(spec f (-> [Unknown] Int)) (def f (fn [x] (if (is? x Int) 1 (absurd x))))|,
+        "Unknown"
+      )
+    end
+
+    test "respeita sombreamento e rejeita tipos não testáveis" do
+      checked!(
+        ~S|(spec f (-> [(U Int Str)] Int)) (def f (fn [x] (if (is? x Int) (let [x "texto"] 1) 0)))|
+      )
+
+      assert_error("(is? 1 Unknown)", "não testável")
+      assert_error("(is? 1 (List Unknown))", "não testável")
+      assert_error("(panic 1)", "argumento de panic tem tipo Int, esperado Str")
+    end
+
+    test "função testada por aridade não ganha argumentos arbitrários" do
+      checked!(~S|(spec f (-> [Unknown] Int)) (def f (fn [x] (if (is? x (-> [Int] Str)) 1 0)))|)
+
+      assert_error(
+        ~S|(spec f (-> [Unknown] Unknown)) (def f (fn [x] (if (is? x (-> [Int] Str)) (x 1) 0)))|,
+        "esperado Never"
+      )
+    end
+  end
+
+  describe "genéricos com limites inferidos" do
+    test "propaga limites por listas e mapas" do
+      list =
+        ~S|(spec apply-int (forall [(A Int)] (-> [(List A)] Int))) (def apply-int (fn [xs] 1)) (def bad (fn [x] (apply-int x)))|
+
+      checked!(list <> " (bad (list 1))")
+      assert {:error, _} = check(list <> ~S| (bad (list "not-int"))|)
+
+      map =
+        ~S|(spec pega (forall [(A Int)] (-> [{:v A}] Int))) (def pega (fn [m] 1)) (def f (fn [x] (pega {:v x})))|
+
+      checked!(map <> " (f 7)")
+      assert {:error, _} = check(map <> ~S| (f "a")|)
+    end
+  end
+
+  describe "chamadas de funções compostas" do
+    test "preserva limites de funções em condicionais e retornos" do
+      for source <- [
+            "(def f (if :true (fn [x] (+ x 1)) (fn [x] (- x 1)))) (f \"not-a-number\")",
+            "(def g (if :true (fn [x] (+ x 1)) 0)) (g \"no\")",
+            "(def maker (fn [] (fn [x] (+ x 1)))) ((maker) \"no\")",
+            "(def maker (fn [] (if :true (fn [x] (+ x 1)) (fn [x] (- x 1))))) ((maker) \"no\")"
+          ] do
+        assert {:error, _} = check(source)
+      end
+
+      checked!("(def f (if :true (fn [x] (+ x 1)) (fn [x] (- x 1)))) (f 2)")
+    end
+
+    test "conflito entre chamada e spec identifica parâmetro, tipos e linhas" do
+      message =
+        assert_error(
+          """
+          (spec g (-> [(-> [Int] Int)] Int))
+          (def g (fn [h] (h 1)))
+          (def bad (fn [x]
+            (x "hello")
+            (g x)))
+          (bad (fn [n] (/ n 2)))
+          """,
+          "parâmetro x"
+        )
+
+      assert message =~ "Str"
+      assert message =~ "Int"
+      assert message =~ "linha 4"
+      assert message =~ "linha 5"
+    end
+
+    test "verifica cada membro de uma sobrecarga" do
+      checked!(
+        "(spec id (& (-> [Int] Int) (-> [Str] Str))) (def id (fn [x] x)) (id 1) (id \"x\")"
+      )
+
+      assert_error("(spec f (& (-> [Int] Int) (-> [Str] Str))) (def f (fn [x] 1))", "retorno")
+    end
+
+    test "união de funções aceita somente argumentos válidos para todos" do
+      checked!(
+        "(spec f (-> [(U (-> [Int] Int) (-> [Int] Str))] (U Int Str))) (def f (fn [g] (g 1)))"
+      )
+
+      assert_error(
+        "(spec f (-> [(U (-> [Int] Int) (-> [Str] Str))] Unknown)) (def f (fn [g] (g 1)))",
+        "argumentos incompatíveis"
+      )
+    end
+
+    test "usos incompatíveis de parâmetro citam ambas as linhas" do
+      message = assert_error("(def f (fn [g]\n  (g 1)\n  (g \"x\")))", "chamadas incompatíveis")
+      assert message =~ "linha 2"
+      assert message =~ "linha 3"
+    end
+  end
+
   describe "resolução de nomes e escopos" do
     test "rejeita uso sem declaração, informando o nome e a linha" do
       assert_error("(def x 1)\nunknown", "identificador não declarado: unknown na linha 2")
@@ -101,7 +242,9 @@ defmodule Midfield.TypeCheckerTest do
       assert {:ok, _results, env} = Pipeline.run("(+ 1 2)")
 
       assert %{
-               type: {:Fn, [{:type_var, :A}, {:type_var, :A}], {:type_var, :A}},
+               type:
+                 {:Fn, [{:Union, [:Int, :Float]}, {:Union, [:Int, :Float]}],
+                  {:Union, [:Int, :Float]}},
                arity: 2,
                signature: %{bounds: %{A: {:Union, [:Int, :Float]}}}
              } = Env.get_var(env, :+)
@@ -133,7 +276,7 @@ defmodule Midfield.TypeCheckerTest do
       assert_error("(def point [1 2]) (point 1)", "não pode ser chamado")
     end
 
-    test "valores Any permanecem permissivos quando a aridade é desconhecida" do
+    test "valores Unknown permanecem permissivos quando a aridade é desconhecida" do
       checked!("(fn [f] (f 1 2 3))")
     end
   end
@@ -164,7 +307,7 @@ defmodule Midfield.TypeCheckerTest do
     test "list aceita zero ou mais elementos e infere união para tipos diferentes" do
       env = checked!("(def empty (list)) (def ints (list 1 2 3)) (def mixed (list 1 \"a\" 2))")
 
-      assert %{type: {:List, :Any}} = Env.get_var(env, :empty)
+      assert %{type: {:List, :Never}} = Env.get_var(env, :empty)
       assert %{type: {:List, :Int}} = Env.get_var(env, :ints)
       assert %{type: {:List, {:Union, [:Int, :Str]}}} = Env.get_var(env, :mixed)
     end
@@ -217,7 +360,8 @@ defmodule Midfield.TypeCheckerTest do
     end
 
     test "_ffi mantém a definição para o backend e usa a aridade informada" do
-      source = "(def eq (_ffi :erlang :== 2)) (eq 1 \"x\")"
+      source =
+        "(spec eq (-> [Unknown Unknown] Unknown)) (def eq (_ffi :erlang :== 2)) (eq 1 \"x\")"
 
       assert {:ok,
               %AST.Module{
@@ -226,36 +370,38 @@ defmodule Midfield.TypeCheckerTest do
                     elements: [
                       %AST.Identifier{name: :def},
                       %AST.Identifier{name: :eq},
-                      %AST.List{elements: [%AST.Identifier{name: :_ffi} | _]}
+                      %AST.List{
+                        elements: [%AST.Identifier{name: :"Prelude/guard-boundary"} | _]
+                      }
                     ]
                   },
                   _call
                 ]
               }, env} = check(source)
 
-      assert %{type: {:Fn, [:Any, :Any], :Any}, arity: 2} = Env.get_var(env, :eq)
+      assert %{type: {:Fn, [:Unknown, :Unknown], :Unknown}, arity: 2} = Env.get_var(env, :eq)
       assert_error(source <> " (eq 1)", "eq espera 2 argumento(s)")
     end
 
     test "spec de _ffi anota tipos e exige a mesma aridade" do
       source =
         "(def-type Bool (U :true :false)) " <>
-          "(spec eq (-> [Any Any] Bool)) (def eq (_ffi :erlang :== 2)) (eq 1 1)"
+          "(spec eq (-> [Unknown Unknown] Bool)) (def eq (_ffi :erlang :== 2)) (eq 1 1)"
 
       assert {:ok, %AST.Module{body: [_definition, _call]}, env} = check(source)
       assert %{arity: 2, signature: %{result: {:Union, _}}} = Env.get_var(env, :eq)
 
       assert_error(
-        "(spec eq (-> [Any] Any)) (def eq (_ffi :erlang :== 2))",
+        "(spec eq (-> [Unknown] Unknown)) (def eq (_ffi :erlang :== 2))",
         "não corresponde à aridade do _ffi"
       )
     end
 
     test "_ffi exige símbolos para módulo e função e aridade não negativa" do
       for source <- [
-            "(def eq (_ffi erlang :== 2))",
-            "(def eq (_ffi :erlang == 2))",
-            "(def eq (_ffi :erlang :== -1))"
+            "(spec eq (-> [Unknown Unknown] Unknown)) (def eq (_ffi erlang :== 2))",
+            "(spec eq (-> [Unknown Unknown] Unknown)) (def eq (_ffi :erlang == 2))",
+            "(spec eq (-> [Unknown Unknown] Unknown)) (def eq (_ffi :erlang :== -1))"
           ] do
         assert_error(source, "forma _ffi inválida")
       end
@@ -278,7 +424,7 @@ defmodule Midfield.TypeCheckerTest do
       assert %{arity: 1, signature: %{args: [:Int], result: :Int}} = Env.get_var(env, :identity)
       assert_error(signature <> " identity " <> definition, "usado antes da definição")
       assert_error(definition <> " " <> signature, "spec de identity deve vir antes")
-      assert_error(signature <> " " <> signature, "spec duplicada")
+      checked!(signature <> " " <> signature <> " " <> definition)
     end
 
     test "spec de constante verifica a definição posterior" do
@@ -303,8 +449,8 @@ defmodule Midfield.TypeCheckerTest do
       )
     end
 
-    test "Any permite argumentos e retornos cujo tipo não é conhecido" do
-      checked!("(spec f (-> [Any] Int)) (def f (fn [x] 1)) (f \"text\")")
+    test "Unknown permite argumentos e retornos cujo tipo não é conhecido" do
+      checked!("(spec f (-> [Unknown] Int)) (def f (fn [x] 1)) (f \"text\")")
       checked!("(spec f (-> [Int] Num)) (def f (fn [x] (+ x 1)))")
     end
 
@@ -348,48 +494,20 @@ defmodule Midfield.TypeCheckerTest do
   end
 
   describe "união, interseção e tipos estruturais" do
-    test "typecase refina cada nome local e une os resultados" do
-      source =
-        "(def x (if :true 1 \"a\")) " <>
-          "(def result (typecase x (case Int n (+ n 1)) (case Str s s)))"
-
-      env = checked!(source)
+    test "type-case refina os ramos e aponta os tipos ausentes" do
+      source = "(def x (if :true 1 \"a\")) "
+      env = checked!(source <> "(def result (type-case x (case Int n (+ n 1)) (case Str s s)))")
       assert %{type: {:Union, [:Int, :Str]}} = Env.get_var(env, :result)
-      assert_error(source <> " n", "identificador não declarado: n")
-    end
-
-    test "typecase rejeita falta de cobertura, ramo impossível e valor sem união" do
-      source = "(def x (if :true 1 \"a\")) "
-      assert_error(source <> "(typecase x (case Int n n))", "não cobre todas")
+      assert_error(source <> "(type-case x (case Int n n))", "Str")
 
       assert_error(
-        source <> "(typecase x (case Int n n) (case Str s s) (case Float f f))",
-        "ramo impossível"
+        source <> "(type-case x (case Int n n) (case Str s s)) n",
+        "identificador não declarado: n"
       )
-
-      assert_error("(typecase 1 (case Int n n))", "exige uma expressão de tipo união")
     end
 
-    test "fallback Any conserva o tipo da união no ramo" do
-      source = "(def x (if :true 1 \"a\")) "
-
-      assert_error(
-        source <> "(typecase x (case Int n n) (case Any rest (+ rest 1)))",
-        "argumento de +"
-      )
-
-      checked!(source <> "(typecase x (case Int n n) (case Any rest rest))")
-    end
-
-    test "ramo estrutural é possível quando a união contém uma interseção de mapas" do
-      source = """
-      (def-type AB (& {:a Int} {:b Str}))
-      (spec ab (-> [] AB)) (def ab (fn [] {:a 1 :b "x" :c 2}))
-      (def x (if :true (ab) 1))
-      (typecase x (case {:c Int} with-c :c) (case AB both :ab) (case Int n :int))
-      """
-
-      checked!(source)
+    test "assert estreita nas expressões seguintes" do
+      checked!(~S|(def f (fn [x] (assert (is? x Int) "quero int") (+ x 1)))|)
     end
 
     test "spec genérica infere variáveis de tipo e rejeita usos incompatíveis da mesma variável" do
@@ -516,7 +634,7 @@ defmodule Midfield.TypeCheckerTest do
 
     test "rejeita aridade incorreta de <:" do
       assert_error("(<: Int)", "<: espera exatamente 2 argumentos")
-      assert_error("(<: Int Str Any)", "<: espera exatamente 2 argumentos")
+      assert_error("(<: Int Str Unknown)", "<: espera exatamente 2 argumentos")
     end
 
     test "rejeita tipo não declarado em <:" do

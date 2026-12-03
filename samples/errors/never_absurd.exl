@@ -1,0 +1,2 @@
+;; Erro esperado: absurd exige Never, mas recebeu Int.
+(absurd 1)

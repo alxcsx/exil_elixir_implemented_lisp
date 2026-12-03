@@ -1,0 +1,13 @@
+;; Demonstração de --expand, --expand-1 e --expand --typed.
+(def-macro require-int [value]
+  (quote (assert (is? (unquote value) Int) "esperava Int")))
+
+(defn increment [value] (+ value 1))
+(spec native-length (-> [Str] Int))
+(def native-length (_ffi :erlang :byte_size 1))
+
+(spec input Dynamic)
+(def input 8)
+
+(require-int (native-length "demo"))
+[(type-case input (case Int n (increment n)) (else 0)) (/ input 2)]

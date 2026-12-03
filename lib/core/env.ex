@@ -13,6 +13,8 @@ defmodule Core.Env do
             type_bounds: %{},
             infer_types: nil,
             infer_parameters: nil,
+            forward_signatures: %{},
+            allow_forward_functions: false,
             macros: %{},
             imports: [],
             aliases: %{},
@@ -20,7 +22,6 @@ defmodule Core.Env do
             loaded: MapSet.new(),
             discovered: MapSet.new(),
             defined: MapSet.new(),
-            opts: [],
             parent: nil,
             current_module: nil,
             file: nil,
@@ -29,19 +30,17 @@ defmodule Core.Env do
   def new(%Core.Env{} = parent) do
     %Core.Env{
       parent: parent,
-      opts: parent.opts,
       current_module: parent.current_module,
       file: parent.file,
       imports: parent.imports,
+      forward_signatures: parent.forward_signatures,
+      allow_forward_functions: parent.allow_forward_functions,
       aliases: parent.aliases,
       runtime_env: parent.runtime_env
     }
   end
 
-  def new(opts) when is_list(opts) do
-    engine = Keyword.get(opts, :macro_engine, :interpreter)
-    %Core.Env{parent: nil, opts: [macro_engine: engine]}
-  end
+  def new(opts) when is_list(opts), do: %Core.Env{}
 
   def new(), do: new([])
 
@@ -155,10 +154,10 @@ defmodule Core.Env do
     MapSet.member?(Map.fetch!(env, field), item) or member_in_chain?(env.parent, field, item)
   end
 
-  defp find_alias(nil, _prefix), do: nil
+  defp find_alias(_env, :Prelude), do: :Prelude
 
   defp find_alias(env, prefix) do
-    Map.get(env.aliases, prefix) || find_alias(env.parent, prefix)
+    Map.get(env.aliases, prefix)
   end
 
   defp split_qualified(name) when is_atom(name) do
@@ -173,10 +172,7 @@ defmodule Core.Env do
 
   defp split_qualified(_name), do: :local
 
-  defp lookup_imports(nil, _field, _name), do: nil
-
   defp lookup_imports(env, field, name) do
-    Enum.find_value(env.imports, fn mod -> lookup(env, field, {mod, name}) end) ||
-      lookup_imports(env.parent, field, name)
+    Enum.find_value(env.imports, fn mod -> lookup(env, field, {mod, name}) end)
   end
 end

@@ -1,0 +1,4 @@
+;; Aplicação de uma função a um valor, com assinatura explícita.
+(spec apply-integer (-> [(-> [Int] Int) Int] Int))
+(def apply-integer (fn [f x] (f x)))
+(apply-integer (fn [n] (+ n 1)) 1)

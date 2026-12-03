@@ -1,0 +1,2 @@
+;; Erro esperado: chamadas incompatíveis do mesmo parâmetro.
+(def f (fn [g] (g 1) (g "texto")))

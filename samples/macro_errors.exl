@@ -1,0 +1,3 @@
+;; Macros podem gerar código que será verificado na linha da chamada.
+(def-macro increment [x] (quote (+ (unquote x) 1)))
+(increment 41)

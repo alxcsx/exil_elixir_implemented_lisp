@@ -4,10 +4,10 @@
 ;; =============================================================================
 
 ;; Tipo Usuario exige os campos :id e :nome
-(def-type Usuario {:id Int :nome Str})
+(def-type User {:id Int :name Str})
 
-(spec saudar (-> [Usuario] Str))
-(def saudar (fn [u] "ola"))
+(spec greet (-> [User] Str))
+(def greet (fn [u] "ola"))
 
 ;; Chamada inválida: o mapa fornecido não possui a chave obrigatória :nome
-(saudar {:id 42})
+(greet {:id 42})

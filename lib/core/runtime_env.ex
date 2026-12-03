@@ -8,6 +8,11 @@ defmodule Core.RuntimeEnv do
 
   alias Core.Env
 
+  defmodule DeferredDefinition do
+    @moduledoc false
+    defstruct [:id, :form, :env]
+  end
+
   defstruct vars: %{},
             defs: %{},
             imports: [],

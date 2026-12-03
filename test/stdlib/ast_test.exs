@@ -75,7 +75,7 @@ defmodule Stdlib.AstTest do
       """
 
       assert {:error, msg} = Pipeline.run(bad_arg)
-      assert msg =~ "argumento de ast/int tem tipo :Str, esperado :Int"
+      assert msg =~ "argumento de ast/int tem tipo Str, esperado Int"
 
       bad_type = """
       (import Ast as ast)
@@ -83,7 +83,7 @@ defmodule Stdlib.AstTest do
       """
 
       assert {:error, msg} = Pipeline.run(bad_type)
-      assert msg =~ "argumento de ast/literal tem tipo {:Symbol, :Unknown}"
+      assert msg =~ "argumento de ast/literal tem tipo :Unknown"
     end
   end
 end

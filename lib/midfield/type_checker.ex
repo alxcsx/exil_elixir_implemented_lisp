@@ -4,7 +4,9 @@ defmodule Midfield.TypeChecker do
   alias Core.AST
   alias Core.AST.{Identifier, List, Tuple}
   alias Core.Env
+  alias Core.Infer
   alias Core.Type
+  alias Midfield.{DefinitionReadiness, Gradual}
 
   @compiler_keywords [:"def-macro", :"def-module", :unquote, :"unquote-splicing", :quote]
   @special_forms [
@@ -13,29 +15,135 @@ defmodule Midfield.TypeChecker do
     :fn,
     :let,
     :if,
-    :typecase,
+    :_type,
     :spec,
     :"def-type",
-    :_ffi
+    :_unsafe_ffi
   ]
+  @foreign_guard :"Prelude/guard-boundary"
+  @prelude_file Path.expand("../stdlib/prelude.exl", __DIR__)
   @primitive_types Type.primitive_types()
   @type_operators [:U, :&]
   @reserved_names @compiler_keywords ++ @special_forms ++ @primitive_types ++ @type_operators
-  @unknown_binding %{type: :Any, arity: :unknown}
+  @arithmetic [:+, :-, :*, :/, :**]
+  @unknown_binding %{type: :Unknown, arity: :unknown}
 
   def run(%AST.Module{} = module, env) do
-    with {:ok, checked_forms, checked_env} <- check_module_forms(module.body, env) do
-      {:ok, %AST.Module{module | body: checked_forms}, checked_env}
+    forward_env = collect_forward_signatures(module.body, env)
+
+    with {:ok, checked_forms, checked_env} <- check_module_forms(module.body, forward_env) do
+      {:ok, %AST.Module{module | body: Enum.map(checked_forms, &runtime_signature/1)},
+       %{checked_env | forward_signatures: env.forward_signatures}}
     else
       {:error, message} -> {:error, with_file(message, env)}
     end
   end
 
   def run(ast, env) do
-    with {:ok, rewritten, checked_env} <- check(ast, env, :module) do
-      {:ok, rewritten, checked_env}
+    with {:ok, rewritten, checked_env} <- check_module_form(ast, env) do
+      {:ok, runtime_signature(rewritten), checked_env}
     else
       {:error, message} -> {:error, with_file(message, env)}
+    end
+  end
+
+  defp runtime_signature(%List{elements: elements, meta: meta} = node) do
+    meta =
+      Enum.reduce([:function_signature, :inferred_signature], meta, fn key, acc ->
+        case acc[key] do
+          %{args: args, result: result} = signature ->
+            Map.put(
+              acc,
+              key,
+              signature
+              |> Map.put(:runtime_args, Enum.map(args, &Infer.runtime_type(&1, :negative)))
+              |> Map.put_new_lazy(:display_type, fn -> Infer.describe({:Fn, args, result}) end)
+            )
+
+          _ ->
+            acc
+        end
+      end)
+
+    meta =
+      case meta do
+        %{overload_variants: variants} ->
+          Map.put(meta, :overload_variants, Enum.map(variants, &runtime_signature/1))
+
+        _ ->
+          meta
+      end
+
+    %{node | elements: Enum.map(elements, &runtime_signature/1), meta: meta}
+  end
+
+  defp runtime_signature(%Tuple{elements: elements} = node),
+    do: %{node | elements: Enum.map(elements, &runtime_signature/1)}
+
+  defp runtime_signature(%AST.Map{pairs: pairs} = node),
+    do: %{
+      node
+      | pairs: Enum.map(pairs, fn {k, v} -> {runtime_signature(k), runtime_signature(v)} end)
+    }
+
+  defp runtime_signature(node), do: node
+
+  @doc false
+  def collect_forward_signatures(forms, env) do
+    names =
+      for %List{
+            elements: [
+              %Identifier{name: :def},
+              %Identifier{name: name},
+              %List{elements: [%Identifier{name: :fn} | _]}
+            ]
+          } <- forms,
+          do: name
+
+    declarations =
+      Enum.reduce(forms, env, fn
+        %List{elements: [%Identifier{name: name} | _]} = form, current
+        when name in [:spec, :"def-type"] ->
+          case prepare_declaration(form, current) do
+            {:ok, _, next} -> next
+            _ -> current
+          end
+
+        _, current ->
+          current
+      end)
+
+    signatures =
+      for name <- names,
+          signature = Env.get_module_type(declarations, {:spec, name}),
+          signature != nil,
+          Enum.all?(spec_members(signature), &is_integer(spec_arity(&1))),
+          into: %{},
+          do: {name, signature}
+
+    %{env | forward_signatures: signatures}
+  end
+
+  @doc false
+  def prepare_declaration(%List{elements: [%Identifier{name: :spec} | _]} = form, env) do
+    with {:ok, name, type} <- read_spec(form, env) do
+      {:ok, nil, Env.put_type(env, {:spec, name}, type)}
+    end
+  end
+
+  def prepare_declaration(%List{elements: [%Identifier{name: name} | _]} = form, env)
+      when name in [:"def-type", :def],
+      do: run(form, env)
+
+  def prepare_declaration(_form, env), do: {:ok, nil, env}
+
+  @doc false
+  def check_macro_body(forms, parameters, env) do
+    bindings = Enum.map(parameters, fn _ -> @unknown_binding end)
+
+    with {:ok, fn_env} <- bind_param_types(parameters, bindings, Env.new(env)),
+         {:ok, checked, _} <- check_sequence(forms, fn_env, :local) do
+      {:ok, Enum.map(checked, &runtime_signature/1)}
     end
   end
 
@@ -53,10 +161,17 @@ defmodule Midfield.TypeChecker do
   end
 
   defp check_module_forms([form | rest], env) do
-    with {:ok, rewritten, next_env} <- check(form, env, :module),
+    with {:ok, rewritten, next_env} <- check_module_form(form, env),
          {:ok, checked_rest, final_env} <- check_module_forms(rest, next_env) do
       items = if is_nil(rewritten), do: checked_rest, else: [rewritten | checked_rest]
       {:ok, items, final_env}
+    end
+  end
+
+  defp check_module_form(form, env) do
+    with {:ok, rewritten, checked_env} <- check(form, env, :module),
+         :ok <- DefinitionReadiness.check_form(rewritten, env) do
+      {:ok, rewritten, checked_env}
     end
   end
 
@@ -77,6 +192,9 @@ defmodule Midfield.TypeChecker do
          :module
        ) do
     cond do
+      name.name == :Any ->
+        removed_any(name.meta)
+
       name.name in @reserved_names ->
         error("identificador reservado #{name.name}", name.meta)
 
@@ -94,47 +212,43 @@ defmodule Midfield.TypeChecker do
           |> binding_with_signature(signature)
           |> annotate_ffi_binding(value)
 
+        recursive_type =
+          if is_nil(signature) and match?(%List{elements: [%Identifier{name: :fn} | _]}, value),
+            do: Infer.fresh(),
+            else: nil
+
         value_env =
-          case value do
-            %List{elements: [%Identifier{name: :fn}, %Tuple{elements: params, meta: tmeta} | _]}
-            when is_nil(signature) ->
-              parameter_types =
-                Enum.with_index(params)
-                |> Enum.map(fn {_, index} ->
-                  variable = {:type_var, {:inferred, System.unique_integer([:positive]), index}}
-
-                  if tmeta[:variadic] == index,
-                    do: {:List, variable},
-                    else: variable
-                end)
-
-              return_type = {:type_var, {:inferred, System.unique_integer([:positive]), :return}}
-
-              provisional =
-                binding_with_signature(
-                  binding,
-                  %{args: parameter_types, result: return_type, bounds: %{}}
-                )
-
-              provisional =
-                if is_integer(tmeta[:variadic]),
-                  do: %{provisional | arity: {:at_least, tmeta[:variadic]}},
-                  else: provisional
-
-              %{Env.new(env) | infer_parameters: parameter_types}
-              |> Env.put_def(name.name, provisional)
-
-            %List{elements: [%Identifier{name: :fn}, %Tuple{} | _]} ->
-              Env.new(env) |> Env.put_def(name.name, binding)
-
-            _ ->
-              env
+          if recursive_type do
+            Env.new(env) |> Env.put_def(name.name, %{type: recursive_type, arity: :unknown})
+          else
+            if is_nil(signature), do: env, else: Env.new(env) |> Env.put_def(name.name, binding)
           end
 
         with {:ok, rewritten_value, _} <-
-               check_declared_value(value, value_env, signature, name.meta) do
+               check_definition_value(value, value_env, signature, name.name, name.meta),
+             :ok <- constrain_definition(recursive_type, rewritten_value, value_env, name.meta) do
           final_binding =
-            if is_nil(signature), do: binding_for(rewritten_value, env), else: binding
+            if is_nil(signature) do
+              inferred = binding_for(rewritten_value, env)
+              scheme = Infer.generalize(inferred.type)
+
+              display_type =
+                if match?({:Fn, _, _}, inferred.type),
+                  do: inferred.type,
+                  else: Infer.coalesce(inferred.type)
+
+              inferred |> Map.put(:type, display_type) |> Map.put(:scheme, scheme)
+            else
+              binding
+            end
+
+          final_binding =
+            final_binding
+            |> Map.put(:definition_key, {env.current_module, name.name})
+            |> Map.put(
+              :definition_dependencies,
+              DefinitionReadiness.dependencies(rewritten_value)
+            )
 
           checked_meta =
             case function_signature(final_binding) do
@@ -144,6 +258,8 @@ defmodule Midfield.TypeChecker do
               _ ->
                 node.meta
             end
+
+          checked_meta = Map.put(checked_meta, :declared_signature, signature)
 
           {:ok, %List{node | elements: [head, name, rewritten_value], meta: checked_meta},
            Env.put_def(env, name.name, final_binding)}
@@ -155,39 +271,21 @@ defmodule Midfield.TypeChecker do
     do: error("declaração def fora do módulo ou inválida", node.meta)
 
   defp check(
-         %List{elements: [%Identifier{name: :fn}, %Tuple{elements: params} | _]} = node,
-         env,
-         {:expected, {:Fn, args, result}}
-       )
-       when length(params) == length(args) do
-    check_declared_value(node, env, %{args: args, result: result}, node.meta)
-  end
-
-  defp check(
          %List{elements: [%Identifier{name: :fn} = head, %Tuple{} = params_tuple | body]} = node,
          env,
          _scope
        ) do
     parameter_types =
-      case env.infer_parameters do
-        types when is_list(types) and length(types) == length(params_tuple.elements) ->
-          types
-
-        _ ->
-          Enum.with_index(params_tuple.elements)
-          |> Enum.map(fn {_, index} ->
-            variable = {:type_var, {:inferred, System.unique_integer([:positive]), index}}
-
-            if params_tuple.meta[:variadic] == index,
-              do: {:List, variable},
-              else: variable
-          end)
-      end
+      Enum.with_index(params_tuple.elements)
+      |> Enum.map(fn {_, index} ->
+        variable = Infer.fresh()
+        if params_tuple.meta[:variadic] == index, do: {:List, variable}, else: variable
+      end)
 
     bindings = Enum.map(parameter_types, &%{type: &1, arity: :unknown})
 
     with {:ok, fn_env} <- bind_param_types(params_tuple.elements, bindings, Env.new(env)),
-         fn_env = %{fn_env | infer_types: true},
+         fn_env = %{fn_env | infer_types: true, infer_parameters: nil},
          {:ok, rewritten_body, _} <- check_sequence(body, fn_env, :local),
          {:ok, signature} <- infer_fn_signature(params_tuple.elements, rewritten_body, fn_env) do
       signature =
@@ -238,6 +336,7 @@ defmodule Midfield.TypeChecker do
 
         :ok ->
           with {:ok, rewritten_pairs, let_env} <- check_let_bindings(pairs, env, Env.new(env), []),
+               :ok <- constrain_exhaustive_subject(let_env, meta),
                {:ok, rewritten_body, _} <- check_sequence(body, let_env, :local) do
             flat_bindings = Enum.flat_map(rewritten_pairs, fn {k, v} -> [k, v] end)
 
@@ -256,57 +355,34 @@ defmodule Midfield.TypeChecker do
          env,
          _scope
        ) do
-    with {:ok, [c, t, e], _} <-
-           check_sequence([cond_expr, then_expr, else_expr], env, :expression) do
-      {:ok, %List{node | elements: [head, c, t, e]}, env}
+    with {:ok, c, _} <- check(cond_expr, env, :expression),
+         {then_env, else_env} = branch_envs(c, env),
+         {:ok, t, _} <- check(then_expr, then_env, :expression),
+         {:ok, e, _} <- check(else_expr, else_env, :expression) do
+      result = list_element_type([binding_for(t, then_env).type, binding_for(e, else_env).type])
+
+      {:ok,
+       %List{node | elements: [head, c, t, e], meta: Map.put(node.meta, :result_type, result)},
+       env}
     end
   end
 
   defp check(%List{elements: [%Identifier{name: :if} | _], meta: meta}, _env, _scope),
     do: error("if espera exatamente 3 argumentos", meta)
 
-  defp check(
-         %List{elements: [%Identifier{name: :typecase}, value | branches]} = node,
-         env,
-         _scope
-       ) do
-    with {:ok, checked_value, _} <- check(value, env, :expression),
-         {:ok, alternatives} <-
-           typecase_alternatives(binding_for(checked_value, env), node.meta),
-         {:ok, checked_branches, patterns, results} <-
-           check_typecase_branches(branches, alternatives, env),
-         :ok <- check_typecase_coverage(alternatives, patterns, node.meta) do
-      result_type = list_element_type(results)
-
-      {:ok,
-       %List{
-         node
-         | elements: [%Identifier{name: :typecase}, checked_value | checked_branches],
-           meta: Map.put(node.meta, :result_type, result_type)
-       }, env}
+  defp check(%List{elements: [%Identifier{name: :_type}, type], meta: meta}, env, _scope) do
+    with {:ok, parsed} <- parse_type(type, env) do
+      {:ok, %AST.Literal{type: :Type, value: parsed, meta: meta}, env}
     end
   end
 
-  defp check(%List{elements: [%Identifier{name: :typecase} | _]} = node, _env, _scope),
-    do: error("typecase espera expressão e ramos", node.meta)
-
-  defp check(
-         %List{
-           elements: [
-             %Identifier{name: :_ffi},
-             %AST.Literal{type: :Key},
-             %AST.Literal{type: :Key},
-             %AST.Literal{type: :Int, value: arity}
-           ]
-         } = node,
-         env,
-         _scope
-       )
-       when arity >= 0,
-       do: {:ok, node, env}
-
-  defp check(%List{elements: [%Identifier{name: :_ffi} | _]} = node, _env, _scope),
-    do: error("forma _ffi inválida: esperado módulo, função e aridade não negativa", node.meta)
+  defp check(%List{elements: [%Identifier{name: name} | _]} = node, env, _scope)
+       when name == :_unsafe_ffi do
+    case ffi_target(node) do
+      {:ok, _module, _function, _arity} -> {:ok, node, env}
+      :error -> invalid_ffi(public_ffi_name(name), node.meta)
+    end
+  end
 
   defp check(
          %List{elements: [%Identifier{name: :"<:"}, type1, type2], meta: meta},
@@ -333,7 +409,7 @@ defmodule Midfield.TypeChecker do
 
         ffi_node = %List{
           elements: [
-            %Identifier{name: :_ffi, meta: meta},
+            %Identifier{name: :_unsafe_ffi, meta: meta},
             %AST.Literal{type: :Key, value: :"Elixir.Core.Type", meta: meta},
             %AST.Literal{type: :Key, value: :subtype?, meta: meta},
             %AST.Literal{type: :Int, value: 2, meta: meta}
@@ -343,7 +419,7 @@ defmodule Midfield.TypeChecker do
 
         call_node = %List{
           elements: [ffi_node, rewritten1, rewritten2],
-          meta: meta
+          meta: Map.put(meta, :result_type, {:Union, [{:Symbol, true}, {:Symbol, false}]})
         }
 
         {:ok, call_node, env2}
@@ -359,37 +435,20 @@ defmodule Midfield.TypeChecker do
        do: error("forma especial inválida: #{name}", node.meta)
 
   defp check(%List{elements: [head | args], meta: meta} = node, env, scope) do
-    with :ok <- check_pending_definition(head, env),
-         :ok <- check_callability(head, env, meta),
-         :ok <- check_arity(head, length(args), env, meta),
-         {:ok, [rewritten_head | rewritten_args], _} <-
-           check_call_arguments(head, args, env),
-         {:ok, substitutions, limits} <-
-           check_argument_types(rewritten_head, rewritten_args, env, meta) do
-      signature = function_signature(call_binding(rewritten_head, env))
-      substitutions = infer_empty_rest_from_context(signature, substitutions, scope)
+    type = binding_for(head, env).type
 
-      type =
-        case signature do
-          %{result: result} = signature ->
-            defaults =
-              Enum.reduce(Map.get(signature, :type_vars, []), substitutions, fn name, current ->
-                Map.put_new(current, name, :Any)
-              end)
+    case type do
+      {:Union, members} ->
+        check_composite_call(node, head, args, members, :union, env, meta)
 
-            substitute_inferred(result, defaults)
+      {:Intersection, members} ->
+        check_composite_call(node, head, args, members, :intersection, env, meta)
 
-          _ ->
-            :Any
-        end
+      {:infer, _} ->
+        check_solver_call(node, head, args, env, meta)
 
-      annotated_meta =
-        meta
-        |> Map.put(:inferred_substitutions, substitutions)
-        |> Map.put(:inferred_bounds, limits)
-        |> Map.put(:result_type, type)
-
-      {:ok, %List{node | elements: [rewritten_head | rewritten_args], meta: annotated_meta}, env}
+      _ ->
+        check_simple_call(node, head, args, env, scope, meta)
     end
   end
 
@@ -417,9 +476,24 @@ defmodule Midfield.TypeChecker do
   end
 
   defp check(%Identifier{name: name, meta: meta} = node, env, _scope) do
+    forward = forward_binding(env, name)
+
     cond do
+      name == :Any ->
+        removed_any(meta)
+
       name in @special_forms ->
         error("identificador não declarado: #{name}", meta)
+
+      forward ->
+        binding = instantiate_binding(forward)
+
+        new_meta =
+          meta
+          |> Map.put(:checked_binding, binding)
+          |> Map.put(:forward_definition, {env.current_module, name})
+
+        {:ok, %{node | meta: new_meta}, env}
 
       pending_local_spec?(env, name) ->
         error("identificador usado antes da definição: #{name}", meta)
@@ -428,142 +502,568 @@ defmodule Midfield.TypeChecker do
         error("identificador não declarado: #{name}", meta)
 
       true ->
-        {:ok, node, env}
+        binding = Env.get_var(env, name)
+        instantiated = instantiate_binding(binding)
+        {:ok, %{node | meta: Map.put(meta, :checked_binding, instantiated)}, env}
     end
   end
 
   defp check(%AST.Literal{} = node, env, _scope), do: {:ok, node, env}
 
-  defp typecase_alternatives(%{type: {:Union, _}} = binding, _meta),
-    do: {:ok, typecase_members(binding)}
-
-  defp typecase_alternatives(_type, meta),
-    do: error("typecase exige uma expressão de tipo união", meta)
-
-  defp flatten_union({:Union, members}), do: Enum.flat_map(members, &flatten_union/1)
-  defp flatten_union(type), do: [type]
-
-  defp typecase_members(%{typecase_members: members}), do: members
-
-  defp typecase_members(binding) do
-    Enum.map(flatten_union(binding.type), fn type ->
-      %{type: type, signature: Map.get(binding, :signature)}
-    end)
-  end
-
-  defp check_typecase_branches(branches, alternatives, env) do
-    Enum.reduce_while(branches, {:ok, [], [], []}, fn
-      %List{elements: [%Identifier{name: :case} = head, type, %Identifier{} = name | body]} =
-          branch,
-      {:ok, checked, patterns, results}
-      when body != [] ->
-        with {:ok, pattern} <- parse_type(type, env),
-             :ok <- check_typecase_possible(alternatives, pattern, branch.meta),
-             refined = typecase_refinement(alternatives, pattern),
-             {:ok, branch_env} <-
-               bind_name(name, Env.new(env), %{type: refined, arity: arity_for_type(refined)}),
-             {:ok, checked_body, checked_env} <- check_sequence(body, branch_env, :local) do
-          result =
-            checked_body |> Elixir.List.last() |> binding_for(checked_env) |> Map.fetch!(:type)
-
-          checked_type = %AST.Literal{type: :Type, value: pattern, meta: type.meta}
-          checked_branch = %List{branch | elements: [head, checked_type, name | checked_body]}
-
-          {:cont, {:ok, [checked_branch | checked], [pattern | patterns], [result | results]}}
-        else
-          {:error, _} = error -> {:halt, error}
-        end
-
-      %List{} = branch, _acc ->
-        {:halt, error("ramo de typecase exige case, tipo, nome e corpo", branch.meta)}
-
-      other, _acc ->
-        {:halt, error("ramo inválido de typecase", other.meta)}
-    end)
-    |> case do
-      {:ok, checked, patterns, results} ->
-        {:ok, Enum.reverse(checked), Enum.reverse(patterns), Enum.reverse(results)}
-
-      error ->
-        error
+  defp testable_type(type, meta) do
+    case Type.testable(type) do
+      {:ok, pattern} -> {:ok, pattern}
+      :error -> error("tipo não testável: #{Type.format(type)}", meta)
     end
   end
 
-  defp check_typecase_possible(alternatives, pattern, meta) do
-    if Enum.any?(alternatives, &typecase_overlap?(&1, pattern)),
-      do: :ok,
-      else: error("ramo impossível de typecase: #{inspect(pattern)}", meta)
+  defp branch_envs(%List{meta: %{narrows: {name, pattern}}}, env) do
+    binding = binding_for(%Identifier{name: name}, env)
+    domain = Infer.coalesce(binding.type, :negative)
+    then_type = Type.refine(domain, pattern)
+    remaining = Type.subtract(domain, pattern)
+    else_type = if remaining == domain, do: binding.type, else: remaining
+
+    {Env.new(env) |> Env.put_var(name, %{type: then_type, arity: arity_for_type(then_type)}),
+     Env.new(env) |> Env.put_var(name, %{type: else_type, arity: arity_for_type(else_type)})}
   end
 
-  defp typecase_overlap?(
-         %{type: {:Fn, _, _}, signature: %{args: _, result: _} = signature},
-         {:Fn, _, _} = pattern
-       ),
-       do: Type.function_matches?(signature, pattern)
+  defp branch_envs(_, env), do: {Env.new(env), Env.new(env)}
 
-  defp typecase_overlap?(%{type: type}, pattern), do: Type.overlap?(type, pattern)
+  defp constrain_exhaustive_subject(env, %{exhaustive_patterns: {name, patterns}} = meta) do
+    case Env.get_var(env, name) do
+      %{type: {:infer, _} = variable} when patterns != [] ->
+        with {:ok, types} <- parse_types(patterns, env),
+             {:ok, tests} <- testable_patterns(types, meta) do
+          upper = Type.union(tests)
 
-  defp typecase_refinement(alternatives, pattern) do
-    alternatives
-    |> Enum.filter(&typecase_overlap?(&1, pattern))
-    |> Enum.map(fn %{type: alternative} ->
-      cond do
-        Type.subtype?(alternative, pattern) -> alternative
-        Type.subtype?(pattern, alternative) -> pattern
-        true -> pattern
+          case Infer.constrain(variable, upper) do
+            :ok ->
+              :ok
+
+            {:error, {actual, expected}} ->
+              error(
+                "type-case: tipo #{Type.format(actual)} incompatível com #{Type.format(expected)}",
+                meta
+              )
+          end
+        end
+
+      _ ->
+        :ok
+    end
+  end
+
+  defp constrain_exhaustive_subject(_, _), do: :ok
+
+  defp testable_patterns(types, meta) do
+    Enum.reduce_while(types, {:ok, []}, fn type, {:ok, acc} ->
+      case testable_type(type, meta) do
+        {:ok, test} -> {:cont, {:ok, [test | acc]}}
+        error -> {:halt, error}
       end
     end)
-    |> list_element_type()
+    |> case do
+      {:ok, tests} -> {:ok, Enum.reverse(tests)}
+      error -> error
+    end
   end
 
-  defp check_typecase_coverage(alternatives, patterns, meta) do
-    if Enum.all?(alternatives, fn %{type: alternative} ->
-         Enum.any?(patterns, &Type.subtype?(alternative, &1))
-       end),
-       do: :ok,
-       else: error("typecase não cobre todas as alternativas da união", meta)
+  defp forward_binding(%{allow_forward_functions: true} = env, name) do
+    signature = Map.get(env.forward_signatures, name)
+
+    if not is_nil(signature) and is_nil(Env.lookup(env, :vars, name)) and
+         is_nil(Env.lookup(env, :defs, {env.current_module, name})) do
+      binding_with_signature(@unknown_binding, signature)
+    end
   end
+
+  defp forward_binding(_, _), do: nil
 
   defp pending_local_spec?(env, name) do
     not is_nil(Env.get_module_type(env, {:spec, name})) and
       is_nil(Env.lookup(env, :defs, {env.current_module, name}))
   end
 
-  defp check_pending_definition(%Identifier{name: name, meta: meta}, env) do
-    if pending_local_spec?(env, name),
-      do: error("identificador usado antes da definição: #{name}", meta),
-      else: :ok
+  defp check_simple_call(%List{} = node, head, args, env, _scope, meta) do
+    with {:ok, [checked_head | checked_args], _} <- check_call_arguments(head, args, env),
+         :ok <- check_callability(checked_head, env, meta),
+         :ok <- check_arity(checked_head, length(args), env, meta) do
+      binding = call_binding(checked_head, env)
+
+      case function_signature(binding) do
+        %{args: expected, result: result} = signature ->
+          pairs = solver_pairs(checked_args, expected, signature, env, binding)
+
+          case constrain_arguments(pairs, meta) do
+            :ok ->
+              if Infer.unresolved_negative?(
+                   result,
+                   Map.get(signature, :generic_variables, []),
+                   :positive
+                 ) do
+                error("variável de tipo sem solução no retorno de #{call_name(head)}", meta)
+              else
+                result = if gradual_arithmetic?(head, pairs, env), do: :Dynamic, else: result
+                args = narrow_call_arguments(checked_args, expected, signature, env, binding)
+
+                with {:ok, narrowed_node, args} <- apply_type_predicate(node, args, signature) do
+                  checked_call(narrowed_node, checked_head, args, result, env)
+                end
+              end
+
+            {:error, {actual, required, detail}} ->
+              error(argument_error(head, actual, required, detail), meta)
+          end
+
+        _ ->
+          case Infer.coalesce(binding.type) do
+            :Dynamic ->
+              check_dynamic_call(node, checked_head, checked_args, env)
+
+            _ when is_tuple(binding.type) and elem(binding.type, 0) == :infer ->
+              variable = binding.type
+              types = Enum.map(checked_args, &binding_for(&1, env).type)
+              result = Infer.fresh()
+
+              case Infer.constrain(variable, {:Fn, types, result}) do
+                :ok ->
+                  {:ok,
+                   %List{
+                     node
+                     | elements: [checked_head | checked_args],
+                       meta: Map.put(meta, :result_type, result)
+                   }, env}
+
+                {:error, {a, b}} ->
+                  error("tipos incompatíveis #{Type.format(a)} e #{Type.format(b)}", meta)
+              end
+
+            _ ->
+              {:ok,
+               %List{
+                 node
+                 | elements: [checked_head | checked_args],
+                   meta: Map.put(meta, :result_type, :Never)
+               }, env}
+          end
+      end
+    end
   end
 
-  defp check_pending_definition(_head, _env), do: :ok
+  defp apply_type_predicate(node, args, %{predicate: {value_index, type_index}}) do
+    case Enum.at(args, type_index) do
+      %AST.Literal{type: :Type, value: type} = literal ->
+        with {:ok, pattern} <- testable_type(type, node.meta) do
+          node =
+            case Enum.at(args, value_index) do
+              %Identifier{name: name} ->
+                %{node | meta: Map.put(node.meta, :narrows, {name, pattern})}
+
+              _ ->
+                node
+            end
+
+          {:ok, node, Elixir.List.replace_at(args, type_index, %{literal | value: pattern})}
+        end
+
+      _ ->
+        error("predicado de tipo espera um descritor de tipo", node.meta)
+    end
+  end
+
+  defp apply_type_predicate(node, args, _signature), do: {:ok, node, args}
+
+  defp checked_call(node, head, args, result, env) do
+    {:ok, %{node | elements: [head | args], meta: Map.put(node.meta, :result_type, result)}, env}
+  end
+
+  defp check_dynamic_call(node, head, args, env) do
+    target = {:Fn, Elixir.List.duplicate(:Dynamic, length(args)), :Dynamic}
+    checked_call(node, Gradual.narrow_explicitly(head, :Dynamic, target), args, :Dynamic, env)
+  end
+
+  defp gradual_arithmetic?(%Identifier{name: name}, pairs, env) when name in @arithmetic do
+    Env.get_var(env, name) == Env.lookup(env, :defs, {:Prelude, name}) and
+      Enum.any?(pairs, fn {actual, _} -> Gradual.dynamic_value?(Infer.coalesce(actual)) end)
+  end
+
+  defp gradual_arithmetic?(_head, _pairs, _env), do: false
+
+  defp narrow_call_arguments(nodes, expected, signature, env, binding) do
+    targets =
+      case Map.get(signature, :variadic_fixed) do
+        nil ->
+          expected
+
+        count ->
+          {:List, element} = Enum.at(expected, count)
+          Enum.take(expected, count) ++ Elixir.List.duplicate(element, length(nodes) - count)
+      end
+
+    Enum.zip_with(nodes, targets, fn arg, target ->
+      actual =
+        unwrap_ffi_argument(binding_for(arg, env).type, Map.get(binding, :ffi_unwrap, false))
+
+      Gradual.narrow(arg, actual, target)
+    end)
+  end
+
+  defp constrain_arguments([{actual, :Never}], %{exhaustiveness_check: true}) do
+    if Infer.coalesce(actual, :negative) == :Never,
+      do: :ok,
+      else: {:error, {actual, :Never, {actual, :Never}}}
+  end
+
+  defp constrain_arguments(pairs, meta) do
+    pairs
+    |> Enum.sort_by(fn {actual, _} -> Gradual.gradual?(actual) end)
+    |> Enum.reduce_while(:ok, fn {actual, required}, :ok ->
+      if match?({:Fn, _, _}, required), do: Infer.note_use(actual, Map.get(meta, :line, "?"))
+
+      case Gradual.constrain(actual, required) do
+        :ok -> {:cont, :ok}
+        {:error, detail} -> {:halt, {:error, {actual, required, detail}}}
+      end
+    end)
+  end
+
+  defp argument_error(%Identifier{name: name}, actual, :Never, _detail)
+       when name in [:absurd, :"Prelude/absurd"],
+       do:
+         "argumento de absurd: esperado Never; tipos restantes: #{Type.format(Infer.describe(actual))}"
+
+  defp argument_error(head, actual, required, {sub, super}) do
+    actual_text = Type.format(Infer.describe(actual))
+    required_text = Type.format(Infer.describe(required, :negative))
+    prefix = "argumento de #{call_name(head)}"
+
+    case Infer.parameter(required) do
+      {name, [first, second | _]} ->
+        "chamadas incompatíveis do parâmetro #{name}: linha #{first} e linha #{second}; " <>
+          "#{prefix} tem tipo #{actual_text}, esperado #{required_text} " <>
+          "(#{Type.format(sub)} não é subtipo de #{Type.format(super)})"
+
+      parameter ->
+        message = "#{prefix} tem tipo #{actual_text}, esperado #{required_text}"
+
+        case parameter do
+          {name, _} -> message <> " para o parâmetro #{name}"
+          nil -> message
+        end
+    end
+  end
+
+  defp solver_pairs(args, expected, signature, env, binding) do
+    types =
+      Enum.map(
+        args,
+        &unwrap_ffi_argument(binding_for(&1, env).type, Map.get(binding, :ffi_unwrap, false))
+      )
+
+    case Map.get(signature, :variadic_fixed) do
+      nil ->
+        Enum.zip(types, expected)
+
+      count ->
+        {fixed, rest} = Enum.split(types, count)
+
+        Enum.zip(fixed, Enum.take(expected, count)) ++
+          [
+            {{:List, if(rest == [], do: :Never, else: list_element_type(rest))},
+             Enum.at(expected, count)}
+          ]
+    end
+  end
+
+  defp check_solver_call(%List{} = node, head, args, env, meta) do
+    with {:ok, [checked_head | checked_args], _} <- check_call_arguments(head, args, env) do
+      actual = binding_for(checked_head, env).type
+
+      if Infer.coalesce(actual) == :Dynamic do
+        check_dynamic_call(node, checked_head, checked_args, env)
+      else
+        types = Enum.map(checked_args, &binding_for(&1, env).type)
+        result = Infer.fresh()
+
+        case with :ok <- Infer.check_call(actual, types, Map.get(meta, :line, "?")),
+                  do: Infer.constrain(actual, {:Fn, types, result}) do
+          :ok ->
+            new_meta = Map.put(meta, :result_type, result)
+            {:ok, %List{node | elements: [checked_head | checked_args], meta: new_meta}, env}
+
+          {:error, {a, b}} ->
+            error("tipos incompatíveis #{Type.format(a)} e #{Type.format(b)}", meta)
+
+          {:error, message} ->
+            {:error, message}
+        end
+      end
+    end
+  end
+
+  defp instantiate_binding(%{scheme: scheme} = binding) do
+    type = Infer.instantiate(scheme)
+    binding = binding |> Map.delete(:scheme) |> Map.put(:type, type)
+
+    case {type, Map.get(binding, :signature)} do
+      {{:Fn, args, result}, %{args: _, result: _} = sig} ->
+        Map.put(binding, :signature, %{sig | args: args, result: result})
+
+      _ ->
+        Map.delete(binding, :signature)
+    end
+  end
+
+  defp instantiate_binding(%{signature: %{type_vars: vars} = signature} = binding)
+       when vars != [] do
+    bounds = Map.get(signature, :bounds, %{})
+
+    mapping =
+      Map.new(vars, fn name ->
+        {name, if(Map.has_key?(bounds, name), do: Infer.fresh(), else: Infer.fresh_generic())}
+      end)
+
+    Enum.each(bounds, fn
+      {_name, :Dynamic} -> :ok
+      {name, bound} -> Infer.constrain(Map.fetch!(mapping, name), Type.substitute(bound, mapping))
+    end)
+
+    type = Type.substitute({:Fn, signature.args, signature.result}, mapping)
+
+    %{binding | type: type}
+    |> Map.put(
+      :signature,
+      %{signature | args: elem(type, 1), result: elem(type, 2), type_vars: []}
+      |> Map.put(:generic_variables, Map.values(mapping))
+    )
+  end
+
+  defp instantiate_binding(binding), do: binding
+
+  defp constrain_definition(nil, _, _, _), do: :ok
+
+  defp constrain_definition(variable, value, env, meta) do
+    case Infer.constrain(binding_for(value, env).type, variable) do
+      :ok ->
+        :ok
+
+      {:error, {a, b}} ->
+        error(
+          "definição recursiva incompatível: #{Type.format(a)} não é subtipo de #{Type.format(b)}",
+          meta
+        )
+    end
+  end
+
+  defp check_composite_call(node, head, args, _members, :union, env, meta) do
+    with {:ok, [checked_head | checked_args], _} <- check_call_arguments(head, args, env) do
+      type = binding_for(checked_head, env).type
+
+      members =
+        case type do
+          {:Union, members} -> members
+          other -> [other]
+        end
+
+      call_union(node, head, checked_head, checked_args, members, env, meta)
+    end
+  end
+
+  defp check_composite_call(%List{} = node, head, args, members, :intersection, env, meta) do
+    members =
+      Enum.map(members, fn
+        {:Fn, args, result} -> %{args: args, result: result}
+        signature -> signature
+      end)
+
+    if Enum.any?(members, &(&1 == :Dynamic)) do
+      with {:ok, [checked_head | checked_args], _} <- check_call_arguments(head, args, env) do
+        check_dynamic_call(node, checked_head, checked_args, env)
+      end
+    else
+      check_overloaded_call(node, head, args, members, env, meta)
+    end
+  end
+
+  defp call_union(node, head, checked_head, args, members, env, meta) do
+    dynamic = :Dynamic in members
+    concrete = Enum.reject(members, &(&1 == :Dynamic))
+    actual = Enum.map(args, &binding_for(&1, env).type)
+
+    if Enum.all?(concrete, &match?({:Fn, params, _} when length(params) == length(args), &1)) do
+      pairs = Enum.flat_map(concrete, fn {:Fn, params, _} -> Enum.zip(actual, params) end)
+
+      case constrain_arguments(pairs, meta) do
+        :ok ->
+          targets =
+            Enum.reduce(concrete, Elixir.List.duplicate(:Unknown, length(args)), fn {:Fn, params,
+                                                                                     _},
+                                                                                    acc ->
+              Enum.zip_with(acc, params, &Type.meet/2)
+            end)
+
+          narrowed_args = narrow_call_arguments(args, targets, %{}, env, %{})
+
+          if dynamic do
+            check_dynamic_call(node, checked_head, narrowed_args, env)
+          else
+            result = Type.union(Enum.map(concrete, fn {:Fn, _, result} -> result end))
+            checked_call(node, checked_head, narrowed_args, result, env)
+          end
+
+        {:error, {actual, required, detail}} ->
+          error(
+            argument_error(head, actual, required, detail) <>
+              " (argumentos incompatíveis com um membro da união)",
+            meta
+          )
+      end
+    else
+      error("valor não pode ser chamado: membros ou aridades incompatíveis", meta)
+    end
+  end
+
+  defp check_overloaded_call(%List{} = node, head, args, members, env, meta) do
+    valid =
+      members != [] and
+        Enum.all?(members, fn
+          %{args: parameters} -> length(parameters) == length(args)
+          _ -> false
+        end)
+
+    if valid do
+      with {:ok, [checked_head | checked_args], _} <- check_call_arguments(head, args, env) do
+        matches =
+          Enum.filter(members, fn %{args: parameters} = signature ->
+            match?(
+              {:ok, _, _},
+              infer_type_variables_with_bounds(
+                checked_args,
+                parameters,
+                env,
+                Map.get(signature, :bounds, %{}),
+                false,
+                nil
+              )
+            )
+          end)
+
+        combinations = argument_combinations(Enum.map(checked_args, &binding_for(&1, env).type))
+
+        covered =
+          Enum.map(combinations, fn types ->
+            Enum.find(members, fn %{args: parameters} = signature ->
+              Enum.zip(types, parameters)
+              |> Enum.all?(fn {actual, expected} ->
+                bounded_subtype?(
+                  actual,
+                  substitute_inferred(expected, Map.get(signature, :bounds, %{})),
+                  env
+                )
+              end)
+            end)
+          end)
+
+        gradual =
+          Enum.any?(checked_args, &Gradual.gradual?(binding_for(&1, env).type)) or
+            Enum.any?(members, fn %{args: params} -> Enum.any?(params, &Gradual.gradual?/1) end)
+
+        if gradual do
+          check_gradual_overload(node, head, checked_head, checked_args, members, env, meta)
+        else
+          if matches != [] or Enum.all?(covered, & &1) do
+            selected = if matches != [], do: [hd(matches)], else: Enum.uniq(covered)
+
+            result =
+              Type.union(
+                Enum.map(selected, fn %{args: parameters, result: result} = signature ->
+                  case infer_type_variables_with_bounds(
+                         checked_args,
+                         parameters,
+                         env,
+                         Map.get(signature, :bounds, %{}),
+                         false,
+                         nil
+                       ) do
+                    {:ok, substitutions, _} -> substitute_inferred(result, substitutions)
+                    _ -> substitute_inferred(result, Map.get(signature, :bounds, %{}))
+                  end
+                end)
+              )
+
+            {:ok,
+             %List{
+               node
+               | elements: [checked_head | checked_args],
+                 meta: Map.put(meta, :result_type, result)
+             }, env}
+          else
+            error("argumentos incompatíveis com a sobrecarga", meta)
+          end
+        end
+      end
+    else
+      error("valor não pode ser chamado: membros ou aridades incompatíveis", meta)
+    end
+  end
+
+  defp check_gradual_overload(node, head, checked_head, args, members, env, meta) do
+    candidates =
+      Enum.flat_map(members, fn member ->
+        binding = %{type: {:Fn, member.args, member.result}, signature: member}
+        %{signature: signature} = instantiate_binding(binding)
+        pairs = solver_pairs(args, signature.args, signature, env, binding)
+
+        Infer.probe(fn ->
+          case constrain_arguments(pairs, meta) do
+            :ok ->
+              parameter_types = Enum.map(signature.args, &Gradual.runtime_parameter/1)
+              result = Infer.runtime_type(signature.result)
+              [{signature, pairs, {:Fn, parameter_types, result}}]
+
+            {:error, _} ->
+              []
+          end
+        end)
+      end)
+
+    case candidates do
+      [] ->
+        error("argumentos incompatíveis com a sobrecarga", meta)
+
+      [{signature, pairs, _}] ->
+        :ok = constrain_arguments(pairs, meta)
+        result = if gradual_arithmetic?(head, pairs, env), do: :Dynamic, else: signature.result
+        args = narrow_call_arguments(args, signature.args, signature, env, %{})
+        checked_call(node, checked_head, args, result, env)
+
+      [_ | _] ->
+        signatures = Enum.map(candidates, &elem(&1, 2))
+        result = Type.union(Enum.map(signatures, &elem(&1, 2)))
+        checked_call(node, Gradual.narrow_overload(checked_head, signatures), args, result, env)
+    end
+  end
+
+  defp argument_combinations([]), do: [[]]
+
+  defp argument_combinations([type | rest]) do
+    alternatives =
+      case type do
+        {:Union, types} -> types
+        other -> [other]
+      end
+
+    for alternative <- alternatives, tail <- argument_combinations(rest), do: [alternative | tail]
+  end
 
   defp check_call_arguments(head, args, env) do
     with {:ok, checked_head, _} <- check(head, env, :expression) do
-      parameter_types =
-        case function_signature(call_binding(head, env)) do
-          %{args: types} -> types
-          _ -> []
-        end
-
       args
       |> Enum.with_index()
-      |> Enum.reduce_while({:ok, [checked_head], env}, fn {arg, index},
+      |> Enum.reduce_while({:ok, [checked_head], env}, fn {arg, _index},
                                                           {:ok, checked, current_env} ->
-        scope =
-          case {Enum.at(parameter_types, index), arg} do
-            {{:Fn, expected_args, _} = type,
-             %List{elements: [%Identifier{name: :fn}, %Tuple{elements: params} | _]}}
-            when length(expected_args) == length(params) ->
-              {:expected, type}
-
-            {{:List, _} = type, %List{}} ->
-              {:expected, type}
-
-            _ ->
-              :expression
-          end
-
-        case check(arg, current_env, scope) do
+        case check(arg, current_env, :expression) do
           {:ok, rewritten, next_env} -> {:cont, {:ok, checked ++ [rewritten], next_env}}
           {:error, _} = error -> {:halt, error}
         end
@@ -571,129 +1071,17 @@ defmodule Midfield.TypeChecker do
     end
   end
 
-  defp infer_empty_rest_from_context(
-         %{result: {:List, {:type_var, name}}},
-         substitutions,
-         {:expected, {:List, element}}
-       ) do
-    Map.put_new(substitutions, name, element)
-  end
+  defp infer_fn_signature(params, body, env) do
+    arguments = Enum.map(params, fn %Identifier{name: name} -> Env.get_var(env, name).type end)
+    result = body |> Elixir.List.last() |> binding_for(env) |> Map.fetch!(:type)
 
-  defp infer_empty_rest_from_context(_signature, substitutions, _scope),
-    do: substitutions
-
-  defp infer_fn_signature(params, body, fn_env) do
-    with {:ok, substitutions, bounds} <- collect_inference(body),
-         arguments =
-           Enum.map(params, fn %Identifier{name: name} ->
-             fn_env
-             |> Env.get_var(name)
-             |> Map.fetch!(:type)
-             |> substitute_inferred(substitutions)
-           end),
-         result =
-           body
-           |> Elixir.List.last()
-           |> binding_for(fn_env)
-           |> Map.fetch!(:type)
-           |> substitute_inferred(substitutions),
-         :ok <- validate_inferred_bounds(substitutions, bounds, fn_env) do
-      variables = Enum.uniq(Enum.flat_map(arguments ++ [result], &inferred_variables/1))
-
-      remaining_bounds =
-        Map.new(variables, fn name -> {name, Map.get(bounds, name)} end)
-        |> Map.reject(fn {_name, bound} -> is_nil(bound) end)
-
-      {:ok, %{args: arguments, result: result, type_vars: variables, bounds: remaining_bounds}}
-    end
-  end
-
-  defp collect_inference(nodes) do
-    nodes
-    |> inference_metadata()
-    |> Enum.reduce_while({:ok, %{}, %{}}, fn {substitutions, bounds},
-                                             {:ok, all_substitutions, all_bounds} ->
-      local = Map.filter(substitutions, fn {name, _} -> inferred_name?(name) end)
-
-      duplicates =
-        Enum.find(local, fn {name, value} ->
-          Map.has_key?(all_substitutions, name) and all_substitutions[name] != value
-        end)
-
-      if duplicates do
-        {:halt, {:error, "inferência de tipos incompatível no corpo da função"}}
-      else
-        merged_bounds =
-          Enum.reduce_while(bounds, {:ok, all_bounds}, fn {name, upper}, {:ok, current} ->
-            case add_inferred_bound(current, name, upper) do
-              {:ok, next} -> {:cont, {:ok, next}}
-              {:error, _} -> {:halt, {:error, "limites de tipos incompatíveis"}}
-            end
-          end)
-
-        case merged_bounds do
-          {:ok, next_bounds} ->
-            {:cont, {:ok, Map.merge(all_substitutions, local), next_bounds}}
-
-          error ->
-            {:halt, error}
-        end
-      end
-    end)
-  end
-
-  defp inference_metadata(nodes) when is_list(nodes),
-    do: Enum.flat_map(nodes, &inference_metadata/1)
-
-  defp inference_metadata(%List{elements: elements, meta: meta}) do
-    own = {Map.get(meta, :inferred_substitutions, %{}), Map.get(meta, :inferred_bounds, %{})}
-    [own | inference_metadata(elements)]
-  end
-
-  defp inference_metadata(%Tuple{elements: elements}), do: inference_metadata(elements)
-
-  defp inference_metadata(%AST.Map{pairs: pairs}) do
-    Enum.flat_map(pairs, fn {key, value} ->
-      inference_metadata(key) ++ inference_metadata(value)
-    end)
-  end
-
-  defp inference_metadata(_), do: []
-
-  defp inferred_name?({:inferred, _, _}), do: true
-  defp inferred_name?(_), do: false
-
-  defp inferred_variables({:type_var, name}), do: if(inferred_name?(name), do: [name], else: [])
-  defp inferred_variables({:List, element}), do: inferred_variables(element)
-  defp inferred_variables({:Tuple, elements}), do: Enum.flat_map(elements, &inferred_variables/1)
-  defp inferred_variables({:Union, elements}), do: Enum.flat_map(elements, &inferred_variables/1)
-
-  defp inferred_variables({:Fn, args, result}),
-    do: Enum.flat_map(args ++ [result], &inferred_variables/1)
-
-  defp inferred_variables(_), do: []
-
-  defp validate_inferred_bounds(substitutions, bounds, env) do
-    Enum.reduce_while(bounds, :ok, fn {name, upper}, :ok ->
-      case substitute_inferred({:type_var, name}, substitutions) do
-        {:type_var, ^name} ->
-          {:cont, :ok}
-
-        {:type_var, other} = type ->
-          other_bound = Map.get(bounds, other) || Env.get_type_bound(env, other)
-
-          if not is_nil(other_bound) and Type.subtype?(other_bound, upper),
-            do: {:cont, :ok},
-            else:
-              {:halt, {:error, "tipo inferido #{inspect(type)} não satisfaz #{inspect(upper)}"}}
-
-        type ->
-          if bounded_subtype?(type, upper, env),
-            do: {:cont, :ok},
-            else:
-              {:halt, {:error, "tipo inferido #{inspect(type)} não satisfaz #{inspect(upper)}"}}
-      end
-    end)
+    {:ok,
+     %{
+       args: arguments,
+       result: result,
+       bounds: %{},
+       display_type: Infer.describe({:Fn, arguments, result})
+     }}
   end
 
   defp resolve_type_operand(node, env, _scope) do
@@ -774,11 +1162,15 @@ defmodule Midfield.TypeChecker do
     end
   end
 
+  defp call_binding(%Identifier{meta: %{checked_binding: binding}}, _env), do: binding
   defp call_binding(%Identifier{name: name}, env), do: Env.get_var(env, name)
   defp call_binding(expr, env), do: binding_for(expr, env)
 
   defp check_type_name(%Identifier{name: name, meta: meta}, env) do
     cond do
+      name == :Any ->
+        removed_any(meta)
+
       name in @reserved_names ->
         error("nome de tipo reservado: #{name}", meta)
 
@@ -841,8 +1233,11 @@ defmodule Midfield.TypeChecker do
   defp check_sequence(forms, env, scope) do
     Enum.reduce_while(forms, {:ok, [], env}, fn form, {:ok, acc, current_env} ->
       case check(form, current_env, scope) do
-        {:ok, rewritten, next_env} -> {:cont, {:ok, [rewritten | acc], next_env}}
-        {:error, _} = error -> {:halt, error}
+        {:ok, rewritten, next_env} ->
+          {:cont, {:ok, [rewritten | acc], continuation_env(rewritten, next_env)}}
+
+        {:error, _} = error ->
+          {:halt, error}
       end
     end)
     |> case do
@@ -850,6 +1245,32 @@ defmodule Midfield.TypeChecker do
       error -> error
     end
   end
+
+  defp continuation_env(
+         %List{elements: [%Identifier{name: :if}, condition, yes, no]},
+         env
+       ) do
+    {yes_env, no_env} = branch_envs(condition, env)
+
+    case condition do
+      %List{meta: %{narrows: {name, _}}} ->
+        cond do
+          binding_for(no, no_env).type == :Never ->
+            Env.put_var(env, name, Env.get_var(yes_env, name))
+
+          binding_for(yes, yes_env).type == :Never ->
+            Env.put_var(env, name, Env.get_var(no_env, name))
+
+          true ->
+            env
+        end
+
+      _ ->
+        env
+    end
+  end
+
+  defp continuation_env(_, env), do: env
 
   defp bind_fn_params(%Tuple{elements: params, meta: tuple_meta}, env) do
     case tuple_meta[:variadic] do
@@ -859,7 +1280,7 @@ defmodule Midfield.TypeChecker do
       fixed_count ->
         bindings =
           Elixir.List.duplicate(@unknown_binding, fixed_count) ++
-            [%{type: {:List, :Any}, arity: :unknown}]
+            [%{type: {:List, :Unknown}, arity: :unknown}]
 
         bind_param_types(params, bindings, env)
     end
@@ -879,6 +1300,8 @@ defmodule Midfield.TypeChecker do
     |> Enum.zip(bindings)
     |> Enum.reduce_while({:ok, env}, fn
       {%Identifier{} = name, binding}, {:ok, current_env} ->
+        Infer.name_parameter(binding.type, name.name)
+
         case bind_name(name, current_env, binding) do
           {:ok, next_env} -> {:cont, {:ok, next_env}}
           {:error, _} = error -> {:halt, error}
@@ -892,12 +1315,16 @@ defmodule Midfield.TypeChecker do
 
   defp bind_name(%Identifier{name: name, meta: meta}, env, binding) do
     cond do
+      name == :Any -> removed_any(meta)
       name in @reserved_names -> error("identificador reservado #{name}", meta)
       Map.has_key?(env.vars, name) -> error("declaração duplicada de #{name}", meta)
       Env.has_type?(env, name) -> error("nome de variável coincide com tipo: #{name}", meta)
       true -> {:ok, Env.put_var(env, name, binding)}
     end
   end
+
+  defp binding_for(%List{meta: %{result_type: type}}, _env),
+    do: %{type: type, arity: arity_for_type(type)}
 
   defp binding_for(
          %List{elements: [%Identifier{name: :fn} | _], meta: %{inferred_signature: signature}},
@@ -923,18 +1350,18 @@ defmodule Midfield.TypeChecker do
           body |> Elixir.List.last() |> binding_for(fn_env) |> Map.fetch!(:type)
 
         {:error, _} ->
-          :Any
+          :Unknown
       end
 
     case tmeta[:variadic] do
       nil ->
         %{
-          type: {:Fn, Elixir.List.duplicate(:Any, length(params)), result},
+          type: {:Fn, Elixir.List.duplicate(:Unknown, length(params)), result},
           arity: length(params)
         }
 
       fixed_count ->
-        param_types = Elixir.List.duplicate(:Any, fixed_count) ++ [{:List, :Any}]
+        param_types = Elixir.List.duplicate(:Unknown, fixed_count) ++ [{:List, :Unknown}]
 
         %{
           type: {:Fn, param_types, result},
@@ -979,7 +1406,11 @@ defmodule Midfield.TypeChecker do
     end
   end
 
-  defp binding_for(%List{elements: [%Identifier{name: :if}, _condition, yes, no]}, env) do
+  defp binding_for(
+         %List{elements: [%Identifier{name: :if}, _condition, yes, no], meta: meta},
+         env
+       )
+       when not is_map_key(meta, :result_type) do
     yes_binding = binding_for(yes, env)
     no_binding = binding_for(no, env)
 
@@ -988,39 +1419,29 @@ defmodule Midfield.TypeChecker do
     else
       type = list_element_type([yes_binding.type, no_binding.type])
 
-      %{
-        type: type,
-        arity: arity_for_type(type),
-        typecase_members: typecase_members(yes_binding) ++ typecase_members(no_binding)
-      }
+      %{type: type, arity: arity_for_type(type)}
     end
   end
 
-  defp binding_for(
-         %List{
-           elements: [
-             %Identifier{name: :_ffi},
-             _,
-             _,
-             %AST.Literal{type: :Int, value: arity}
-           ]
-         },
-         _env
-       )
-       when arity >= 0,
-       do: %{type: {:Fn, Elixir.List.duplicate(:Any, arity), :Any}, arity: arity}
+  defp binding_for(%List{elements: [%Identifier{name: name} | _]} = node, _env)
+       when name == :_unsafe_ffi do
+    case ffi_target(node) do
+      {:ok, _, _, arity} ->
+        %{type: {:Fn, Elixir.List.duplicate(:Unknown, arity), :Unknown}, arity: arity}
+
+      :error ->
+        @unknown_binding
+    end
+  end
 
   defp binding_for(%AST.Literal{type: :Key, value: value}, _env),
     do: %{type: {:Symbol, value}, arity: :unknown}
 
   defp binding_for(%AST.Literal{type: :Type}, _env),
-    do: %{type: :Any, arity: :unknown}
+    do: %{type: :Unknown, arity: :unknown}
 
   defp binding_for(%AST.Literal{type: type}, _env) when type in [:Int, :Float, :Str],
     do: %{type: type, arity: :unknown}
-
-  defp binding_for(%List{meta: %{result_type: type}}, _env),
-    do: %{type: type, arity: arity_for_type(type)}
 
   defp binding_for(%Tuple{elements: elements}, env) do
     types = Enum.map(elements, &tuple_element_type(&1, env))
@@ -1043,8 +1464,10 @@ defmodule Midfield.TypeChecker do
     end
   end
 
+  defp binding_for(%Identifier{meta: %{checked_binding: binding}}, _env), do: binding
+
   defp binding_for(%Identifier{name: name}, env) do
-    case Env.get_var(env, name) do
+    case forward_binding(env, name) || Env.get_var(env, name) do
       %{type: _, arity: _} = binding -> binding
       _ -> @unknown_binding
     end
@@ -1102,7 +1525,7 @@ defmodule Midfield.TypeChecker do
 
   defp function_signature(_binding), do: nil
 
-  defp list_element_type([]), do: :Any
+  defp list_element_type([]), do: :Unknown
 
   defp list_element_type(types) do
     alternatives =
@@ -1111,10 +1534,12 @@ defmodule Midfield.TypeChecker do
         {:Union, members} -> members
         type -> [type]
       end)
+      |> Enum.reject(&(&1 == :Never))
       |> Enum.uniq()
 
     cond do
-      :Any in alternatives -> :Any
+      alternatives == [] -> :Never
+      :Unknown in alternatives -> :Unknown
       length(alternatives) == 1 -> hd(alternatives)
       true -> {:Union, alternatives}
     end
@@ -1125,61 +1550,82 @@ defmodule Midfield.TypeChecker do
   defp binding_with_signature(binding, nil), do: binding
 
   defp binding_with_signature(binding, %{args: arguments, result: result} = signature) do
-    %{binding | type: {:Fn, arguments, result}, arity: length(arguments)}
+    %{
+      binding
+      | type: substitute_inferred({:Fn, arguments, result}, Map.get(signature, :bounds, %{})),
+        arity: length(arguments)
+    }
+    |> Map.delete(:scheme)
     |> Map.put(:signature, signature)
   end
 
   defp binding_with_signature(binding, type) do
     %{binding | type: type, arity: arity_for_type(type)}
+    |> Map.drop([:scheme, :signature])
   end
 
-  defp annotate_ffi_binding(
-         binding,
-         %List{
-           elements: [
-             %Identifier{name: :_ffi},
-             %AST.Literal{value: module},
-             %AST.Literal{value: function},
-             %AST.Literal{value: 1}
-           ]
-         }
-       )
-       when module == Core.AST do
-    literal_type = Map.get(%{int: :Int, float: :Float, str: :Str, key: :Symbol}, function)
+  defp ffi_target(%List{elements: [%Identifier{name: @foreign_guard}, raw]}),
+    do: raw_ffi_target(raw)
 
-    if literal_type do
-      {:Fn, args, _result} = binding.type
-      result = {:AstLiteral, literal_type}
-      updated = %{binding | type: {:Fn, args, result}}
+  defp ffi_target(value), do: raw_ffi_target(value)
 
-      case Map.get(updated, :signature) do
-        nil -> updated
-        signature -> Map.put(updated, :signature, %{signature | result: result})
-      end
-    else
-      binding
+  defp raw_ffi_target(%List{
+         elements: [
+           %Identifier{name: :_unsafe_ffi},
+           %AST.Literal{type: :Key, value: mod},
+           %AST.Literal{type: :Key, value: fun},
+           %AST.Literal{type: :Int, value: arity}
+         ]
+       })
+       when is_atom(mod) and is_atom(fun) and arity in 0..255,
+       do: {:ok, mod, fun, arity}
+
+  defp raw_ffi_target(_), do: :error
+
+  defp public_ffi_name(@foreign_guard), do: :_ffi
+  defp public_ffi_name(name), do: name
+
+  defp invalid_ffi(name, meta),
+    do: error("forma #{name} inválida: esperado módulo, função e aridade não negativa", meta)
+
+  defp annotate_ffi_binding(binding, value) do
+    case ffi_target(value) do
+      {:ok, Core.AST, function, 1} ->
+        literal_type = Map.get(%{int: :Int, float: :Float, str: :Str, key: :Symbol}, function)
+
+        case {binding.type, binding[:signature], literal_type} do
+          {{:Fn, args, _}, %{} = signature, type} when not is_nil(type) ->
+            result = {:AstLiteral, type}
+            %{binding | type: {:Fn, args, result}, signature: %{signature | result: result}}
+
+          _ ->
+            binding
+        end
+
+      {:ok, module, _, _} when module not in [Core.AST, Midfield.TypeCase] ->
+        case value do
+          %List{elements: [%Identifier{name: @foreign_guard}, _]} ->
+            Map.put(binding, :ffi_unwrap, true)
+
+          _ ->
+            binding
+        end
+
+      _ ->
+        binding
     end
   end
 
-  defp annotate_ffi_binding(
-         binding,
-         %List{elements: [%Identifier{name: :_ffi}, %AST.Literal{value: module} | _]}
-       )
-       when module != Core.AST,
-       do: Map.put(binding, :ffi_unwrap, true)
-
-  defp annotate_ffi_binding(binding, _value), do: binding
-
   defp read_spec(%List{elements: [%Identifier{name: :spec}, %Identifier{} = name, type]}, env) do
     cond do
+      name.name == :Any ->
+        removed_any(name.meta)
+
       name.name in @reserved_names ->
         error("identificador reservado #{name.name}", name.meta)
 
       Env.lookup(env, :defs, {env.current_module, name.name}) ->
         error("spec de #{name.name} deve vir antes do def", name.meta)
-
-      Env.get_module_type(env, {:spec, name.name}) ->
-        error("spec duplicada de #{name.name}", name.meta)
 
       true ->
         declared_type =
@@ -1193,12 +1639,45 @@ defmodule Midfield.TypeChecker do
           end
 
         with {:ok, parsed_type} <- declared_type do
-          {:ok, name.name, parsed_type}
+          case combine_specs(Env.get_module_type(env, {:spec, name.name}), parsed_type) do
+            {:ok, combined} -> {:ok, name.name, combined}
+            :error -> error("specs de #{name.name} exigem funções com a mesma aridade", name.meta)
+          end
         end
     end
   end
 
   defp read_spec(%List{meta: meta}, _env), do: error("spec inválida", meta)
+
+  defp combine_specs(nil, type), do: {:ok, type}
+  defp combine_specs(type, type), do: {:ok, type}
+
+  defp combine_specs(previous, next) do
+    members = spec_members(previous) ++ spec_members(next)
+
+    case members do
+      [first | _] ->
+        arity = spec_arity(first)
+
+        if is_integer(arity) and Enum.all?(members, &(spec_arity(&1) == arity)),
+          do: {:ok, {:Intersection, Enum.uniq(members)}},
+          else: :error
+
+      _ ->
+        :error
+    end
+  end
+
+  defp spec_arity({:Fn, args, _}), do: length(args)
+  defp spec_arity(%{args: args}), do: length(args)
+  defp spec_arity(_), do: nil
+
+  defp spec_members(%{args: args, result: result} = signature) do
+    if Map.get(signature, :type_vars, []) == [], do: [{:Fn, args, result}], else: [signature]
+  end
+
+  defp spec_members({:Intersection, members}), do: members
+  defp spec_members(type), do: [type]
 
   defp parse_signature(
          %List{elements: [%Identifier{name: :forall}, %Tuple{elements: variables}, signature]},
@@ -1225,6 +1704,34 @@ defmodule Midfield.TypeChecker do
              Env.new(env) |> Env.put_type(variable.name, {:type_var, variable.name})
            ) do
       {:ok, parsed |> Map.put(:type_vars, [variable.name]) |> Map.put(:bounds, %{})}
+    end
+  end
+
+  defp parse_signature(
+         %List{
+           elements: [
+             %Identifier{name: :->},
+             %Tuple{elements: args},
+             %List{
+               elements: [
+                 %Identifier{name: :Narrows},
+                 %AST.Literal{type: :Int, value: value},
+                 %AST.Literal{type: :Int, value: type}
+               ],
+               meta: meta
+             }
+           ]
+         },
+         env
+       ) do
+    if env.current_module == :Prelude and env.file == @prelude_file and
+         value in 0..(length(args) - 1)//1 and type in 0..(length(args) - 1)//1 and value != type do
+      with {:ok, types} <- parse_types(args, env) do
+        bool = {:Union, [{:Symbol, true}, {:Symbol, false}]}
+        {:ok, %{args: types, result: bool, predicate: {value, type}}}
+      end
+    else
+      error("assinatura de predicado inválida ou fora do Prelude", meta)
     end
   end
 
@@ -1277,6 +1784,15 @@ defmodule Midfield.TypeChecker do
 
   defp parse_type_definition(type, env), do: parse_type(type, env)
 
+  defp removed_any(meta), do: error("Any foi removido; use Unknown ou Dynamic", meta)
+
+  def parse_type(%Identifier{name: :Any, meta: meta}, _env), do: removed_any(meta)
+
+  def parse_type(%List{elements: [%Identifier{name: :Any} | _], meta: meta}, _env),
+    do: removed_any(meta)
+
+  def parse_type(:Any, _env), do: removed_any(%{})
+
   def parse_type(type, _env) when is_atom(type) or (is_tuple(type) and not is_struct(type)),
     do: {:ok, type}
 
@@ -1304,12 +1820,8 @@ defmodule Midfield.TypeChecker do
     end
   end
 
-  def parse_type(%List{elements: [%Identifier{name: :U} | alternatives], meta: meta}, env) do
-    if alternatives == [] do
-      error("união de tipos precisa de alternativas", meta)
-    else
-      with {:ok, types} <- parse_types(alternatives, env), do: {:ok, {:Union, types}}
-    end
+  def parse_type(%List{elements: [%Identifier{name: :U} | alternatives]}, env) do
+    with {:ok, types} <- parse_types(alternatives, env), do: {:ok, Type.union(types)}
   end
 
   def parse_type(%List{elements: [%Identifier{name: :&} | requirements], meta: meta}, env) do
@@ -1397,7 +1909,7 @@ defmodule Midfield.TypeChecker do
           else
             {:halt,
              error(
-               "tipo #{inspect(type)} não satisfaz o limite de #{name}: #{inspect(required)}",
+               "tipo #{Type.format(type)} não satisfaz o limite de #{name}: #{Type.format(required)}",
                meta
              )}
           end
@@ -1409,22 +1921,76 @@ defmodule Midfield.TypeChecker do
     end
   end
 
+  defp check_definition_value(value, env, signature, name, meta) do
+    with {:ok, checked, env} <- check_declared_value(value, env, signature, meta) do
+      {:ok, annotate_foreign_contract(checked, signature, name), env}
+    end
+  end
+
+  defp annotate_foreign_contract(
+         %List{elements: [%Identifier{name: :_unsafe_ffi} | _]} = node,
+         signature,
+         name
+       ),
+       do: %{node | meta: Map.merge(node.meta, %{ffi_signature: signature, ffi_name: name})}
+
+  defp annotate_foreign_contract(
+         %List{elements: [%Identifier{name: @foreign_guard} = head, raw]} = node,
+         signature,
+         name
+       ),
+       do: %{node | elements: [head, annotate_foreign_contract(raw, signature, name)]}
+
+  defp annotate_foreign_contract(node, _signature, _name), do: node
+
+  defp check_declared_value(value, env, {:Intersection, members}, meta) do
+    if Enum.all?(members, &is_integer(spec_arity(&1))) do
+      check_overload_definition(value, env, members, meta)
+    else
+      check_declared_expression(value, env, {:Intersection, members}, meta)
+    end
+  end
+
   defp check_declared_value(value, env, nil, _meta), do: check(value, env, :expression)
 
   defp check_declared_value(
-         %List{elements: [%Identifier{name: :_ffi} | _]} = value,
+         %List{elements: [%Identifier{name: name} | _]} = value,
          env,
          %{args: argument_types},
          meta
-       ) do
-    with {:ok, rewritten, _} <- check(value, env, :expression) do
-      %{arity: arity} = binding_for(value, env)
+       )
+       when name in [@foreign_guard, :_unsafe_ffi] do
+    public_name = public_ffi_name(name)
 
-      if arity == length(argument_types),
-        do: {:ok, rewritten, env},
-        else: error("quantidade de parâmetros não corresponde à aridade do _ffi", meta)
+    case ffi_target(value) do
+      {:ok, _, _, arity} when arity == length(argument_types) ->
+        {:ok, value, env}
+
+      {:ok, _, _, _} ->
+        error("quantidade de parâmetros não corresponde à aridade do #{public_name}", meta)
+
+      :error ->
+        invalid_ffi(public_name, meta)
     end
   end
+
+  defp check_declared_value(
+         %List{elements: [%Identifier{name: name} | _]} = value,
+         env,
+         {:Fn, args, result},
+         meta
+       )
+       when name in [@foreign_guard, :_unsafe_ffi],
+       do: check_declared_value(value, env, %{args: args, result: result}, meta)
+
+  defp check_declared_value(
+         %List{elements: [%Identifier{name: name} | _]},
+         _env,
+         _type,
+         meta
+       )
+       when name in [@foreign_guard, :_unsafe_ffi],
+       do: error("spec de FFI exige uma assinatura de função", meta)
 
   defp check_declared_value(
          %List{
@@ -1442,12 +2008,22 @@ defmodule Midfield.TypeChecker do
     else
       with {:ok, fn_env} <- bind_fn_params(tup, Env.new(env), argument_types),
            fn_env =
-             Enum.reduce(Map.get(signature, :bounds, %{}), fn_env, fn {name, bound}, acc ->
-               Env.put_type_bound(acc, name, bound)
-             end),
-           {:ok, rewritten_body, checked_env} <-
-             check_declared_body(body, fn_env, result_type),
-           :ok <- check_result_type(rewritten_body, checked_env, result_type, meta) do
+             Enum.reduce(
+               Map.get(signature, :bounds, %{}),
+               %{fn_env | allow_forward_functions: true},
+               fn {name, bound}, acc ->
+                 Env.put_type_bound(acc, name, bound)
+               end
+             ),
+           {:ok, rewritten_body} <-
+             Infer.with_rigid_bounds(Map.get(signature, :bounds, %{}), fn ->
+               with {:ok, checked_body, checked_env} <-
+                      check_declared_body(body, fn_env, result_type),
+                    {:ok, narrowed_body} <-
+                      check_result_type(checked_body, checked_env, result_type, meta) do
+                 {:ok, narrowed_body}
+               end
+             end) do
         {:ok,
          %List{
            node
@@ -1458,20 +2034,69 @@ defmodule Midfield.TypeChecker do
     end
   end
 
-  defp check_declared_value(_value, _env, %{args: _, result: _}, meta),
-    do: error("spec de função requer um valor fn", meta)
+  defp check_declared_value(value, env, %{args: args, result: result}, meta) do
+    expected = {:Fn, args, result}
 
-  defp check_declared_value(value, env, expected, meta) do
+    with {:ok, checked, _} <- check(value, env, :expression) do
+      actual = binding_for(checked, env).type
+
+      if Gradual.gradual?(actual) and Gradual.constrain(actual, expected) == :ok,
+        do: {:ok, Gradual.narrow(checked, actual, expected), env},
+        else: error("spec de função requer um valor fn", meta)
+    end
+  end
+
+  defp check_declared_value(value, env, expected, meta),
+    do: check_declared_expression(value, env, expected, meta)
+
+  defp check_overload_definition(value, env, members, meta) do
+    result =
+      Enum.reduce_while(members, {:ok, []}, fn member, {:ok, acc} ->
+        signature =
+          case member do
+            {:Fn, args, result} -> %{args: args, result: result}
+            %{args: _, result: _} -> member
+          end
+
+        case check_declared_value(value, env, signature, meta) do
+          {:ok, rewritten, _} -> {:cont, {:ok, [rewritten | acc]}}
+          error -> {:halt, error}
+        end
+      end)
+
+    case result do
+      {:ok, variants} ->
+        [first | _] = ordered = Enum.reverse(variants)
+
+        checked =
+          case first do
+            %List{elements: [%Identifier{name: :fn} | _]} ->
+              %{first | meta: Map.put(first.meta, :overload_variants, ordered)}
+
+            _ ->
+              first
+          end
+
+        {:ok, checked, env}
+
+      error ->
+        error
+    end
+  end
+
+  defp check_declared_expression(value, env, expected, meta) do
     with {:ok, rewritten, _} <- check(value, env, :expression) do
       actual = rewritten |> binding_for(env) |> Map.fetch!(:type)
 
-      if bounded_subtype?(actual, expected, env),
-        do: {:ok, rewritten, env},
-        else:
-          error(
-            "valor declarado tem tipo #{inspect(actual)}, esperado #{inspect(expected)}",
-            meta
-          )
+      if bounded_subtype?(actual, expected, env) or
+           ((Gradual.gradual?(actual) or Gradual.gradual?(expected)) and
+              Gradual.constrain(actual, expected) == :ok),
+         do: {:ok, Gradual.narrow(rewritten, actual, expected), env},
+         else:
+           error(
+             "valor declarado tem tipo #{Type.format(actual)}, esperado #{Type.format(expected)}",
+             meta
+           )
     end
   end
 
@@ -1494,41 +2119,19 @@ defmodule Midfield.TypeChecker do
   defp check_result_type(body, env, expected, meta) do
     actual = body |> Elixir.List.last() |> binding_for(env) |> Map.fetch!(:type)
 
-    if bounded_subtype?(actual, expected, env),
-      do: :ok,
+    if Gradual.constrain(actual, expected) == :ok or bounded_subtype?(actual, expected, env),
+      do: {:ok, narrow_body_result(body, actual, expected)},
       else:
         error(
-          "retorno da função tem tipo #{inspect(actual)}, esperado #{inspect(expected)}",
+          "retorno da função tem tipo #{Type.format(actual)}, esperado #{Type.format(expected)}",
           meta
         )
   end
 
-  defp check_argument_types(head, args, env, meta) do
-    binding = call_binding(head, env)
+  defp narrow_body_result([], _, _), do: []
 
-    case function_signature(binding) do
-      %{args: expected_types} = signature ->
-        case infer_type_variables_with_bounds(
-               args,
-               expected_types,
-               env,
-               Map.get(signature, :bounds, %{}),
-               Map.get(binding, :ffi_unwrap, false),
-               Map.get(signature, :variadic_fixed)
-             ) do
-          {:ok, substitutions, limits} ->
-            {:ok, substitutions, limits}
-
-          {:error, {actual, expected}} ->
-            error(
-              "argumento de #{call_name(head)} tem tipo #{inspect(actual)}, esperado #{inspect(expected)}",
-              meta
-            )
-        end
-
-      _ ->
-        {:ok, %{}, %{}}
-    end
+  defp narrow_body_result(body, actual, expected) do
+    Elixir.List.update_at(body, -1, &Gradual.narrow(&1, actual, expected))
   end
 
   defp call_name(%Identifier{name: name}), do: name
@@ -1588,7 +2191,7 @@ defmodule Midfield.TypeChecker do
 
       case match_with_inference(actual, expected, substitutions, limits, bounds, env) do
         {:ok, next, next_limits} -> {:cont, {:ok, next, next_limits}}
-        {:error, _} = error -> {:halt, error}
+        {:error, _} -> {:halt, {:error, {actual, expected}}}
       end
     end)
   end
@@ -1661,10 +2264,66 @@ defmodule Midfield.TypeChecker do
     end
   end
 
+  defp match_with_inference({:List, a}, {:List, b}, substitutions, limits, bounds, env),
+    do: match_with_inference(a, b, substitutions, limits, bounds, env)
+
+  defp match_with_inference(
+         {:Tuple, actual},
+         {:Tuple, expected},
+         substitutions,
+         limits,
+         bounds,
+         env
+       )
+       when length(actual) == length(expected) do
+    Enum.zip(actual, expected)
+    |> Enum.reduce_while({:ok, substitutions, limits}, fn {a, b}, {:ok, subs, lim} ->
+      case match_with_inference(a, b, subs, lim, bounds, env) do
+        {:ok, _, _} = ok -> {:cont, ok}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp match_with_inference({:Map, actual}, {:Map, expected}, substitutions, limits, bounds, env) do
+    Enum.reduce_while(expected, {:ok, substitutions, limits}, fn {key, required},
+                                                                 {:ok, subs, lim} ->
+      case Map.fetch(actual, key) do
+        {:ok, field} ->
+          case match_with_inference(field, required, subs, lim, bounds, env) do
+            {:ok, _, _} = ok -> {:cont, ok}
+            error -> {:halt, error}
+          end
+
+        :error ->
+          {:halt, {:error, {{:Map, actual}, {:Map, expected}}}}
+      end
+    end)
+  end
+
   defp match_with_inference(actual, expected, substitutions, limits, bounds, env) do
-    if Env.infer_types?(env) and inferred_var?(actual) and expected != :Any do
+    if Env.infer_types?(env) and inferred_var?(actual) and expected != :Unknown do
       {:type_var, name} = actual
-      {:ok, Map.put(substitutions, name, expected), limits}
+      variables = type_variables(expected) |> Enum.uniq()
+
+      fresh =
+        Map.new(variables, fn var ->
+          {var, {:type_var, {:inferred, System.unique_integer([:positive]), 0}}}
+        end)
+
+      limits =
+        Enum.reduce(variables, limits, fn var, acc ->
+          case Map.get(bounds, var) do
+            nil ->
+              acc
+
+            upper ->
+              {:type_var, fresh_name} = Map.fetch!(fresh, var)
+              Map.put(acc, fresh_name, substitute_inferred(upper, fresh))
+          end
+        end)
+
+      {:ok, Map.put(substitutions, name, substitute_inferred(expected, fresh)), limits}
     else
       case match_type(actual, expected, substitutions, bounds, env) do
         {:ok, next} -> {:ok, next, limits}
@@ -1672,6 +2331,16 @@ defmodule Midfield.TypeChecker do
       end
     end
   end
+
+  defp type_variables({:type_var, name}), do: [name]
+  defp type_variables({:Map, fields}), do: Enum.flat_map(Map.values(fields), &type_variables/1)
+  defp type_variables({:Fn, args, result}), do: Enum.flat_map(args ++ [result], &type_variables/1)
+
+  defp type_variables({tag, values}) when tag in [:Tuple, :Union, :Intersection],
+    do: Enum.flat_map(values, &type_variables/1)
+
+  defp type_variables({:List, value}), do: type_variables(value)
+  defp type_variables(_), do: []
 
   defp inferred_var?({:type_var, {:inferred, _, _}}), do: true
   defp inferred_var?(_), do: false
@@ -1722,6 +2391,16 @@ defmodule Midfield.TypeChecker do
 
   defp substitute_inferred({:Union, members}, substitutions, seen),
     do: {:Union, Enum.map(members, &substitute_inferred(&1, substitutions, seen))}
+
+  defp substitute_inferred({:Map, fields}, substitutions, seen),
+    do:
+      {:Map,
+       Map.new(fields, fn {key, value} ->
+         {key, substitute_inferred(value, substitutions, seen)}
+       end)}
+
+  defp substitute_inferred({:Intersection, members}, substitutions, seen),
+    do: {:Intersection, Enum.map(members, &substitute_inferred(&1, substitutions, seen))}
 
   defp substitute_inferred(type, _substitutions, _seen), do: type
 
@@ -1796,7 +2475,7 @@ defmodule Midfield.TypeChecker do
   defp bounded_subtype?(actual, expected, _env), do: Type.subtype?(actual, expected)
 
   defp check_arity(%Identifier{name: name}, actual, env, meta) do
-    case Env.get_var(env, name) do
+    case forward_binding(env, name) || Env.get_var(env, name) do
       %{arity: expected} when is_integer(expected) and expected != actual ->
         error("#{name} espera #{expected} argumento(s), recebeu #{actual}", meta)
 
@@ -1825,19 +2504,19 @@ defmodule Midfield.TypeChecker do
 
   defp check_callability(head, env, meta) do
     case binding_for(head, env) do
-      %{type: type} when type in [:Int, :Float, :Str, :Symbol, :Tuple, :Map, :List] ->
-        error("valor do tipo #{inspect(type)} não pode ser chamado", meta)
-
-      %{type: {type, _}} when type in [:Symbol, :Tuple, :Map, :List] ->
-        error("valor do tipo #{inspect(type)} não pode ser chamado", meta)
-
-      _ ->
-        :ok
+      %{type: {:Fn, _, _}} -> :ok
+      %{type: {:infer, _}} -> :ok
+      %{type: type} when type in [:Never, :Dynamic] -> :ok
+      %{type: type} -> error("valor do tipo #{Type.format(type)} não pode ser chamado", meta)
+      _ -> error("valor sem tipo de função não pode ser chamado", meta)
     end
   end
 
   defp error(message, meta) when is_map(meta),
-    do: {:error, "#{message} na linha #{Map.get(meta, :line, "?")}"}
+    do:
+      {:error,
+       "#{message} na linha #{Map.get(meta, :line, "?")}" <>
+         if(meta[:macro], do: " (na expansão de #{meta[:macro]})", else: "")}
 
   defp error(message, _meta), do: {:error, message}
 end

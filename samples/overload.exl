@@ -1,0 +1,8 @@
+;; Specs repetidas formam uma interseção de contratos.
+(spec identity (-> [Int] Int))
+(spec identity (-> [Str] Str))
+(def identity (fn [x] x))
+;; A mesma sobrecarga também pode ser escrita explicitamente com &.
+(spec other (& (-> [Int] Int) (-> [Str] Str)))
+(def other (fn [x] x))
+[(identity 42) (identity "oi") (other 7) (other "exil")]

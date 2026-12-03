@@ -1,0 +1,2 @@
+(import "./macro_provider.exls" as provider)
+[(provider/double-value 6) provider/computed]
