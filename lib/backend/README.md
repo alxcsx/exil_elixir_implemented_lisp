@@ -28,6 +28,10 @@ sequenceDiagram
 
 O compilador reutiliza slots para programas sem fechamentos e mantém versões persistentes quando há fechamentos.
 
+**Quando uma interseção de funções precisa de despacho?**
+
+Quando as assinaturas geram corpos Erlang diferentes, como no retorno de fechamentos com assinaturas diferentes. Corpos idênticos compartilham uma função.
+
 ## Arquivos
 
 | Arquivo | Módulo | Função |

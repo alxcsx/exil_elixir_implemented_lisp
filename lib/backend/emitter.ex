@@ -2,7 +2,7 @@ defmodule Backend.Emitter do
   @moduledoc """
   **Qual é a entrada?** Um módulo Exil com suas formas e anotações de tipo.
 
-  **Como representa a execução?** Emite `init/1`, expressões Erlang e chamadas auxiliares de `Backend.Runtime`.
+  **Como representa a execução?** Emite `init/1`, expressões Erlang e chamadas auxiliares. Uma interseção tem despacho em execução quando as assinaturas geram corpos distintos.
   """
   alias Core.AST
   alias Core.AST.{Identifier, List, Literal, Tuple}
@@ -215,74 +215,88 @@ defmodule Backend.Emitter do
     do: Enum.map_reduce(forms, next, &expression(&1, env, locals, &2))
 
   defp function_or_expression(
-         %List{meta: %{overload_variants: variants} = meta},
+         %List{elements: [%Identifier{module: nil, name: :fn}, %Tuple{} | _], meta: meta} = node,
          name,
          env,
          locals,
          next
        ) do
     annotation = line(meta)
-    signatures = Enum.map(variants, & &1.meta.inferred_signature)
-    signature = Map.put(hd(signatures), :overloads, signatures)
     self = variable(next)
     args = variable(next + 1)
-    locals = recursive_binding(locals, name, self, signature, annotation)
 
-    {candidates, next} =
-      Enum.zip(variants, signatures)
-      |> Enum.map_reduce(next + 2, fn {variant, candidate}, counter ->
-        {value, counter} = function_or_expression(variant, nil, env, locals, counter)
-        {tuple([literal(candidate), value], annotation), counter}
-      end)
+    {parameters, body, signature, next} =
+      case meta do
+        %{overload_variants: variants} ->
+          signatures = Enum.map(variants, & &1.meta.inferred_signature)
+          signature = Map.put(hd(signatures), :overloads, signatures)
+          locals = recursive_binding(locals, name, self, signature, annotation)
+          variant_args = variable(next + 2)
 
-    dispatch = runtime(:dispatch_overload, [list(candidates, annotation), args], annotation)
-    callable = function(self, [args], [dispatch], name, annotation)
-    {runtime(:wrap_callable, [callable, literal(signature)], annotation), next}
-  end
+          # As variantes partem dos mesmos índices para comparar o código emitido.
+          {bodies, counters} =
+            variants
+            |> Enum.map(&function_body(&1, variant_args, env, locals, next + 3))
+            |> Enum.unzip()
 
-  defp function_or_expression(
-         %List{
-           elements: [
-             %Identifier{module: nil, name: :fn},
-             %Tuple{elements: params, meta: tuple_meta} | body
-           ],
-           meta: meta
-         },
-         name,
-         env,
-         locals,
-         next
-       ) do
-    annotation = line(meta)
-    signature = meta[:inferred_signature]
-    self = variable(next)
-    args = variable(next + 1)
-    locals = recursive_binding(locals, name, self, signature, annotation)
+          case Enum.uniq(bodies) do
+            [body] ->
+              {[variant_args], body, signature, Enum.max(counters)}
 
-    {variables, {locals, next}} =
-      Enum.map_reduce(params, {locals, next + 2}, fn %Identifier{module: nil, name: param},
-                                                     {scope, counter} ->
-        var = variable(counter)
-        {var, {Map.put(scope, param, var), counter + 1}}
-      end)
+            _ ->
+              candidates =
+                Enum.zip_with(bodies, signatures, fn body, contract ->
+                  callable = function(nil, [variant_args], body, nil, annotation)
+                  tuple([literal(contract), callable], annotation)
+                end)
 
-    arity = length(params)
+              dispatch =
+                runtime(:dispatch_overload, [list(candidates, annotation), args], annotation)
 
-    checked =
-      runtime(
-        :function_arguments,
-        [args, literal(arity), literal(tuple_meta[:variadic])],
-        annotation
-      )
+              {[args], [dispatch], signature, Enum.max(counters)}
+          end
 
-    bind = {:match, annotation, list(variables, annotation), checked}
-    {body, next} = expressions(body, env, locals, next)
-    callable = function(self, [args], [bind | sequence(body)], name, annotation)
+        _ ->
+          signature = meta[:inferred_signature]
+          locals = recursive_binding(locals, name, self, signature, annotation)
+          {body, next} = function_body(node, args, env, locals, next + 2)
+          {[args], body, signature, next}
+      end
+
+    callable = function(self, parameters, body, name, annotation)
     {runtime(:wrap_callable, [callable, literal(signature)], annotation), next}
   end
 
   defp function_or_expression(value, _name, env, locals, next),
     do: expression(value, env, locals, next)
+
+  defp function_body(
+         %List{elements: [_, %Tuple{elements: params, meta: tuple_meta} | body], meta: meta},
+         args,
+         env,
+         locals,
+         next
+       ) do
+    annotation = line(meta)
+
+    {variables, {locals, next}} =
+      Enum.map_reduce(params, {locals, next}, fn %Identifier{module: nil, name: param},
+                                                 {scope, counter} ->
+        var = variable(counter)
+        {var, {Map.put(scope, param, var), counter + 1}}
+      end)
+
+    checked =
+      runtime(
+        :function_arguments,
+        [args, literal(length(params)), literal(tuple_meta[:variadic])],
+        annotation
+      )
+
+    bind = {:match, annotation, list(variables, annotation), checked}
+    {body, next} = expressions(body, env, locals, next)
+    {[bind | sequence(body)], next}
+  end
 
   defp recursive_binding(locals, nil, _self, _signature, _annotation), do: locals
 

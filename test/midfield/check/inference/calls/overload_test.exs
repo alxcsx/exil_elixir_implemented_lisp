@@ -48,6 +48,31 @@ defmodule Midfield.Check.Inference.Calls.OverloadTest do
     end
   end
 
+  test "assinaturas diferentes podem compartilhar um corpo BEAM" do
+    source = """
+    (spec id (& (-> [Int] Int) (-> [Str] Str)))
+    (def id (fn [x] x))
+    [(id 42) (id "texto")]
+    """
+
+    assert {:ok, [{42, "texto"}], _} = Pipeline.run(source)
+    assert {:ok, [module]} = Pipeline.expand(source, expansion: :typed)
+    refute inspect(Backend.Compiler.abstract(module), limit: :infinity) =~ ":dispatch_overload"
+  end
+
+  test "cada assinatura preserva o tipo refletido de seu fechamento" do
+    source = """
+    (spec build (& (-> [Int] (-> [] Int)) (-> [Str] (-> [] Str))))
+    (def build (fn [x] (fn [] x)))
+    [(instance-of? (build 42) (-> [] Int))
+     (instance-of? (build "texto") (-> [] Str))]
+    """
+
+    assert {:ok, [{true, true}], _} = Pipeline.run(source)
+    assert {:ok, [module]} = Pipeline.expand(source, expansion: :typed)
+    assert inspect(Backend.Compiler.abstract(module), limit: :infinity) =~ ":dispatch_overload"
+  end
+
   describe "cobertura e seleção de sobrecargas" do
     test "sobrecarga cobre combinação de argumentos em união e rejeita combinação descoberta" do
       covered = """
