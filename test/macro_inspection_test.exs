@@ -20,7 +20,7 @@ defmodule MacroInspectionTest do
 
   test "one step does not run a macro nested in a declaration" do
     source = """
-    (def-macro stop [] (macro-error "expansão interna"))
+    (def-macro stop [] (panic "expansão interna"))
     (def value (stop))
     """
 

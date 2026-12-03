@@ -4,7 +4,7 @@ defmodule Midfield.Check.Declarations.DefinitionTest do
   import Midfield.Check.TestHelpers, only: [assert_error: 2, check: 1]
 
   describe "ordem e visibilidade das declarações" do
-    test "sombreamento posicional com Type/prev e prev em def, def-type e spec" do
+    test "sombreamento posicional com Type/prev em def, def-type e spec" do
       assert {:ok, [3], _} =
                Pipeline.run("""
                (def x 1)
@@ -15,7 +15,7 @@ defmodule Midfield.Check.Declarations.DefinitionTest do
       assert {:ok, [10], _} =
                Pipeline.run("""
                (def f (fn [n] (+ n 1)))
-               (def f (fn [n] (+ ((prev f) n) 5)))
+               (def f (fn [n] (+ ((Type/prev f) n) 5)))
                (f 4)
                """)
 
@@ -32,7 +32,7 @@ defmodule Midfield.Check.Declarations.DefinitionTest do
       assert_error("(def-type A (Type/prev A))", "sem definição anterior para A")
     end
 
-    test "prev pode ser sombreado por vínculos do usuário enquanto Type/prev sempre funciona" do
+    test "um vínculo local chamado prev não interfere em Type/prev" do
       assert {:ok, [11], _} =
                Pipeline.run("""
                (def x 10)

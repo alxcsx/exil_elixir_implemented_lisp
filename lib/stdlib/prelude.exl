@@ -5,8 +5,6 @@
   (spec panic (-> [Str] Never))
   (def panic (_unsafe_ffi :Elixir.Backend.Runtime :panic 1))
 
-  (def macro-error panic)
-
   (spec absurd (-> [Never] Never))
   (def absurd (fn [value] (panic "absurd recebeu um valor inalcançável")))
 
@@ -74,7 +72,4 @@
 
   (def-macro instance-of? [val target-type]
     (quote (<: (get-type (unquote val)) (unquote target-type))))
-
-  (def-macro prev [name]
-    (quote (Type/prev (unquote name))))
 )

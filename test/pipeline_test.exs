@@ -11,7 +11,7 @@ defmodule PipelineTest do
 
   test "macros reportam erros na chamada e rejeitam resultados inválidos" do
     for {source, expected} <- [
-          {"(def-macro falha [] (macro-error \"problema\"))\n(falha)", "problema"},
+          {"(def-macro falha [] (panic \"problema\"))\n(falha)", "problema"},
           {"(def-macro ruim [] (_unsafe_ffi :erlang :self 0))\n(ruim)", "não é AST"},
           {"(def-macro ruim [] (quote (absurd 1)))\n(ruim)", "absurd"}
         ] do

@@ -94,7 +94,7 @@ Importe `Extra` para declarar uma função com uma assinatura e um corpo por cl�
   com domínios disjuntos, não poderia ser chamada.
 - A `fn` é verificada uma vez para cada assinatura, na ordem de declaração.
 - Aridades diferentes são erro. Assinaturas repetidas contam uma vez.
-- `def`, `spec` e `def-type` no nível do módulo podem ser redefinidos (sombreamento posicional); dentro da nova definição, `(Type/prev nome)` acessa a definição imediatamente anterior. O prelúdio oferece a macro `prev`, que pode ser sombreada localmente. `Type` é um módulo embutido e admite alias como em `(import Type as Earlier)`.
+- `def`, `spec` e `def-type` no nível do módulo podem ser redefinidos (sombreamento posicional); dentro da nova definição, `(Type/prev nome)` acessa a definição imediatamente anterior. `Type` é um módulo embutido e admite alias como em `(import Type as Earlier)`.
 
 Identificadores qualificados separam módulo e nome. Em `A/B/c`, o módulo é
 `A/B` e o nome é `c`. `/` continua sendo um operador local. Nomes qualificados
@@ -169,7 +169,7 @@ Uma macro pode devolver a sintaxe de um tipo ou a AST de uma declaração inteir
 - A mensagem de erro indica `na linha N (na expansão de <macro>)`.
 - Corpos de `def-macro` são verificados pelo `Midfield.Check.TypeChecker` comum (erros no corpo citam
   `(no corpo de <macro>)`).
-- `(macro-error msg)` (alias de `panic` no prelúdio) produz erro de compilação na chamada.
+- `(panic msg)` produz erro de compilação na chamada da macro.
 - Um retorno de macro que não é AST (e não convertível por `Core.AST.to_ast/1`) é erro
   de compilação, nunca exceção interna.
 - Exaustividade: o erro de `absurd` em um `type-case` lista os tipos restantes.
@@ -259,7 +259,7 @@ Uma possibilidade futura, ainda sem implementação, é a chamada por símbolos
 
 Estado: implementado.
 
-- `panic`, `absurd` e `macro-error` são funções do prelúdio. `absurd` recebe `Never`.
+- `panic` e `absurd` são funções do prelúdio. `absurd` recebe `Never`.
 - `is?` é uma macro sobre um predicado do prelúdio (`Prelude/matches-type?`) implementado
   via `_unsafe_ffi`. A assinatura confiada `(Narrows 0 1)` identifica o argumento que será
   estreitado e o argumento que contém o tipo. Só o `Prelude` embutido pode declarar essa
@@ -286,7 +286,7 @@ Os operadores `/` e `**` aceitam somente `Int`. Sessões longas de REPL ou expan
 
 Estado: implementado.
 
-- `def-type` é recursivo por padrão (e.g., `(def-type IntList (U :nil {:head Int :tail IntList}))`); a definição anterior permanece acessível apenas via `(Type/prev Nome)` (ou a macro `prev`).
+- `def-type` é recursivo por padrão (e.g., `(def-type IntList (U :nil {:head Int :tail IntList}))`); a definição anterior permanece acessível apenas via `(Type/prev Nome)`.
 - Toda autorreferência deve ser **contrativa** (sob mapa, tupla, `List` ou `->`); `(def-type T T)` e `(def-type T (U T Str))` são erro. Aliases genéricos recursivos só podem referenciar a si mesmos com os mesmos parâmetros.
 - `is?` e `type-case` aceitam uniões quando todos os membros são testáveis, e desdobram tipos recursivos sob demanda em execução e na fronteira FFI.
 - Limites documentados: não há recursão mútua entre `def-type`; tipos sem valor finito (como `{:next T}`) são aceitos; fechamentos (closures) mantêm o vínculo visto no momento da definição.

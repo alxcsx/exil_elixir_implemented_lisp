@@ -159,7 +159,7 @@ Compiler Error: ".../samples/errors/forward_function_before_definition.exl: even
 ### Chamabilidade e sobrecarga
 
 - Uma `spec` repetida substitui a anterior. `def-overload`, do módulo `Extra`, gera uma `spec` com `&` e um corpo que testa os tipos dos argumentos. As cláusulas têm a mesma aridade.
-- `Type/prev` resolve o nome `prev` no módulo embutido `Type`. Um alias pode referir-se ao mesmo vínculo, como `Earlier/prev` após `(import Type as Earlier)`. A macro `prev` do Prelude pode ser sombreada por um vínculo local.
+- `Type/prev` resolve o nome `prev` no módulo embutido `Type`. Um alias pode referir-se ao mesmo vínculo, como `Earlier/prev` após `(import Type as Earlier)`.
 - Para aridade 1, `(& (-> [Int] Int) (-> [Float] Float)) <: (-> [Num] Num)` é verdadeiro e aceita argumentos `(U Int Float)`. Já `(U (-> [Int] Int) (-> [Float] Float)) <: (-> [Num] Num)` é falso.
 - Parâmetro sem anotação usado com tipos concretos incompatíveis gera erro citando as duas linhas.
 
@@ -372,7 +372,7 @@ Para reduzir formas especiais no compilador e no runtime, grande parte dos recur
 | `<:` | Compilação | Resolve tipos/valores e dobra comparações estáticas (com avaliação em execução quando necessário). |
 | `def-module`, `import` | Compilação | Organizam módulos e dependências. |
 | `def-macro`, `quote`, `unquote`, `unquote-splicing` | Expansão | Manipulam sintaxe não avaliada; corpos de macro são verificados pelo `TypeChecker`. |
-| `panic`, `absurd`, `macro-error` | `Prelude` (funções) | `panic : Str -> Never` via `_unsafe_ffi`; `absurd : Never -> Never`; `macro-error` é alias de `panic`. |
+| `panic`, `absurd` | `Prelude` (funções) | `panic : Str -> Never` via `_unsafe_ffi`; `absurd : Never -> Never`. |
 | `is?` | `Prelude` (macro) | Expande para `Prelude/matches-type?` (com assinatura confiada `(Narrows 0 1)`) + `type-of`. |
 | `_ffi` | Núcleo | Verifica a fronteira FFI conforme a assinatura. |
 | `assert`, `type-case`, `instance-of?`, `defn` | `Prelude` (macros) | Compostas sobre `if`, `is?`, `let`, `panic` e `absurd`. |
@@ -463,6 +463,6 @@ Mesmo em um programa bem tipado, podem ocorrer em tempo de execução:
 - **Callbacks FFI até aridade 254:** a conversão para funções nativas da BEAM cobre aridades `0..254`; aridade `255` não é suportada.
 - **Retorno genérico em `_ffi`:** verificado apenas contra o limite da variável de tipo (não prova identidade com o tipo concreto recebido nos argumentos).
 - **Estreitamento em `is?`/`assert`:** atua apenas sobre identificadores simples (não expressões compostas) e aceita tipos testáveis (incluindo tipos recursivos e uniões cujos membros sejam todos testáveis; rejeita `Unknown`, `Never`, interseções ou variáveis de tipo diretamente).
-- **Tipos recursivos:** `def-type` é recursivo por padrão com checagem de contratividade (autorreferência sob mapa, tupla, `List` ou `->`) e subtipagem coindutiva; não há recursão mútua entre `def-type`, tipos sem valor finito (como `{:next T}`) são aceitos, e fechamentos mantêm o vínculo visto na definição (sombreamento posicional com `Type/prev`/`prev`).
+- **Tipos recursivos:** `def-type` é recursivo por padrão com checagem de contratividade (autorreferência sob mapa, tupla, `List` ou `->`) e subtipagem coindutiva; não há recursão mútua entre `def-type`, tipos sem valor finito (como `{:next T}`) são aceitos, e fechamentos mantêm o vínculo visto na definição (sombreamento posicional com `Type/prev`).
 - **Interseção de funções com aridade > 1:** subtipagem usa a regra conservadora (algum membro sozinho precisa ser subtipo).
 - **Polimorfismo de posto 1:** `forall` só é aceito no topo da assinatura.
