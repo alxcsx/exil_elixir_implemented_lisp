@@ -1,47 +1,39 @@
-# Estado atual (2026-12-03)
+# Estado atual (2026-12-03, ~16:30) - leia primeiro
 
-Branch `feat/sistema-de-tipos`. Compilação com `--warnings-as-errors`,
-formatação e 396 testes passaram. Revisão final por outra família de
-modelos sem bloqueadores. PR aberto para `master`.
+Branch `feat/sistema-de-tipos`. O PR #5 (para `master`) ainda está em 6f4c4f8: o usuário quer atualizá-lo
+só no final. Em 1a9e2aa, `mix compile --warnings-as-errors`, `mix format --check-formatted` e 406 testes
+passaram.
 
-## Concluído
+## Feito desde o PR
+- `def-overload` em `Extra`; ramos inalcançáveis (`Never`) não entram no tipo do `if`; `spec-overload` removido.
+- Módulos `List`, `Reflection`, `Switch`; `Extra` com assert/not/**; `macro-error` e macro `prev` removidos.
+- `type-case` virou `switch`, macro pura em Exil: `(case [Tipo padrão] corpo...)`.
+- `Reflection/type-info` (execução e macros). Import não vaza resultados.
+- Docs consolidadas: 8 READMEs, 5 gráficos Mermaid, `@moduledoc` de 1-2 linhas.
+- Slides reescritos (14 slides, 36 passos); ainda sem aprovação final.
 
-- `get-type` descreve valores em execução. `type-of` elabora sintaxe de tipo.
-- `as` verifica a subtipagem e usa o tipo indicado no resultado. Em execução,
-  roda apenas a expressão. `gensym` cria um identificador fresco para macros.
-- `samples/type_macros.exl` usa `Pair`, `Optional` e `Vec3` em anotações
-  e mostra uma macro que gera uma declaração `def-type`.
-- `let` aceita padrões irrefutáveis de tupla e mapa. `type-case` aplica o
-  padrão do ramo depois de estreitar o sujeito, como em `samples/recursive_types.exl`.
-- Rechecado `--compile --target` com módulos aninhados. Uma VM nova carregou
-  `exil.Outer%2FInner` com `:code.load_file/1`
-  (`test/backend/compiler_cli_test.exs:40`).
+## Pendente, em ordem
+1. **4 bloqueadores NÃO corrigidos**: `review-final2.md` (tarefa em `tarefa-bloqueadores.md`; as linhas
+   citadas de lib/ podem ter deslocado após 1a9e2aa). Avaliar um primitivo geral que calcule a forma
+   testável de um tipo, em vez de reconstruí-la em Exil (explicar antes de adotar).
+2. Fases 2 e 3 de estrutura/simplificação: `tarefa-estrutura.md` (aprovadas pelo usuário).
+3. Revisão por outra família de modelos: Gemini escreveu quase tudo desde a280a43 (inclusive docs e slides).
+4. Atualizar o PR #5 e a descrição dele (`type-case` e `spec-overload` mudaram). Só no final.
 
-## Decisão sobre a expansão de type-case
+## Limites e ideias futuras
+- 4096 módulos BEAM persistentes; com `--target`, módulos aninhados carregam só pelo nome codificado.
+- `call` dinâmico por símbolo, `(Type A)`, traits por macro (`def-trait`/`impl`): só discutidos.
 
-O expansor existente mantém as duas marcações. No probe com um parâmetro
-inferido e casos `Int` e `Str`, o código original aceita `(visit 42)`.
-O final `(absurd (as tmp Never))` impôs `Never` ao parâmetro e rejeitou
-a chamada. Ascrever o sujeito à união dos tipos originais dos casos também
-muda o comportamento: com um caso `(-> [Int] Int)`, o teste por aridade aceitou
-um sujeito `(-> [Unknown] Unknown)`, mas a ascrição rejeitou sua assinatura.
+## Preferências do usuário
+Protótipo para aula; sem compatibilidade; poucas formas especiais (açúcar na stdlib, compilador com blocos
+gerais); sem `Dynamic`; anotação `(as x T)`; slides sem caixas dentro de caixas, com código animado.
+Código em inglês; comentários, docs e erros em português.
 
-## Pendências
+## Delegação
+- agy já reescreveu código dito "movido" e incluiu slides num commit contra a instrução: conferir diffs e AST.
+- copilot no Mac falha: o hook agent-gate sai com código 126 no sandbox.
+- A maioria das notas de `.agents/` não é versionada e fica no Mac.
 
-1. Limite de 4096 versões persistentes de módulos BEAM em sessões longas.
-2. Avaliar `call`, aplicação de tipos na forma `(Type A)` e `type-info`.
-3. Com `--target`, módulos aninhados carregam pelo nome codificado
-   (`exil.Outer%2FInner`); o nome lógico `exil.Outer/Inner` não é encontrado.
-
-## Decisões anteriores e verificação
-
-FFI sem `spec` expõe `Unknown`. Accessores FFI tipados usam
-`spec` com chave literal. Tipos recursivos são contrativos, sem recursão
-mútua. Closures preservam o vínculo visível na definição.
-Ao revisar movimentações de código, compare a AST das cláusulas com a
-versão anterior. Os testes já deixaram passar mudanças em chamadas compostas,
-macros com corpo vazio e imports ou `Type/prev` malformados.
-
-Em outra máquina, rode `mise install`, `mix deps.get` e `mix test`
-na branch `feat/sistema-de-tipos`. As notas locais de `.agents/` ficam
-no checkout original.
+## Em outra máquina
+Atualizar a branch com os commits novos, depois `mise install`, `mix deps.get` e `mix test`.
+O remoto mudou para `github.com/alxcsx/exil_elixir_implemented_lisp`.
