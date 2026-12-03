@@ -17,8 +17,6 @@ defmodule Midfield.Modules.Plan do
   alias Midfield.Constants.SourceFiles
   alias Midfield.Modules.{Discover, Identify, Order}
 
-  @extension SourceFiles.extension()
-
   @doc "Monta o plano de compilação `[{módulo, arquivo}]` a partir das formas já parseadas da fonte."
   def build_plan(forms, env, opts \\ []) do
     with {:ok, env} <- Discover.ensure_discovered(opts[:std], env),
@@ -183,7 +181,7 @@ defmodule Midfield.Modules.Plan do
   end
 
   defp ensure_extension(path) do
-    if Path.extname(path) == "", do: path <> @extension, else: path
+    if Path.extname(path) == "", do: path <> SourceFiles.extension(), else: path
   end
 
   defp cycle_path(stack, path, ctx) do

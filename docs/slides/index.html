@@ -401,9 +401,9 @@
       <text x="833" y="76" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">Compiler</text>
       <text x="833" y="98" text-anchor="middle" fill="#B39DDB" font-size="13">EAF → BEAM</text>
     </svg>
-    <p class="note"><code>Backend.Compiler</code> compila para Erlang Abstract Format e carrega na BEAM; o interpretador foi removido.</p>
+    <p class="note"><code>Backend.Compiler</code> compila para Erlang Abstract Format e carrega na BEAM.</p>
   </div>
-  <aside class="speaker">As fases intermediárias estão em <code>lib/midfield/modules/</code>, <code>macros/</code>, <code>desugar/</code> e <code>check/</code>. Compiler substituiu o interpretador como caminho único de execução, REPL e expansão de macros.</aside>
+  <aside class="speaker">As fases intermediárias estão em <code>lib/midfield/modules/</code>, <code>macros/</code>, <code>desugar/</code> e <code>check/</code>. Compiler executa o código do programa, do REPL e das macros.</aside>
 </section>
 
 <!-- 3. MACROS -->
@@ -470,7 +470,7 @@
       <circle cx="95" cy="120" r="16" fill="#4B275F"/>
       <text x="95" y="125" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700">1</text>
       <text x="95" y="50" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">8 defeitos</text>
-      <text x="95" y="70" text-anchor="middle" fill="#141118" font-size="13">recursão, Any, FFI,</text>
+      <text x="95" y="70" text-anchor="middle" fill="#141118" font-size="13">recursão, FFI,</text>
       <text x="95" y="88" text-anchor="middle" fill="#141118" font-size="13">união de funções</text>
 
       <!-- R2 -->
@@ -555,7 +555,7 @@
       </ul>
     </div>
   </div>
-  <aside class="speaker">Num é supertipo de Int e Float, ficando acima deles no reticulado. Any foi removido.</aside>
+  <aside class="speaker">Num é supertipo de Int e Float, ficando acima deles no reticulado.</aside>
 </section>
 
 <!-- 6. UNIÃO, INTERSEÇÃO E SUBTRAÇÃO -->
@@ -839,7 +839,7 @@ tipos restantes: Str (na expansão de type-case)</pre>
   0)
 ; =&gt; 42</pre>
     </div>
-    <p class="note"><code>(+ x 1)</code> fora do ramo <code>Int</code> é rejeitado. Anotar com <code>Any</code> ou <code>Dynamic</code> também é erro.</p>
+    <p class="note"><code>(+ x 1)</code> fora do ramo <code>Int</code> é rejeitado.</p>
   </div>
   <aside class="speaker">Quando o tipo é Unknown, o ramo falso mantém Unknown. Para tratar vários tipos, use type-case com else.</aside>
 </section>
@@ -950,13 +950,13 @@ tipos restantes: Str (na expansão de type-case)</pre>
     [{call,1,{remote,1,{atom,1,'Elixir.Backend.Runtime'},
               {atom,1,with_linked_definitions}}, ...}]}]}].</pre>
       <ul>
-        <li>363 testes + 57 programas extras idênticos ao antigo interpretador.</li>
+        <li>A suíte verifica amostras, erros e geração de BEAM.</li>
         <li>Loop caudal 2M: <strong>9,4 s</strong> vs 28 s antes (1 máquina); startup 0,27 s vs 0,18 s.</li>
         <li><code>--compile --target DIR</code> grava <code>.beam</code> (requer <code>Backend.Runtime</code>).</li>
       </ul>
     </div>
   </div>
-  <aside class="speaker">Compiler é o único caminho de execução hoje. O interpretador foi removido e Backend.Runtime concentra o suporte em execução.</aside>
+  <aside class="speaker">Backend.Runtime concentra o suporte à execução do código gerado.</aside>
 </section>
 
 <!-- 17. CONTRATO DE EXECUÇÃO -->
@@ -1126,7 +1126,7 @@ a[0] = 1; // ArrayStoreException</pre>
       <div class="card">
         <h3>O que sustenta o protótipo hoje</h3>
         <ul>
-          <li>363 testes + 57 programas comparados com o interpretador antes de removê-lo.</li>
+          <li>Testes de regressão cobrem amostras executáveis e exemplos de erro.</li>
           <li>4 rodadas de auditoria adversarial + 2 correções extras, todas fechadas.</li>
           <li><strong>Solidez formal não demonstrada.</strong></li>
         </ul>

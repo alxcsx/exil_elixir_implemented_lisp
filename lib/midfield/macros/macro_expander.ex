@@ -8,18 +8,13 @@ defmodule Midfield.Macros.MacroExpander do
   alias Core.AST.{Identifier, List}
   alias Core.RuntimeEnv.DeferredDefinition
   alias Midfield.Check.{DefinitionReadiness, TypeChecker}
+  alias Midfield.Check.Declarations.ForwardSignatures
   alias Midfield.Desugar.Desugar
   alias Midfield.Macros.{Expander, Quote}
 
-  defdelegate expand_list(nodes, env), to: Expander
-  defdelegate expand(ast, env), to: Expander
-  defdelegate expand(ast, env, depth), to: Expander
-  defdelegate macroexpand_1(node, env), to: Expander
-  defdelegate macroexpand(ast, env), to: Expander
-
   def run(%AST.Module{body: trees} = root, env) do
     try do
-      forward_env = TypeChecker.collect_forward_signatures(trees, env)
+      forward_env = ForwardSignatures.collect_forward_signatures(trees, env)
 
       {expanded_trees, expansion_env} =
         Backend.Runtime.with_expansion_cache(fn ->
@@ -42,7 +37,7 @@ defmodule Midfield.Macros.MacroExpander do
 
   def run(ast, env) do
     try do
-      {expanded, final_env} = expand(ast, env)
+      {expanded, final_env} = Expander.expand(ast, env)
       {:ok, expanded, final_env}
     rescue
       e in RuntimeError -> {:error, e.message}
@@ -51,7 +46,7 @@ defmodule Midfield.Macros.MacroExpander do
 
   @doc false
   def inspect_module(%AST.Module{} = module, env, mode) do
-    initial = TypeChecker.collect_forward_signatures(module.body, env)
+    initial = ForwardSignatures.collect_forward_signatures(module.body, env)
 
     try do
       {forms, prepared_env} =
@@ -85,7 +80,7 @@ defmodule Midfield.Macros.MacroExpander do
   end
 
   defp inspect_step(form, env) do
-    once = macroexpand_1(form, env)
+    once = Expander.macroexpand_1(form, env)
 
     case once do
       %List{elements: [%Identifier{name: name} | _]}
@@ -105,14 +100,15 @@ defmodule Midfield.Macros.MacroExpander do
   # Um def só é avaliado durante a expansão se o corpo da macro o consultar.
 
   defp expand_module_form(form, env, mode \\ :check) do
-    {expanded, next_env} = expand(form, env)
+    {expanded, next_env} = Expander.expand(form, env)
     next_env = check_new_macros(env, next_env)
     prepare_expanded_form(expanded, next_env, mode)
   end
 
   defp prepare_expanded_form(expanded, next_env, mode) do
     with {:ok, desugared} <- Desugar.run(expanded),
-         {:ok, declaration, checked_env} <- TypeChecker.prepare_declaration(desugared, next_env) do
+         {:ok, declaration, checked_env} <-
+           ForwardSignatures.prepare_declaration(desugared, next_env) do
       {expanded, defer_definition(declaration, checked_env)}
     else
       {:error, _message} when mode == :inspection -> {expanded, next_env}
@@ -146,7 +142,7 @@ defmodule Midfield.Macros.MacroExpander do
 
   defp check_macro_body!(macro, env) do
     forms = Enum.map(macro.body, &Quote.expand_macro_body(&1, env))
-    {expanded, _} = expand_list(forms, env)
+    {expanded, _} = Expander.expand_list(forms, env)
     parameters = macro.args ++ if(macro.rest, do: [macro.rest], else: [])
 
     with {:ok, desugared} <- Desugar.run(expanded),
@@ -168,8 +164,8 @@ defmodule Midfield.Macros.MacroExpander do
 
     if (is_nil(macro_node.rest) and fixed_count != length(call_args)) or
          (not is_nil(macro_node.rest) and fixed_count > length(call_args)) do
-      expectation = if macro_node.rest, do: "at least #{fixed_count}", else: fixed_count
-      raise "Macro #{macro_name} expected #{expectation} arguments, got #{length(call_args)}"
+      expectation = if macro_node.rest, do: "ao menos #{fixed_count}", else: fixed_count
+      raise "macro #{macro_name} espera #{expectation} argumento(s), recebeu #{length(call_args)}"
     end
 
     bindings =

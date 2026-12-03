@@ -4,7 +4,7 @@ defmodule Backend.CompilerTest do
   alias Core.AST
   alias Core.AST.{Identifier, List, Literal, Tuple}
   alias Core.Env
-  alias Midfield.Macros.MacroExpander
+  alias Midfield.Macros.Expander
 
   def id(name), do: %Identifier{name: name}
   def int(val), do: %Literal{type: :Int, value: val}
@@ -265,7 +265,7 @@ defmodule Backend.CompilerTest do
           ])
         ])
 
-      {nil, env} = MacroExpander.expand(macro, env)
+      {nil, env} = Expander.expand(macro, env)
 
       assert {%AST.List{
                 elements: [
@@ -275,7 +275,7 @@ defmodule Backend.CompilerTest do
                   %AST.Literal{value: 2}
                 ]
               }, _} =
-               MacroExpander.expand(lst([id(:qq), int(42), tup([int(1), int(2)])]), env)
+               Expander.expand(lst([id(:qq), int(42), tup([int(1), int(2)])]), env)
     end
 
     test "quote is not available in compiled runtime context" do

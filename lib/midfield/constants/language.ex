@@ -4,7 +4,6 @@ defmodule Midfield.Constants.Language do
   alias Core.Type
 
   @compiler_keywords [:"def-macro", :"def-module", :unquote, :"unquote-splicing", :quote]
-  @removed_types [:Any, :Dynamic]
   @ffi_forms [:_ffi, :_unsafe_ffi]
   @special_forms [
                    :"<:",
@@ -21,7 +20,6 @@ defmodule Midfield.Constants.Language do
   @reserved_names @compiler_keywords ++ @special_forms ++ @primitive_types ++ @type_operators
 
   def compiler_keywords, do: @compiler_keywords
-  def removed_types, do: @removed_types
   def ffi_forms, do: @ffi_forms
   def special_forms, do: @special_forms
   def primitive_types, do: @primitive_types

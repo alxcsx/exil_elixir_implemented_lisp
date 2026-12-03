@@ -26,12 +26,9 @@ defmodule Pipeline do
   alias Core.Env
   alias Midfield.Constants.SourceFiles
 
-  @default_std SourceFiles.stdlib_dir()
-  @prelude_file SourceFiles.prelude_file()
-
   def base_env do
     base_compile_env = %{Env.new() | runtime_env: %Core.RuntimeEnv{}}
-    {:ok, _, env} = run_file(@prelude_file, env: base_compile_env, std: nil)
+    {:ok, _, env} = run_file(SourceFiles.prelude_file(), env: base_compile_env, std: nil)
     env
   end
 
@@ -129,7 +126,7 @@ defmodule Pipeline do
   end
 
   defp default_std do
-    if File.dir?(@default_std), do: @default_std, else: nil
+    if File.dir?(SourceFiles.stdlib_dir()), do: SourceFiles.stdlib_dir(), else: nil
   end
 
   @doc """

@@ -59,8 +59,6 @@
  {error,<<"{ROOT}/samples/errors/never_absurd.exl: argumento de absurd: esperado Never; tipos restantes: Int na linha 2">>}}.
 {<<"samples/errors/overload_arity.exl">>,
  {error,<<"specs de f exigem funções com a mesma aridade na linha 3 (na expansão de spec-overload)"/utf8>>}}.
-{<<"samples/errors/removed_any.exl">>,
- {error,<<"Any foi removido; use Unknown na linha 2">>}}.
 {<<"samples/errors/structural_type_mismatch.exl">>,
  {error,<<"{ROOT}/samples/errors/structural_type_mismatch.exl: argumento de greet tem tipo {:id Int}, esperado {:id Int :name Str} na linha 13">>}}.
 {<<"samples/errors/unbound_identifier.exl">>,
@@ -110,5 +108,3 @@
 {<<"test/fixtures/codegen/tail_recursion.exls">>,{ok,[150000]}}.
 {<<"test/fixtures/codegen/variadic.exls">>,
  {error,<<"{ROOT}/test/fixtures/codegen/variadic.exls: argumento de invoke tem tipo (-> [A (List B)] [A (List B)]), esperado (-> [A] B) para o parâmetro f na linha 3"/utf8>>}}.
-
-{<<"samples/errors/removed_dynamic.exl">>,{error,<<"Dynamic foi removido; use Unknown na linha 2">>}}.

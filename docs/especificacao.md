@@ -217,8 +217,7 @@ usar FFI sem anotação vem do próprio sistema de tipos (`Unknown`), não de um
 repassado onde se espera `Unknown`, comparado e estreitado com `is?`, `type-case`
 ou `assert`. Usá-lo onde se espera um tipo concreto exige estreitamento.
 
-Anotações com `Any` ou `Dynamic` são erros de compilação. O diagnóstico indica
-`Unknown`. Sem `spec`, a FFI retorna `Unknown`. A forma `_ffi` com `spec`
+Sem `spec`, a FFI retorna `Unknown`. A forma `_ffi` com `spec`
 continua aplicando o contrato da fronteira em execução (§6).
 
 Uma possibilidade futura, ainda sem implementação, é a chamada por símbolos

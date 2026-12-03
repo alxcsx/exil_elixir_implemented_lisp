@@ -12,18 +12,15 @@ defmodule Core.Type do
 
   defmodule FunctionValue do
     @moduledoc "Função acompanhada da assinatura verificada pelo checker."
-    defstruct [:callable, :signature, :host]
+    defstruct [:callable, :signature]
   end
 
   @doc "Retorna a lista de tipos primitivos da linguagem."
   def primitive_types, do: @primitive_types
 
   defdelegate format(type), to: Format
-  defdelegate simplify_display(type), to: Format
   defdelegate subtype?(actual, expected), to: Subtype
   defdelegate overlap?(left, right), to: Subtype
-  defdelegate function_matches?(signature, expected), to: Subtype
-  defdelegate merge_map_requirements(types), to: Subtype
   defdelegate testable(type), to: Narrow
   defdelegate refine(type, pattern), to: Narrow
   defdelegate subtract(type, pattern), to: Narrow

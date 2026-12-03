@@ -4,7 +4,7 @@ defmodule Midfield.Macros.ExpanderTest do
   import Midfield.Macros.TestHelpers, only: [id: 1, int: 1, lst: 1, tup: 1]
 
   alias Core.{AST, Env}
-  alias Midfield.Macros.MacroExpander
+  alias Midfield.Macros.Expander
 
   describe "AST Expansion" do
     test "keeps non-macro calls as raw lists" do
@@ -19,7 +19,7 @@ defmodule Midfield.Macros.ExpanderTest do
                   %AST.Literal{type: :Int, value: 2}
                 ]
               }, _new_env} =
-               MacroExpander.expand(ast, env)
+               Expander.expand(ast, env)
     end
 
     test "def-macro stores definition in Env" do
@@ -34,7 +34,7 @@ defmodule Midfield.Macros.ExpanderTest do
           id(:x)
         ])
 
-      assert {nil, new_env} = MacroExpander.expand(macro_ast, env)
+      assert {nil, new_env} = Expander.expand(macro_ast, env)
       assert Env.has_macro?(new_env, :identity)
 
       macro_def = Env.get_macro(new_env, :identity)
@@ -42,7 +42,7 @@ defmodule Midfield.Macros.ExpanderTest do
       assert macro_def.args == [id(:x)]
 
       # Pruning check
-      assert {[], _env} = MacroExpander.expand_list([macro_ast], env)
+      assert {[], _env} = Expander.expand_list([macro_ast], env)
     end
 
     test "def-macro is removed from the AST after evaluated" do
@@ -57,7 +57,7 @@ defmodule Midfield.Macros.ExpanderTest do
           lst([id(:x)])
         ])
 
-      assert {[], _env} = MacroExpander.expand_list([macro_ast], env)
+      assert {[], _env} = Expander.expand_list([macro_ast], env)
     end
 
     test "quote compiles its template into AST constructors without evaluating inner nodes" do
@@ -68,7 +68,7 @@ defmodule Midfield.Macros.ExpanderTest do
       assert {%AST.List{
                 elements: [%AST.List{elements: [%AST.Identifier{name: :_unsafe_ffi} | _]} | _]
               }, _env} =
-               MacroExpander.expand(ast, env)
+               Expander.expand(ast, env)
     end
 
     test "template macros splice their raw AST arguments" do
@@ -90,10 +90,10 @@ defmodule Midfield.Macros.ExpanderTest do
           ])
         ])
 
-      {nil, env} = MacroExpander.expand(macro, env)
+      {nil, env} = Expander.expand(macro, env)
 
       assert {%AST.List{elements: [if_node, condition, _nil, body]}, _env} =
-               MacroExpander.expand(lst([id(:unless), id(:ready), lst([id(:work)])]), env)
+               Expander.expand(lst([id(:unless), id(:ready), lst([id(:work)])]), env)
 
       assert if_node == id(:if)
       assert condition == id(:ready)
@@ -102,7 +102,7 @@ defmodule Midfield.Macros.ExpanderTest do
 
     test "an unquote outside a macro template is invalid" do
       assert_raise RuntimeError, ~r/unquote só pode/, fn ->
-        MacroExpander.expand(lst([id(:unquote), id(:value)]), Env.new())
+        Expander.expand(lst([id(:unquote), id(:value)]), Env.new())
       end
     end
 
@@ -122,10 +122,10 @@ defmodule Midfield.Macros.ExpanderTest do
           ])
         ])
 
-      {nil, env} = MacroExpander.expand(macro, Env.new())
+      {nil, env} = Expander.expand(macro, Env.new())
 
       assert {%AST.List{elements: [let, %AST.Tuple{elements: []}, first, second]}, _env} =
-               MacroExpander.expand(
+               Expander.expand(
                  lst([id(:begin), tup([lst([id(:first)]), lst([id(:second)])])]),
                  env
                )
@@ -152,10 +152,10 @@ defmodule Midfield.Macros.ExpanderTest do
           ])
         ])
 
-      {nil, env} = MacroExpander.expand(macro, Env.new())
+      {nil, env} = Expander.expand(macro, Env.new())
 
       assert {%AST.List{elements: [_, _, first, second, third]}, _env} =
-               MacroExpander.expand(
+               Expander.expand(
                  lst([id(:begin), lst([id(:first)]), lst([id(:second)]), lst([id(:third)])]),
                  env
                )
@@ -167,18 +167,18 @@ defmodule Midfield.Macros.ExpanderTest do
 
     test "unquote-splicing outside a macro template is invalid" do
       assert_raise RuntimeError, ~r/unquote-splicing só pode/, fn ->
-        MacroExpander.expand(lst([id(:"unquote-splicing"), id(:forms)]), Env.new())
+        Expander.expand(lst([id(:"unquote-splicing"), id(:forms)]), Env.new())
       end
     end
 
     test "import is pruned and registered in Env" do
       env = Env.new()
 
-      assert {nil, env} = MacroExpander.expand(lst([id(:import), id(:foo)]), env)
+      assert {nil, env} = Expander.expand(lst([id(:import), id(:foo)]), env)
       assert env.imports == [:foo]
 
       assert {nil, env} =
-               MacroExpander.expand(lst([id(:import), id(:bar), id(:as), id(:b)]), env)
+               Expander.expand(lst([id(:import), id(:bar), id(:as), id(:b)]), env)
 
       assert env.aliases[:b] == :bar
       assert env.imports == [:foo]

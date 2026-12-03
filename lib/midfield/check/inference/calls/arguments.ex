@@ -5,15 +5,12 @@ defmodule Midfield.Check.Inference.Calls.Arguments do
 
   alias Core.AST.{Identifier, List}
   alias Core.{Env, Infer, Type}
-  alias Midfield.Check.Inference.Bindings.Binding
+  alias Midfield.Check.Inference.Bindings.{Binding, Ffi}
   alias Midfield.Check.TypeChecker
 
   def check_call_arguments(head, args, env) do
     with {:ok, checked_head, _} <- TypeChecker.check(head, env, :expression) do
-      args
-      |> Enum.with_index()
-      |> Enum.reduce_while({:ok, [checked_head], env}, fn {arg, _index},
-                                                          {:ok, checked, current_env} ->
+      Enum.reduce_while(args, {:ok, [checked_head], env}, fn arg, {:ok, checked, current_env} ->
         case TypeChecker.check(arg, current_env, :expression) do
           {:ok, rewritten, next_env} -> {:cont, {:ok, checked ++ [rewritten], next_env}}
           {:error, _} = error -> {:halt, error}
@@ -73,7 +70,7 @@ defmodule Midfield.Check.Inference.Calls.Arguments do
     types =
       Enum.map(
         args,
-        &Binding.unwrap_ffi_argument(
+        &Ffi.unwrap_ffi_argument(
           Binding.binding_for(&1, env).type,
           Map.get(binding, :ffi_unwrap, false)
         )

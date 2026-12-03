@@ -37,7 +37,6 @@ A assinatura permite checar a chamada e indica que ela produz `Int`.
 | `:forward_definition` | `Literal` | Chave `{module, name}` da referência adiantada |
 | `:function_signature` | `Def` | Assinatura final de função em `def` |
 | `:inferred_signature` | `Fn`, `Definition` | Assinatura de função inferida ou verificada |
-| `:declared_signature` | `Def` | `spec` declarada antes do `def` (`nil` se ausente) |
 | `:overload_variants` | `Definition` | Lista de variantes `fn` tipadas para sobrecarga |
 | `:narrows` | `Narrowing` | Par `{name, pattern}` de predicado com `(Narrows i j)` |
 | `:exhaustive_patterns` | `Macros.TypeCase` | Par `{name, patterns}` que restringe o sujeito de `type-case` |

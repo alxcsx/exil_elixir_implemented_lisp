@@ -5,12 +5,9 @@ defmodule Midfield.Check.Inference.Forms.Literal do
 
   alias Core.{AST, Env}
   alias Core.AST.{Identifier, List, Tuple}
-  alias Midfield.Check.Annotations.TypeParser
   alias Midfield.Check.Inference.Bindings.Binding
   alias Midfield.Check.TypeChecker
   alias Midfield.Constants.Language
-
-  @removed_types Language.removed_types()
 
   @special_forms Language.special_forms()
 
@@ -41,9 +38,6 @@ defmodule Midfield.Check.Inference.Forms.Literal do
     forward = Binding.forward_binding(env, name)
 
     cond do
-      name in @removed_types ->
-        TypeParser.removed_type(name, meta)
-
       name in @special_forms ->
         error("identificador não declarado: #{name}", meta)
 

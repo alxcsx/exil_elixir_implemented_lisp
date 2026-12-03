@@ -4,8 +4,6 @@ defmodule Midfield.Modules.Identify do
   alias Core.AST.{Identifier, List, Module}
   alias Midfield.Constants.SourceFiles
 
-  @segment SourceFiles.segment()
-
   def identify_modules(forms, file_module \\ nil) do
     {declared, loose} = extract_modules(forms, nil)
     modules = declared ++ main_module(loose, file_module)
@@ -36,7 +34,7 @@ defmodule Midfield.Modules.Identify do
   end
 
   defp segments_name(segments) do
-    case Enum.find(segments, &(not Regex.match?(@segment, &1))) do
+    case Enum.find(segments, &(not Regex.match?(SourceFiles.segment(), &1))) do
       nil -> {:ok, segments |> Enum.map_join("/", &pascal_case/1) |> String.to_atom()}
       segment -> {:error, "segmento de arquivo inválido: #{segment}"}
     end
@@ -45,7 +43,7 @@ defmodule Midfield.Modules.Identify do
   def script_name(path) do
     base = path |> Path.basename() |> Path.rootname()
 
-    if Regex.match?(@segment, base) do
+    if Regex.match?(SourceFiles.segment(), base) do
       {:ok, base |> pascal_case() |> String.to_atom()}
     else
       {:error, "nome de script inválido: #{base}"}

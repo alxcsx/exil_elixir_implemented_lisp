@@ -42,9 +42,7 @@ defmodule Core.Env do
     }
   end
 
-  def new(opts) when is_list(opts), do: %Core.Env{}
-
-  def new(), do: new([])
+  def new(), do: %Core.Env{}
 
   # -- Variáveis
 
@@ -56,7 +54,6 @@ defmodule Core.Env do
 
   def get_var(env, key), do: lookup(env, :vars, key)
 
-  def put_vars(env, new_vars), do: %{env | vars: Map.merge(env.vars, new_vars)}
   def put_var(env, key, val), do: %{env | vars: Map.put(env.vars, key, val)}
   def has_var?(env, key), do: not is_nil(get_var(env, key))
 
@@ -108,8 +105,6 @@ defmodule Core.Env do
 
   def mark_defined(env, name), do: %{env | defined: MapSet.put(env.defined, name)}
   def defined?(env, name), do: member_in_chain?(env, :defined, name)
-
-  def has_parent?(env), do: env.parent != nil
 
   # -- Resolução compartilhada (usada por Core.Env e Core.RuntimeEnv)
 

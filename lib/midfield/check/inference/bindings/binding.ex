@@ -5,30 +5,23 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
 
   alias Core.{AST, Env, Infer, Type}
   alias Core.AST.{Identifier, List, Tuple}
-  alias Midfield.Check.Annotations.TypeParser
   alias Midfield.Check.Inference.Bindings.{Ffi, Inference}
   alias Midfield.Constants.{Bindings, Language}
 
-  @removed_types Language.removed_types()
-
   @ffi_forms Language.ffi_forms()
-
-  @unknown_binding Bindings.unknown_binding()
-
-  defdelegate ffi_target(node), to: Ffi
-  defdelegate public_ffi_name(name), to: Ffi
-  defdelegate invalid_ffi(name, meta), to: Ffi
-  defdelegate annotate_ffi_binding(binding, value), to: Ffi
-  defdelegate unwrap_ffi_argument(type, unwrap), to: Ffi
 
   def bind_fn_params(%Tuple{elements: params, meta: tuple_meta}, env) do
     case tuple_meta[:variadic] do
       nil ->
-        bind_param_types(params, Elixir.List.duplicate(@unknown_binding, length(params)), env)
+        bind_param_types(
+          params,
+          Elixir.List.duplicate(Bindings.unknown_binding(), length(params)),
+          env
+        )
 
       fixed_count ->
         bindings =
-          Elixir.List.duplicate(@unknown_binding, fixed_count) ++
+          Elixir.List.duplicate(Bindings.unknown_binding(), fixed_count) ++
             [%{type: {:List, :Unknown}, arity: :unknown}]
 
         bind_param_types(params, bindings, env)
@@ -64,9 +57,6 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
 
   def bind_name(%Identifier{name: name, meta: meta}, env, binding) do
     cond do
-      name in @removed_types ->
-        TypeParser.removed_type(name, meta)
-
       name in Language.reserved_names() ->
         error("identificador reservado #{name}", meta)
 
@@ -117,7 +107,7 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
         %List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: name}]},
         env
       ),
-      do: Map.get(env.prev_bindings, {:var, name}, @unknown_binding)
+      do: Map.get(env.prev_bindings, {:var, name}, Bindings.unknown_binding())
 
   def binding_for(%List{elements: [%Identifier{name: :"<:"}, type1, type2]}, env),
     do: Inference.subtype_binding(type1, type2, env)
@@ -126,7 +116,7 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
     do: %{type: {:Symbol, value}, arity: :unknown}
 
   def binding_for(%AST.Literal{type: :Type}, _env),
-    do: @unknown_binding
+    do: Bindings.unknown_binding()
 
   def binding_for(%AST.Literal{type: type}, _env) when type in [:Int, :Float, :Str],
     do: %{type: type, arity: :unknown}
@@ -141,10 +131,10 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
 
   def binding_for(%Identifier{name: name}, env), do: identifier_binding(name, env)
 
-  def binding_for(_value, _env), do: @unknown_binding
+  def binding_for(_value, _env), do: Bindings.unknown_binding()
 
   defp fn_signature_binding(signature) do
-    binding = binding_with_signature(@unknown_binding, signature)
+    binding = binding_with_signature(Bindings.unknown_binding(), signature)
 
     case signature do
       %{variadic_fixed: count} -> %{binding | arity: {:at_least, count}}
@@ -154,11 +144,11 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
 
   defp identifier_binding(name, env) do
     if env.defining == name and is_nil(Env.lookup(env, :vars, name)) do
-      @unknown_binding
+      Bindings.unknown_binding()
     else
       case forward_binding(env, name) || Env.get_var(env, name) do
         %{type: _, arity: _} = binding -> binding
-        _ -> @unknown_binding
+        _ -> Bindings.unknown_binding()
       end
     end
   end
@@ -273,7 +263,7 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
 
     if not is_nil(signature) and is_nil(Env.lookup(env, :vars, name)) and
          is_nil(Env.lookup(env, :defs, {env.current_module, name})) do
-      binding_with_signature(@unknown_binding, signature)
+      binding_with_signature(Bindings.unknown_binding(), signature)
     end
   end
 

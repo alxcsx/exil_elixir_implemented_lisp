@@ -9,7 +9,6 @@ defmodule Midfield.Check.Inference.Bindings.Ffi do
 
   @ffi_forms Language.ffi_forms()
   @ffi_arities Limits.ffi_arities()
-  @unknown_binding Bindings.unknown_binding()
 
   def ffi_binding(node) do
     case ffi_target(node) do
@@ -17,7 +16,7 @@ defmodule Midfield.Check.Inference.Bindings.Ffi do
         %{type: {:Fn, Elixir.List.duplicate(:Unknown, arity), :Unknown}, arity: arity}
 
       :error ->
-        @unknown_binding
+        Bindings.unknown_binding()
     end
   end
 
@@ -33,8 +32,6 @@ defmodule Midfield.Check.Inference.Bindings.Ffi do
       do: {:ok, mod, fun, arity}
 
   def ffi_target(_), do: :error
-
-  def public_ffi_name(name), do: name
 
   def invalid_ffi(name, meta),
     do:

@@ -5,23 +5,10 @@ defmodule Midfield.Check.Annotations.TypeParser do
 
   alias Core.{AST, Env, Type}
   alias Core.AST.{Identifier, List, Tuple}
-  alias Midfield.Check.Annotations.{SignatureParser, TypeAlias}
+  alias Midfield.Check.Annotations.TypeAlias
   alias Midfield.Constants.Language
 
-  @removed_types Language.removed_types()
-
   @primitive_types Language.primitive_types()
-  @type_operators Language.type_operators()
-
-  def primitive_types, do: @primitive_types
-
-  def type_operators, do: @type_operators
-
-  defdelegate read_spec(form, env), to: SignatureParser
-  defdelegate spec_arity(spec), to: SignatureParser
-  defdelegate spec_members(spec), to: SignatureParser
-  defdelegate parse_type_definition(type, env), to: TypeAlias
-  defdelegate check_type_name(name, env), to: TypeAlias
 
   def parse_types(types, env) do
     Enum.reduce_while(types, {:ok, []}, fn type, {:ok, collected} ->
@@ -35,25 +22,6 @@ defmodule Midfield.Check.Annotations.TypeParser do
       error -> error
     end
   end
-
-  @doc "Verifica se o tipo t1 é subtipo de t2."
-  def subtype?(t1_expr, t2_expr, env) do
-    with {:ok, t1} <- parse_type(t1_expr, env),
-         {:ok, t2} <- parse_type(t2_expr, env) do
-      {:ok, Type.subtype?(t1, t2)}
-    end
-  end
-
-  def removed_type(name, meta), do: error("#{name} foi removido; use Unknown", meta)
-
-  def parse_type(%Identifier{name: name, meta: meta}, _env) when name in @removed_types,
-    do: removed_type(name, meta)
-
-  def parse_type(%List{elements: [%Identifier{name: name} | _], meta: meta}, _env)
-      when name in @removed_types,
-      do: removed_type(name, meta)
-
-  def parse_type(name, _env) when name in @removed_types, do: removed_type(name, %{})
 
   def parse_type(type, _env) when is_atom(type) or (is_tuple(type) and not is_struct(type)),
     do: {:ok, type}

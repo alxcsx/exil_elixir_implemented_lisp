@@ -5,8 +5,8 @@ defmodule Midfield.Check.Declarations.Definition do
 
   alias Core.AST.{Identifier, List, Tuple}
   alias Core.{Env, Infer, Type}
-  alias Midfield.Check.Annotations.TypeParser
-  alias Midfield.Check.Inference.Bindings.Binding
+  alias Midfield.Check.Annotations.{SignatureParser, TypeParser}
+  alias Midfield.Check.Inference.Bindings.{Binding, Ffi}
   alias Midfield.Check.TypeChecker
   alias Midfield.Constants.Language
 
@@ -29,7 +29,7 @@ defmodule Midfield.Check.Declarations.Definition do
   defp annotate_foreign_contract(node, _signature, _name), do: node
 
   defp check_declared_value(value, env, {:Intersection, members}, meta) do
-    if Enum.all?(members, &is_integer(TypeParser.spec_arity(&1))) do
+    if Enum.all?(members, &is_integer(SignatureParser.spec_arity(&1))) do
       check_overload_definition(value, env, members, meta)
     else
       check_declared_expression(value, env, {:Intersection, members}, meta)
@@ -73,20 +73,18 @@ defmodule Midfield.Check.Declarations.Definition do
          %{args: argument_types},
          meta
        ) do
-    public_name = Binding.public_ffi_name(name)
-
-    case Binding.ffi_target(value) do
+    case Ffi.ffi_target(value) do
       {:ok, _, _, arity} when arity == length(argument_types) ->
         {:ok, value, env}
 
       {:ok, _, _, _} ->
         error(
-          "quantidade de parâmetros não corresponde à aridade do #{public_name}",
+          "quantidade de parâmetros não corresponde à aridade do #{name}",
           meta
         )
 
       :error ->
-        Binding.invalid_ffi(public_name, meta)
+        Ffi.invalid_ffi(name, meta)
     end
   end
 

@@ -1,3 +1,0 @@
-;; Erro esperado: use Unknown para valores de tipo não conhecido.
-(spec value Any)
-(def value 1)

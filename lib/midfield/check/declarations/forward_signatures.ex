@@ -3,7 +3,7 @@ defmodule Midfield.Check.Declarations.ForwardSignatures do
 
   alias Core.AST.{Identifier, List}
   alias Core.Env
-  alias Midfield.Check.Annotations.TypeParser
+  alias Midfield.Check.Annotations.SignatureParser
   alias Midfield.Check.TypeChecker
 
   def collect_forward_signatures(forms, env) do
@@ -25,8 +25,8 @@ defmodule Midfield.Check.Declarations.ForwardSignatures do
 
               if signature != nil and
                    Enum.all?(
-                     TypeParser.spec_members(signature),
-                     &is_integer(TypeParser.spec_arity(&1))
+                     SignatureParser.spec_members(signature),
+                     &is_integer(SignatureParser.spec_arity(&1))
                    ) do
                 Map.put(sigs, name, signature)
               else
@@ -46,7 +46,7 @@ defmodule Midfield.Check.Declarations.ForwardSignatures do
   end
 
   def prepare_declaration(%List{elements: [%Identifier{name: :spec} | _]} = form, env) do
-    with {:ok, name, type} <- TypeParser.read_spec(form, env) do
+    with {:ok, name, type} <- SignatureParser.read_spec(form, env) do
       {:ok, nil, Env.put_type(env, {:spec, name}, type)}
     end
   end

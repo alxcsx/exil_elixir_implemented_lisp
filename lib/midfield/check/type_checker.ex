@@ -5,7 +5,7 @@ defmodule Midfield.Check.TypeChecker do
 
   alias Core.{AST, Env}
   alias Core.AST.{Identifier, List, Tuple}
-  alias Midfield.Check.Annotations.TypeParser
+  alias Midfield.Check.Annotations.SignatureParser
   alias Midfield.Check.Declarations.ForwardSignatures
   alias Midfield.Check.{DefinitionReadiness, RuntimeSignature}
   alias Midfield.Check.Inference.Bindings.Binding
@@ -18,11 +18,8 @@ defmodule Midfield.Check.TypeChecker do
 
   @special_forms Language.special_forms()
 
-  defdelegate collect_forward_signatures(forms, env), to: ForwardSignatures
-  defdelegate prepare_declaration(form, env), to: ForwardSignatures
-
   def run(%AST.Module{} = module, env) do
-    forward_env = collect_forward_signatures(module.body, env)
+    forward_env = ForwardSignatures.collect_forward_signatures(module.body, env)
 
     with {:ok, checked_forms, checked_env} <- check_module_forms(module.body, forward_env) do
       {:ok,
@@ -87,8 +84,8 @@ defmodule Midfield.Check.TypeChecker do
       when name in @special_forms,
       do: error("forma especial inválida: #{name}", node.meta)
 
-  def check(%List{elements: [head | args], meta: meta} = node, env, scope),
-    do: Call.check(node, head, args, env, scope, meta)
+  def check(%List{elements: [head | args], meta: meta} = node, env, _scope),
+    do: Call.check(node, head, args, env, meta)
 
   def check(node, env, _scope), do: Literal.check(node, env)
 
@@ -111,7 +108,7 @@ defmodule Midfield.Check.TypeChecker do
   defp check_module_forms([], env), do: {:ok, [], env}
 
   defp check_module_forms([%List{elements: [%Identifier{name: :spec} | _]} = spec | rest], env) do
-    with {:ok, name, declared_type} <- TypeParser.read_spec(spec, env),
+    with {:ok, name, declared_type} <- SignatureParser.read_spec(spec, env),
          {:ok, checked_rest, final_env} <-
            check_module_forms(rest, Env.put_type(env, {:spec, name}, declared_type)) do
       {:ok, checked_rest, final_env}

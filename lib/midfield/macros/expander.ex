@@ -6,8 +6,6 @@ defmodule Midfield.Macros.Expander do
   alias Midfield.Constants.Limits
   alias Midfield.Macros.{Definition, MacroExpander, Quote}
 
-  @max_expansion_depth Limits.max_expansion_depth()
-
   def expand_list(nodes, env) do
     {expanded_nodes, final_env} = Enum.map_reduce(nodes, env, &expand/2)
     filtered_nodes = Enum.reject(expanded_nodes, &is_nil/1)
@@ -169,7 +167,7 @@ defmodule Midfield.Macros.Expander do
   end
 
   defp expand_call(%List{elements: [%Identifier{name: fn_name} = head | args]} = node, env, depth) do
-    if depth > @max_expansion_depth do
+    if depth > Limits.max_expansion_depth() do
       raise "limite de expansão de macro excedido na linha #{node.meta[:line]} (possível recursão infinita)"
     end
 
@@ -196,7 +194,7 @@ defmodule Midfield.Macros.Expander do
 
   defp macroexpand(%List{elements: [%Identifier{name: fn_name} | _]} = node, env, depth) do
     if Env.has_macro?(env, fn_name) do
-      if depth > @max_expansion_depth do
+      if depth > Limits.max_expansion_depth() do
         raise "limite de expansão de macro excedido na linha #{node.meta[:line]} (possível recursão infinita)"
       end
 

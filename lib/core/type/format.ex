@@ -35,14 +35,13 @@ defmodule Core.Type.Format do
 
   defp name_inference_variables(type, names), do: {type, names}
 
-  @doc false
-  def simplify_display({:display_cycle, var}), do: var
+  defp simplify_display({:display_cycle, var}), do: var
 
-  def simplify_display({:Union, members}) do
+  defp simplify_display({:Union, members}) do
     members |> Enum.map(&simplify_display/1) |> Type.union()
   end
 
-  def simplify_display({:Intersection, members}) do
+  defp simplify_display({:Intersection, members}) do
     members =
       members
       |> Enum.flat_map(fn
@@ -72,7 +71,7 @@ defmodule Core.Type.Format do
     end
   end
 
-  def simplify_display(type), do: Type.map_children(type, &simplify_display/1)
+  defp simplify_display(type), do: Type.map_children(type, &simplify_display/1)
 
   defp format_type({:display_variable, name}), do: name
   defp format_type({:type_var, name}) when is_atom(name), do: Atom.to_string(name)

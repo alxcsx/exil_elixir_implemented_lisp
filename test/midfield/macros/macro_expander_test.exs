@@ -4,7 +4,7 @@ defmodule Midfield.Macros.MacroExpanderTest do
   import Midfield.Macros.TestHelpers, only: [id: 1, int: 1, lst: 1, tup: 1, map_node: 1]
 
   alias Core.{AST, Env}
-  alias Midfield.Macros.MacroExpander
+  alias Midfield.Macros.{Expander, MacroExpander}
 
   describe "Macro invocation" do
     test "a macro body can return one of its arguments directly" do
@@ -17,7 +17,7 @@ defmodule Midfield.Macros.MacroExpanderTest do
 
       # (identity 42)
       call_ast = lst([id(:identity), int(42)])
-      assert {%AST.Literal{type: :Int, value: 42}, _new_env} = MacroExpander.expand(call_ast, env)
+      assert {%AST.Literal{type: :Int, value: 42}, _new_env} = Expander.expand(call_ast, env)
     end
 
     test "expands macro calls inside tuples and maps" do
@@ -31,13 +31,13 @@ defmodule Midfield.Macros.MacroExpanderTest do
           lst([id(:quote), lst([id(:+), lst([id(:unquote), id(:x)]), int(1)])])
         ])
 
-      {nil, env} = MacroExpander.expand(macro, env)
+      {nil, env} = Expander.expand(macro, env)
 
       # [ (inc 1) 2 ]
       tuple_ast = tup([lst([id(:inc), int(1)]), int(2)])
 
       assert {%AST.Tuple{elements: [expanded_inc, %AST.Literal{value: 2}]}, _env} =
-               MacroExpander.expand(tuple_ast, env)
+               Expander.expand(tuple_ast, env)
 
       assert expanded_inc == lst([id(:+), int(1), int(1)])
 
@@ -45,7 +45,7 @@ defmodule Midfield.Macros.MacroExpanderTest do
       map_ast = map_node([{id(:k), lst([id(:inc), int(5)])}])
 
       assert {%AST.Map{pairs: [{%AST.Identifier{name: :k}, expanded_val}]}, _env} =
-               MacroExpander.expand(map_ast, env)
+               Expander.expand(map_ast, env)
 
       assert expanded_val == lst([id(:+), int(5), int(1)])
     end
@@ -61,10 +61,10 @@ defmodule Midfield.Macros.MacroExpanderTest do
           lst([id(:quote), lst([id(:loop_forever)])])
         ])
 
-      {nil, env} = MacroExpander.expand(loop_macro, env)
+      {nil, env} = Expander.expand(loop_macro, env)
 
       assert_raise RuntimeError, ~r/limite de expansão de macro excedido/, fn ->
-        MacroExpander.expand(lst([id(:loop_forever)]), env)
+        Expander.expand(lst([id(:loop_forever)]), env)
       end
     end
 
@@ -72,11 +72,11 @@ defmodule Midfield.Macros.MacroExpanderTest do
       env = Env.new()
 
       assert_raise RuntimeError, ~r/sintaxe inválida para def-macro/, fn ->
-        MacroExpander.expand(lst([id(:"def-macro")]), env)
+        Expander.expand(lst([id(:"def-macro")]), env)
       end
 
       assert_raise RuntimeError, ~r/sintaxe inválida para def-macro/, fn ->
-        MacroExpander.expand(lst([id(:"def-macro"), int(123), tup([id(:x)]), id(:x)]), env)
+        Expander.expand(lst([id(:"def-macro"), int(123), tup([id(:x)]), id(:x)]), env)
       end
     end
 
@@ -91,10 +91,10 @@ defmodule Midfield.Macros.MacroExpanderTest do
           lst([id(:quote), lst([id(:foo), lst([id(:unquote)])])])
         ])
 
-      {nil, env} = MacroExpander.expand(bad_unquote_macro, env)
+      {nil, env} = Expander.expand(bad_unquote_macro, env)
 
       assert_raise RuntimeError, ~r/unquote deve receber exatamente um parâmetro/, fn ->
-        MacroExpander.expand(lst([id(:bad)]), env)
+        Expander.expand(lst([id(:bad)]), env)
       end
     end
 
@@ -117,14 +117,14 @@ defmodule Midfield.Macros.MacroExpanderTest do
           lst([id(:quote), lst([id(:inner), lst([id(:unquote), id(:x)])])])
         ])
 
-      {nil, env} = MacroExpander.expand(inner_macro, env)
-      {nil, env} = MacroExpander.expand(outer_macro, env)
+      {nil, env} = Expander.expand(inner_macro, env)
+      {nil, env} = Expander.expand(outer_macro, env)
 
       call = lst([id(:outer), int(10)])
 
       # macroexpand_1 produces (inner 10)
       assert %AST.List{elements: [%AST.Identifier{name: :inner}, %AST.Literal{value: 10}]} =
-               MacroExpander.macroexpand_1(call, env)
+               Expander.macroexpand_1(call, env)
 
       # macroexpand produces (+ 10 1)
       assert %AST.List{
@@ -133,7 +133,7 @@ defmodule Midfield.Macros.MacroExpanderTest do
                  %AST.Literal{value: 10},
                  %AST.Literal{value: 1}
                ]
-             } = MacroExpander.macroexpand(call, env)
+             } = Expander.macroexpand(call, env)
     end
 
     test "MacroExpander.run returns {:error, reason} on failure" do
@@ -162,7 +162,7 @@ defmodule Midfield.Macros.MacroExpanderTest do
           ])
         ])
 
-      {nil, env} = MacroExpander.expand(macro, env)
+      {nil, env} = Expander.expand(macro, env)
 
       call = lst([id(:wrap_tup), int(42), tup([int(1), int(2)])])
 
@@ -172,7 +172,7 @@ defmodule Midfield.Macros.MacroExpanderTest do
                   %AST.Literal{value: 1},
                   %AST.Literal{value: 2}
                 ]
-              }, _} = MacroExpander.expand(call, env)
+              }, _} = Expander.expand(call, env)
     end
 
     test "quasiquote expands unquote inside maps" do
@@ -192,7 +192,7 @@ defmodule Midfield.Macros.MacroExpanderTest do
           ])
         ])
 
-      {nil, env} = MacroExpander.expand(macro, env)
+      {nil, env} = Expander.expand(macro, env)
 
       call = lst([id(:wrap_map), int(99)])
 
@@ -200,7 +200,7 @@ defmodule Midfield.Macros.MacroExpanderTest do
                 pairs: [
                   {%AST.Literal{type: :Key, value: :result}, %AST.Literal{value: 99}}
                 ]
-              }, _} = MacroExpander.expand(call, env)
+              }, _} = Expander.expand(call, env)
     end
 
     test "variadic macro with 0 extra arguments binds empty list to rest" do
@@ -218,7 +218,7 @@ defmodule Midfield.Macros.MacroExpanderTest do
           ])
         ])
 
-      {nil, env} = MacroExpander.expand(macro, env)
+      {nil, env} = Expander.expand(macro, env)
 
       # Called with just 1 arg -> rest should be empty list/tuple
       call = lst([id(:var_m), int(10)])
@@ -228,7 +228,7 @@ defmodule Midfield.Macros.MacroExpanderTest do
                   %AST.Literal{value: 10},
                   %AST.List{elements: []}
                 ]
-              }, _} = MacroExpander.expand(call, env)
+              }, _} = Expander.expand(call, env)
     end
 
     test "macro arity error raises RuntimeError" do
@@ -246,10 +246,10 @@ defmodule Midfield.Macros.MacroExpanderTest do
           ])
         ])
 
-      {nil, env} = MacroExpander.expand(macro, env)
+      {nil, env} = Expander.expand(macro, env)
 
-      assert_raise RuntimeError, ~r/Macro fixed expected 2 arguments, got 1/, fn ->
-        MacroExpander.expand(lst([id(:fixed), int(1)]), env)
+      assert_raise RuntimeError, ~r/macro fixed espera 2 argumento[(]s[)], recebeu 1/, fn ->
+        Expander.expand(lst([id(:fixed), int(1)]), env)
       end
     end
   end

@@ -7,8 +7,6 @@ defmodule Midfield.Check.Inference.Bindings.Inference do
   alias Midfield.Check.Inference.Bindings.Binding
   alias Midfield.Constants.Bindings
 
-  @unknown_binding Bindings.unknown_binding()
-
   def fn_binding(%Tuple{elements: params, meta: tmeta} = tup, body, env) do
     result =
       case Binding.bind_fn_params(tup, Env.new(env)) do
@@ -57,7 +55,7 @@ defmodule Midfield.Check.Inference.Bindings.Inference do
 
     case let_env do
       {:ok, final_let_env} -> Binding.binding_for(Elixir.List.last(body), final_let_env)
-      :error -> @unknown_binding
+      :error -> Bindings.unknown_binding()
     end
   end
 

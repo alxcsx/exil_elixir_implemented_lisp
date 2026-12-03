@@ -13,20 +13,17 @@ auditoria independente (agente `agy`, relatório em `.agents/handoff/soundness-a
 
 | Tema | Recomendação | Base |
 |---|---|---|
-| `Any` | Dividir em `Unknown` (topo) e `Dynamic` (gradual) | Elixir [1], TypeScript [5] |
-| Fronteira `Dynamic` → estático | Checagens rasas inseridas pelo compilador (*transient*) | [12], Shallow Typed Racket [7] |
 | FFI | Verificada por padrão; confiada só com marca `unsafe` | Elm [6], Racket [7], Rust [8], Gleam [3][4] |
 | `typecase` | Somente tipos testáveis em tempo de execução | guardas da BEAM [2][13] |
 | Inferência | Bidirecional; `spec` obrigatória no topo e em recursão | [15] |
 | Backend | Erlang Abstract Format + `compile:forms` | [10] |
-| Validação | Interpretador × compilado (teste diferencial) | [19] |
 
 ## 2. Defeitos confirmados
 
 | # | Sev. | Defeito | Local | Correção sugerida |
 |---|---|---|---|---|
 | 1 | crítico | Retorno inferido de função recursiva nunca é conferido contra o uso na chamada recursiva | `type_checker.ex:97-126, 585-609` | exigir `spec` em recursão |
-| 2 | crítico | É possível chamar `Any`, uniões, interseções e variáveis de tipo sem checar argumentos | `type_checker.ex:1798-1837` | lista positiva de tipos chamáveis |
+| 2 | crítico | É possível chamar uniões, interseções e variáveis de tipo sem checar argumentos | `type_checker.ex:1798-1837` | lista positiva de tipos chamáveis |
 | 3 | alto | Parâmetro inferido é chamado antes de ser restringido | `type_checker.ex:1664-1674` | chamada gera restrição de função |
 | 4 | alto | Limite de `forall` se perde: `(list "x")` passa onde `A <: Int` | `type_checker.ex:585-674, 1664` | instanciar variáveis e propagar limites |
 | 5 | alto | `typecase` "exaustivo" falha com função vinda de `_ffi` (aridade 1 em vez de N) | `interpreter.ex:240-271`, `type.ex:293` | ABI de funções com aridade real |
@@ -42,52 +39,8 @@ Exemplo mínimo do defeito 1, aceito pelo checker e quebrado em execução:
 ```
 
 **Hipóteses ainda não confirmadas** (leitura de código): `Type.substitute` troca variável
-sem substituição por `Any` (`type.ex:225`); uma variável repetida em `[T T]` pode ser
+sem substituição por um topo (`type.ex:225`); uma variável repetida em `[T T]` pode ser
 alargada para união (`type.ex:161`); revisar `overlap?` entre listas (`type.ex:114`).
-
-## 3. `Unknown` e `Dynamic`
-
-Hoje `:Any` faz dois papéis: topo da hierarquia e "não verifique". Os defeitos 2 e 6 vêm
-dessa mistura.
-
-### 3.1 Semântica proposta
-
-| Operação | `Unknown` (topo) | `Dynamic` (gradual) |
-|---|---|---|
-| `T` onde se espera ele | sempre | sempre |
-| Ele onde se espera `T` | erro; exige estreitamento | aceito, com checagem inserida |
-| Chamar, somar, acessar campo | erro; exige estreitamento | aceito, com checagem inserida |
-| `typecase` / predicado | estreita para `T` | estreita para `T` (dali em diante é estático) |
-| Origem | anotação; entradas genéricas (`==`, `type-of`) | **apenas** anotação explícita ou FFI declarada assim |
-
-- `Unknown` corresponde ao `unknown` do TypeScript [5] e ao `term()` do Elixir [1].
-- `Dynamic` descende da tipagem gradual de Siek e Taha [11].
-- **Regra de implementação:** `Dynamic` não entra em `subtype?`. Crie uma relação separada,
-  `consistente?`, que não é transitiva [11]. Se `Dynamic` for ao mesmo tempo topo e fundo
-  de uma subtipagem transitiva, todo tipo vira subtipo de todo tipo.
-
-### 3.2 Opções para tornar `Dynamic` seguro
-
-| Opção | Como funciona | Quem usa | Prós | Contras |
-|---|---|---|---|---|
-| A. Apagamento | Tipos somem; nenhuma checagem | TypeScript; "Optional" no Racket [7] | trivial | não é *sound* |
-| B. Apagamento seguro | Sem checagens extras; usa as que a VM e as guardas já fazem ("setas fortes") | Elixir [1][2][13] | custo zero, *sound* | análise de guardas é difícil |
-| C. *Transient* (rasa) | Checa só o construtor na fronteira e em cada leitura | Reticulated Python [12]; Shallow Typed Racket [7] | simples, vira guarda Erlang | erro pode surgir longe da origem |
-| D. Contratos profundos | Envolve valores e funções em *proxies*, com atribuição de culpa | Typed Racket (Deep) [7], teoria em [14] | garantias fortes e boa mensagem | caro em alguns programas [16]; complexo |
-
-**Recomendação: C agora, B como evolução.** C é gerável diretamente no Abstract Format.
-O próprio trabalho sobre *transient* argumenta que *proxies* dificultam a segurança em
-"mundo aberto", quando o código compilado convive com código não tipado [12]. Por isso,
-funções exportadas também devem checar seus parâmetros na entrada.
-
-Observações para a palestra:
-
-- No Elixir, `dynamic()` é uma *faixa* de tipos que pode ser refinada, e não um simples
-  "vale tudo" [1].
-- No eqWAlizer, `dynamic()` é compatível com tudo e pode ser introduzido automaticamente
-  [9]. Exil deve evitar essa introdução implícita.
-- Critério de qualidade: a *gradual guarantee*, segundo a qual mudar apenas anotações não
-  deve alterar o comportamento de um programa, salvo por erros de tipo [11].
 
 ## 4. FFI confiável: repertório
 
@@ -137,7 +90,7 @@ A sintaxe é uma proposta. Regras associadas:
 
 Adote a formulação de progresso e preservação [14b]: um programa bem tipado não "trava".
 Liste os erros permitidos: divisão por zero, domínio de `**`, falha de checagem na
-fronteira (`Dynamic`/FFI), exceção externa e falta de recursos. Todo o resto é *bug*.
+fronteira da FFI, exceção externa e falta de recursos. Todo o resto é *bug*.
 
 Opcional, e forte para a palestra: formalizar um núcleo pequeno e enunciar o teorema, sem
 precisar mecanizar a prova.
@@ -169,7 +122,7 @@ e a dependência de `Core.Type` em execução podem desaparecer.
 ### 5.5 Genéricos
 
 Instancie variáveis novas a cada uso, confira os limites e rejeite variável sem solução em
-vez de convertê-la em `Any`. Referência de quantificação limitada: [18b].
+vez de perder a restrição. Referência de quantificação limitada: [18b].
 
 ### 5.6 Macros
 
@@ -216,26 +169,22 @@ fonte → parse → módulos → macros → desugar
 | Fase | Entrega | Pronto quando |
 |---|---|---|
 | 0 | `docs/especificacao.md`: núcleo, tipos, subtipagem, consistência, erros permitidos | toda regra tem um exemplo |
-| 1 | `Unknown`/`Dynamic`; chamabilidade estrita; `spec` obrigatória | defeitos 1–4 viram testes de rejeição |
+| 1 | `Unknown`; chamabilidade estrita; `spec` obrigatória | defeitos 1–4 viram testes de rejeição |
 | 2 | `extern` / `unsafe-extern`; `typecase` restrito | defeitos 5–6 fechados |
-| 3 | IR tipada e resolução de nomes | interpretador executa a IR |
 | 4 | Backend Abstract Format | `--compile` roda todos os `samples/` |
-| 5 | Checagens *transient* e teste diferencial | mesmas saídas nos dois backends |
 
 Como ampliação, gerar programas bem tipados aleatórios para procurar falhas no compilador
 [23].
 
 Sugestão de narrativa para a palestra: um programa que passa e quebra (defeito 1) → o que
-significa *sound* → `Unknown` × `Dynamic` → a fronteira FFI → código BEAM gerado com as
+significa *sound* → estreitamento de `Unknown` → a fronteira FFI → código BEAM gerado com as
 guardas visíveis.
 
 ## 8. Decisões em aberto
 
-1. `Dynamic`: *transient* (recomendado) ou contratos profundos?
 2. `spec` obrigatória em todo topo (recomendado) ou só em recursão?
 3. `if` exige `Bool` (recomendado) ou mantém valores "verdadeiros"?
 4. `typecase` sobre assinaturas de função: remover (recomendado) ou manter com *wrappers*?
-5. O interpretador continua como referência semântica (recomendado) ou é descartado?
 
 ## 9. Referências
 

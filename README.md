@@ -190,7 +190,6 @@ A pasta `samples/errors/` reúne programas inválidos que devem ser rejeitados (
 | `arity_mismatch.exl` | Função de 2 parâmetros chamada com 3 argumentos. |
 | `calling_non_function.exl` | Tentativa de chamar um `Int` como se fosse função. |
 | `calling_unknown.exl` | Tentativa de chamar um valor do tipo `Unknown`. |
-| `removed_any.exl`, `removed_dynamic.exl` | Erros de compilação que indicam `Unknown`. |
 | `unknown_without_narrowing.exl` | Divisão rejeitada porque o argumento ainda é `Unknown`. |
 | `circular_dependency.exl` | Módulos `Even` e `Odd` que se importam mutuamente. |
 | `forward_function_before_definition.exl` | Chamada de topo antes que a função dependente seja definida. |

@@ -10,8 +10,6 @@ defmodule Midfield.Check.Inference.Forms.TypeForms do
   alias Midfield.Check.TypeChecker
   alias Midfield.Constants.Language
 
-  @removed_types Language.removed_types()
-
   @primitive_types Language.primitive_types()
   @type_operators Language.type_operators()
 
@@ -104,7 +102,7 @@ defmodule Midfield.Check.Inference.Forms.TypeForms do
             end
 
           %List{elements: [%Identifier{name: name} | _]}
-          when name in @type_operators or name in @primitive_types or name in @removed_types ->
+          when name in @type_operators or name in @primitive_types ->
             {:error, reason}
 
           %List{elements: [%Identifier{name: name} | _]} ->

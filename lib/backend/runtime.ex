@@ -26,16 +26,14 @@ defmodule Backend.Runtime do
     end
   end
 
-  def lookup_identifier(%Identifier{meta: %{forward_definition: key}}, env) do
+  defp lookup_identifier(%Identifier{meta: %{forward_definition: key}}, env) do
     case Map.fetch(env.defs, key) do
       {:ok, _} = found -> found
       :error -> Map.fetch(Process.get(@linked_definitions, %{}), key)
     end
   end
 
-  def lookup_identifier(%Identifier{name: name}, env), do: get_var_value(env, name)
-
-  defp get_var_value(env, name), do: RuntimeEnv.fetch_var(env, name)
+  defp lookup_identifier(%Identifier{name: name}, env), do: RuntimeEnv.fetch_var(env, name)
 
   def define(env1, name, value) do
     new_env = RuntimeEnv.put_def(env1, name, value)
@@ -118,29 +116,15 @@ defmodule Backend.Runtime do
     end
   end
 
-  def ffi(mod, fun, arity, meta), do: guard_foreign(unsafe_ffi(mod, fun, arity, meta))
-
-  def unsafe_ffi(mod, fun, arity, meta) do
-    signature =
-      meta[:ffi_signature] || %{args: List.duplicate(:Unknown, arity), result: :Unknown}
-
-    raw = raw_ffi(mod, fun, arity)
-    signatures = boundary_signatures(signature)
-
-    %FunctionValue{
-      callable: raw,
-      signature: Map.put(hd(signatures), :overloads, signatures),
-      host: {mod, fun, arity, raw, meta[:ffi_name]}
-    }
-  end
+  def unsafe_ffi(mod, fun, arity, meta),
+    do: foreign_function(raw_ffi(mod, fun, arity), ffi_signatures(arity, meta))
 
   @doc false
   def panic(message) when is_binary(message), do: raise(message)
 
-  @doc false
-  def guard_foreign(%FunctionValue{host: {mod, fun, arity, raw, name}, signature: signature}) do
-    name = name || "#{mod}:#{fun}"
-    signatures = Map.get(signature, :overloads, [signature])
+  def ffi(mod, fun, arity, meta) do
+    name = meta[:ffi_name] || "#{mod}:#{fun}"
+    signatures = ffi_signatures(arity, meta)
 
     ffi_fn = fn args ->
       check_ffi_arity(args, mod, fun, arity, :_ffi)
@@ -163,14 +147,23 @@ defmodule Backend.Runtime do
             else: boundary_argument(value, type, name)
         end)
 
-      boundary_result(raw.(converted), boundary_type(selected.result, selected), name)
+      boundary_result(apply(mod, fun, converted), boundary_type(selected.result, selected), name)
     end
 
-    signature = Map.put(hd(signatures), :overloads, signatures)
-    %FunctionValue{callable: ffi_fn, signature: signature}
+    foreign_function(ffi_fn, signatures)
   end
 
-  def guard_foreign(_value), do: raise("a fronteira exige uma função externa")
+  defp ffi_signatures(arity, meta) do
+    boundary_signatures(
+      meta[:ffi_signature] || %{args: List.duplicate(:Unknown, arity), result: :Unknown}
+    )
+  end
+
+  defp foreign_function(callable, signatures),
+    do: %FunctionValue{
+      callable: callable,
+      signature: Map.put(hd(signatures), :overloads, signatures)
+    }
 
   defp raw_ffi(mod, fun, arity) do
     fn args ->
@@ -194,7 +187,7 @@ defmodule Backend.Runtime do
   defp boundary_signatures({:Fn, args, result}), do: [%{args: args, result: result}]
   defp boundary_signatures(%{args: _, result: _} = signature), do: [signature]
 
-  def boundary_type(type, signature) do
+  defp boundary_type(type, signature) do
     substitutions =
       Map.new(Map.get(signature, :type_vars, []), fn var ->
         {var, Map.get(Map.get(signature, :bounds, %{}), var, :Unknown)}
@@ -203,7 +196,7 @@ defmodule Backend.Runtime do
     Type.substitute(type, substitutions)
   end
 
-  def runtime_arguments?(args, params) do
+  defp runtime_arguments?(args, params) do
     length(args) == length(params) and
       Enum.all?(Enum.zip(args, params), fn {arg, expected} -> runtime_test?(arg, expected) end)
   end

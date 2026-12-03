@@ -7,7 +7,6 @@ defmodule Midfield.Modules.Discover do
 
   @extension SourceFiles.extension()
   @script_extension SourceFiles.script_extension()
-  @root_marker SourceFiles.root_marker()
 
   @doc "Registra no Env os módulos definidos nos `.exl` sob `dir`; duplicados e nomes inválidos são erro."
   def discover(dir, env) do
@@ -86,7 +85,7 @@ defmodule Midfield.Modules.Discover do
 
   defp find_root(dir) do
     cond do
-      File.exists?(Path.join(dir, @root_marker)) -> dir
+      File.exists?(Path.join(dir, SourceFiles.root_marker())) -> dir
       Path.dirname(dir) == dir -> nil
       true -> find_root(Path.dirname(dir))
     end

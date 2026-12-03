@@ -5,15 +5,10 @@ defmodule Midfield.Check.Inference.Forms.Def do
 
   alias Core.AST.{Identifier, List}
   alias Core.{Env, Infer}
-  alias Midfield.Check.Annotations.TypeParser
   alias Midfield.Check.Declarations.Definition, as: DeclarationChecker
   alias Midfield.Check.DefinitionReadiness
-  alias Midfield.Check.Inference.Bindings.Binding
+  alias Midfield.Check.Inference.Bindings.{Binding, Ffi}
   alias Midfield.Constants.Language
-
-  @removed_types Language.removed_types()
-
-  @reserved_names Language.reserved_names()
 
   def check_def(
         %List{elements: [%Identifier{name: :def} = head, %Identifier{} = name, value]} = node,
@@ -21,10 +16,7 @@ defmodule Midfield.Check.Inference.Forms.Def do
         :module
       ) do
     cond do
-      name.name in @removed_types ->
-        TypeParser.removed_type(name.name, name.meta)
-
-      name.name in @reserved_names ->
+      name.name in Language.reserved_names() ->
         error("identificador reservado #{name.name}", name.meta)
 
       Env.has_type?(env, name.name) ->
@@ -37,7 +29,7 @@ defmodule Midfield.Check.Inference.Forms.Def do
         binding =
           Binding.binding_for(value, env)
           |> Binding.binding_with_signature(signature)
-          |> Binding.annotate_ffi_binding(value)
+          |> Ffi.annotate_ffi_binding(value)
 
         recursive_type =
           if is_nil(signature) and match?(%List{elements: [%Identifier{name: :fn} | _]}, value),
@@ -125,6 +117,6 @@ defmodule Midfield.Check.Inference.Forms.Def do
           node.meta
       end
 
-    {final_binding, Map.put(checked_meta, :declared_signature, signature)}
+    {final_binding, checked_meta}
   end
 end

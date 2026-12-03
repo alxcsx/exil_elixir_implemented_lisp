@@ -59,15 +59,6 @@ Exemplo executável ([`samples/unknown_narrowing.exl`](../samples/unknown_narrow
  ;; => {5, 7}
 ```
 
-`Any` e `Dynamic` foram removidos. As amostras
-[`removed_any.exl`](../samples/errors/removed_any.exl) e
-[`removed_dynamic.exl`](../samples/errors/removed_dynamic.exl) falham ao compilar.
-
-```text
-Compiler Error: "Any foi removido; use Unknown na linha 2"
-Compiler Error: "Dynamic foi removido; use Unknown na linha 2"
-```
-
 A [divisão sem estreitamento](../samples/errors/unknown_without_narrowing.exl) e a
 [chamada de um valor Unknown](../samples/errors/calling_unknown.exl) também são
 rejeitadas na compilação.
@@ -409,9 +400,9 @@ Compiler Error: "macro retornou um valor que não é AST na linha 3 (na expansã
 
 A validação foi empírica, por meio de **quatro rodadas independentes de auditoria adversarial** e testes de regressão:
 
-1. **Rodada 1:** encontrou 8 defeitos de solidez e fronteira (retorno recursivo sem conferência, chamadas a `Any`/uniões/variáveis, parâmetros inferidos sem restrição, perda de limites em `forall`, aridade de `_ffi` em `typecase`, `_ffi` sem guardas e callbacks quebrados, operadores parciais e vazamento de imports). Todos corrigidos.
+1. **Rodada 1:** encontrou 8 defeitos de solidez e fronteira (retorno recursivo sem conferência, chamadas a uniões/variáveis, parâmetros inferidos sem restrição, perda de limites em `forall`, aridade de `_ffi` em `typecase`, `_ffi` sem guardas e callbacks quebrados, operadores parciais e vazamento de imports). Todos corrigidos.
 2. **Rodada 2:** encontrou 3 brechas adicionais (união de tipos mutuamente subtipos colapsando para `Never`, variável rígida de `forall` chamável dentro de `fn` aninhada e funções retornadas pela FFI aninhadas em `List`/`Tuple`/`Map`/`Union` sem invólucro). Todas corrigidas.
-3. **Rodada 3:** após `Unknown`/`Dynamic`, inferência por restrições e núcleo mínimo, encontrou 1 falha crítica (`is?` colapsando parâmetros inferidos para `Never`) e sobre-rejeições (`type-case` em parâmetro inferido, `is?` em função `Dynamic`, recursão mútua com `spec`). Todas corrigidas.
+3. **Rodada 3:** após a inferência por restrições e núcleo mínimo, encontrou 1 falha crítica (`is?` colapsando parâmetros inferidos para `Never`) e sobre-rejeições (`type-case` em parâmetro inferido, recursão mútua com `spec`). Todas corrigidas.
 4. **Rodada 4:** após liberar referências antecipadas com `spec` e inspeção de macros, encontrou 1 falha em tempo de execução ao chamar no topo uma função que dependia de outra ainda não definida. Corrigida com rejeição estática na compilação.
 
 O fato de **todas as 4 rodadas** terem encontrado brechas reforça que o sistema foi endurecido empiricamente, não provado. Cada achado virou caso de regressão em `samples/errors/` e `test/samples_test.exs`.

@@ -8,7 +8,7 @@ defmodule Midfield.Check.Inference.Calls.Call do
   alias Midfield.Check.Inference.Bindings.Binding
   alias Midfield.Check.Inference.Calls.{Arguments, Narrowing, Overload, Union}
 
-  def check(node, head, args, env, scope, meta) do
+  def check(node, head, args, env, meta) do
     case Binding.binding_for(head, env).type do
       {:Union, members} ->
         Union.check(node, head, args, members, env, meta)
@@ -20,11 +20,11 @@ defmodule Midfield.Check.Inference.Calls.Call do
         check_solver_call(node, head, args, env, meta)
 
       _ ->
-        check_simple_call(node, head, args, env, scope, meta)
+        check_simple_call(node, head, args, env, meta)
     end
   end
 
-  def check_simple_call(%List{} = node, head, args, env, _scope, meta) do
+  defp check_simple_call(%List{} = node, head, args, env, meta) do
     with {:ok, [checked_head | checked_args], _} <-
            Arguments.check_call_arguments(head, args, env),
          :ok <- Arguments.check_callability(checked_head, env, meta),
@@ -109,7 +109,7 @@ defmodule Midfield.Check.Inference.Calls.Call do
     end
   end
 
-  def check_solver_call(%List{} = node, head, args, env, meta) do
+  defp check_solver_call(%List{} = node, head, args, env, meta) do
     with {:ok, [checked_head | checked_args], _} <-
            Arguments.check_call_arguments(head, args, env) do
       actual = Binding.binding_for(checked_head, env).type
