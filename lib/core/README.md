@@ -1,66 +1,52 @@
-# Core
+# Core (AST, ambientes, inferência e tipos)
 
-O Core define as estruturas de AST, os ambientes e a álgebra de tipos compartilhados pelas fases.
+Define a representação da AST, os ambientes de compilação/execução, o solver de restrições e a álgebra de tipos.
 
 ```mermaid
-classDiagram
-  class ASTModule {
-    name
-    body
-    meta
-  }
-  class Identifier {
-    module
-    name
-    meta
-  }
-  class Literal {
-    type
-    value
-    meta
-  }
-  class List {
-    elements
-    meta
-  }
-  class Tuple {
-    elements
-    meta
-  }
-  class Map {
-    pairs
-    meta
-  }
-  ASTModule *-- Identifier : forma
-  ASTModule *-- List : forma
-  List o-- Tuple : elemento possível
-  List o-- Identifier : elemento possível
-  Tuple o-- Literal : elemento possível
-  Map o-- Literal : chave possível
+flowchart BT
+  Never["Never (fundo)"] --> Int["Int"]
+  Never --> Float["Float"]
+  Never --> Str["Str"]
+  Never --> Symbol["Symbol / literais"]
+  Never --> Fn["(-> [A] B)"]
+  Never --> Coll["List / Tuple / Map"]
+  Int --> Num["Num = (U Int Float)"]
+  Float --> Num
+  Num --> Unknown["Unknown (topo)"]
+  Str --> Unknown
+  Symbol --> Unknown
+  Fn --> Unknown
+  Coll --> Unknown
 ```
 
 ## Perguntas frequentes
 
-**Onde consulto o tipo de um nome?**
+**Qual a diferença entre `Env` e `RuntimeEnv`?**
 
-`Env` guarda vínculos da compilação. `RuntimeEnv` guarda os valores usados ao executar o código gerado.
+`Core.Env` guarda vínculos estáticos, macros e aliases na compilação. `Core.RuntimeEnv` guarda valores e módulos carregados em execução.
 
-**Como funcionam os nomes qualificados?**
+**Como tipos recursivos são comparados na subtipagem?**
 
-`Identifier` separa módulo e nome local. `Env` resolve o prefixo no contexto de imports e aliases.
+`Core.Type.Subtype` desdobra aliases recursivos sob demanda e registra pares já visitados para garantir terminação coindutiva.
 
-**Onde vejo o que a inferência sabe?**
+**O que `Core.Type.Narrow` faz para funções?**
 
-`Infer` mantém limites das variáveis de tipo. `describe/2` resolve esses limites para a apresentação.
+Gera padrões testáveis apenas pela aridade; a partir de `Unknown`, produz `(-> [Never ...] Unknown)`.
+
+**Como a inferência resolve restrições?**
+
+`Core.Infer` mantém limites inferiores e superiores por variável de inferência e `describe/2` formata o resultado para diagnósticos.
 
 ## Arquivos
 
 | Arquivo | Módulo | Função |
 | --- | --- | --- |
-| [`ast.ex`](ast.ex) | `Core.AST` | Define os nós e os construtores usados pelo parser e pelas macros. |
-| [`env.ex`](env.ex) | `Core.Env` | Armazena vínculos de compilação e resolve nomes no escopo. |
-| [`infer.ex`](infer.ex) | `Core.Infer` | Propaga restrições de subtipagem entre variáveis de inferência. |
-| [`runtime_env.ex`](runtime_env.ex) | `Core.RuntimeEnv` | Transporta o estado de execução e os vínculos de valores. |
-| [`source_formatter.ex`](source_formatter.ex) | `Core.SourceFormatter` | Reconstitui código Exil legível a partir da AST. |
-| [`type.ex`](type.ex) | `Core.Type` | Expõe a representação canônica e as operações sobre tipos. |
-| [`type/`](type/README.md) | — | Implementa relações, estreitamento e formatação de tipos. |
+| [`ast.ex`](ast.ex) | `Core.AST` | Nós da AST, metadados, construtores e `gensym`. |
+| [`env.ex`](env.ex) | `Core.Env` | Escopo de compilação, imports, aliases e resolução de nomes. |
+| [`infer.ex`](infer.ex) | `Core.Infer` | Solver de restrições de subtipagem e variáveis rígidas. |
+| [`runtime_env.ex`](runtime_env.ex) | `Core.RuntimeEnv` | Estado de execução e vínculos de valores por módulo. |
+| [`source_formatter.ex`](source_formatter.ex) | `Core.SourceFormatter` | Formata nós da AST de volta em texto Exil legível. |
+| [`type.ex`](type.ex) | `Core.Type` | API canônica de tipos, `join`, `meet` e inspeção de valores. |
+| [`type/subtype.ex`](type/subtype.ex) | `Core.Type.Subtype` | Subtipagem estrutural, coindutiva, uniões, interseções e funções. |
+| [`type/narrow.ex`](type/narrow.ex) | `Core.Type.Narrow` | Refinamento (`refine`), subtração (`subtract`) e testes de tipo. |
+| [`type/format.ex`](type/format.ex) | `Core.Type.Format` | Formata descritores de tipo na sintaxe Exil. |

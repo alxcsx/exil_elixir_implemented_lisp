@@ -1,50 +1,32 @@
-# Biblioteca padrão
+# Biblioteca padrão (`lib/stdlib/`)
 
-A biblioteca padrão fornece operadores, macros do Prelude, ferramentas para montar AST e macros opcionais de `Extra`.
-
-```mermaid
-graph LR
-  Pipeline["Pipeline"] -->|"Inicializa"| Prelude["Prelude"]
-  Program["Programa Exil"] -->|"Acesso implícito"| Prelude
-  Macro["Macro Exil"] -->|"Pode importar"| Ast["Ast"]
-  Ast -->|"FFI para nós"| CoreAST["Core.AST"]
-```
+Fornece operadores e macros do `Prelude` (carregado por padrão) e módulos opcionais (`Extra`, `List`, `Reflection`, `Ast`, `Switch`).
 
 ## Perguntas frequentes
 
-**Quando o Prelude está disponível?**
+**Quando o `Prelude` fica disponível?**
 
-`Pipeline.base_env/0` inicializa o módulo com operadores, tipos comuns e macros como `is?` e `switch`.
+`Pipeline.base_env/0` inicializa o `Prelude` automaticamente com operadores, tipos (`Bool`, `Num`) e macros (`is?`, `switch`, `defn`).
 
-**Como construo AST em uma macro?**
+**Onde fica o estreitamento de tipos?**
 
-Importe `Ast` para usar seus construtores e acessores ou use `quote` com `unquote`.
+`Prelude/matches-type?` declara `(Narrows 0 1)` via `_unsafe_ffi`; `is?` expande para ele usando `type-of`.
 
-**Onde é definido o estreitamento de tipo?**
+**Como escrever macros que manipulam AST?**
 
-`Prelude/matches-type?` declara `Narrows`. O verificador usa essa assinatura para interpretar o predicado.
+Importe `Ast` para construtores/acessores de `Core.AST` ou use `quote`/`unquote` com `(gensym)`.
 
-**Como uma macro cria um nome temporário?**
+**Como usar `def-overload`, `assert`, `list` ou `get-type`?**
 
-`(gensym)` devolve um identificador único, que a macro pode inserir onde precisa vincular ou consultar o valor.
-
-**Como uso `def-overload`?**
-
-`(import Extra)` disponibiliza `def-overload` e `Extra/def-overload`. Cada cláusula declara sua assinatura, seus parâmetros e seu corpo. [Exemplo de sobrecarga](../../samples/overload.exl)
+Importe o módulo correspondente: `(import Extra)`, `(import List)` ou `(import Reflection)`.
 
 ## Arquivos
 
 | Arquivo | Módulo | Função |
 | --- | --- | --- |
-| [`prelude.exl`](prelude.exl) | `Prelude` | Define operações e macros apoiadas no núcleo e na FFI. |
-| [`ast.exl`](ast.exl) | `Ast` | Usa `Core.AST` para construir e consultar nós. Os predicados são escritos em Exil. |
-| [`extra.exl`](extra.exl) | `Extra` | Define `def-overload`, `assert`, `not` e `**`. |
-| [`list.exl`](list.exl) | `List` | Define `list`, `length`, `head`, `tail` e `append`. |
-| [`reflection.exl`](reflection.exl) | `Reflection` | Define `get-type`, `type-info` e `instance-of?` para reflexão de tipos. |
-| [`switch.exl`](switch.exl) | `Switch` | Implementa a expansão de `switch` usando `List` e `Ast`, sem poluir o `Prelude`. |
-
-## Exemplo
-
-```exil
-(if (is? 42 Int) :true :false)
-```
+| [`prelude.exl`](prelude.exl) | `Prelude` | Operadores, `Bool`, `Num`, `panic`, `absurd`, `is?`, `switch`, `defn` e `gensym`. |
+| [`ast.exl`](ast.exl) | `Ast` | Construtores, acessores e predicados sobre nós `Core.AST`. |
+| [`extra.exl`](extra.exl) | `Extra` | Macros `def-overload` e `assert`, além de `not` e `**`. |
+| [`list.exl`](list.exl) | `List` | Funções `list`, `head`, `tail`, `length` e `append`. |
+| [`reflection.exl`](reflection.exl) | `Reflection` | `get-type`, `type-info` e `instance-of?` para reflexão de tipos. |
+| [`switch.exl`](switch.exl) | `Switch` | Implementa a expansão de `switch` usando `List`, `Ast` e `Reflection`. |

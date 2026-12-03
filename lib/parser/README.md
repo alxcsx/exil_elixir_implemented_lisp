@@ -1,39 +1,25 @@
 # Parser
 
-O parser converte texto Exil em formas de AST com informações de linha.
-
-```mermaid
-flowchart LR
-  Source["Texto"] --> Lexer["Lexer"]
-  Lexer --> Tokens["Tokens e linhas"]
-  Tokens --> Syntax["SyntaxAnalyzer"]
-  Syntax --> Forms["Formas de AST"]
-```
+Converte código-fonte Exil em formas de `Core.AST` anotadas com o número de linha.
 
 ## Perguntas frequentes
 
-**Como a barra é interpretada?**
+**Como identificadores qualificados são lidos?**
 
-`A/B/c` vira um identificador com módulo `A/B` e nome `c`. O operador `/` é um nome local.
+`A/B/c` vira `Core.AST.Identifier` com módulo `A/B` e nome `c`. A barra isolada `/` é um identificador local.
 
-**Onde um delimitador errado é detectado?**
+**Onde delimitadores inválidos são detectados?**
 
-`SyntaxAnalyzer` lê até o delimitador esperado e acusa fechamentos inesperados ou ausentes.
+`Parser.SyntaxAnalyzer` lê até o delimitador esperado e reporta fechamentos ausentes ou inesperados com a linha.
 
-**Quem reconhece uma forma especial?**
+**O parser interpreta formas especiais como `if` ou `def`?**
 
-Uma lista com `if` ou `def` chega como dado à fase seguinte, que interpreta a cabeça da forma.
+Não. Todas as formas entre parênteses chegam como `Core.AST.List` para as fases seguintes.
 
 ## Arquivos
 
 | Arquivo | Módulo | Função |
 | --- | --- | --- |
-| [`lexer.ex`](lexer.ex) | `Parser.Lexer` | Converte caracteres em tokens anotados com a linha. |
-| [`syntax_analyzer.ex`](syntax_analyzer.ex) | `Parser.SyntaxAnalyzer` | Encaixa tokens em listas, tuplas, mapas e folhas de AST. |
-| [`parser.ex`](../parser.ex) | `Parser` | Arquivo pai que encadeia lexer e análise sintática. |
-
-## Exemplo
-
-```exil
-(/ 84 2)
-```
+| [`../parser.ex`](../parser.ex) | `Parser` | Encadeia lexer e analisador sintático. |
+| [`lexer.ex`](lexer.ex) | `Parser.Lexer` | Converte caracteres em tokens anotados com linha. |
+| [`syntax_analyzer.ex`](syntax_analyzer.ex) | `Parser.SyntaxAnalyzer` | Monta listas, tuplas, mapas, identificadores e literais de AST. |

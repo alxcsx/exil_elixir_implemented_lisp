@@ -1,58 +1,56 @@
 # Exil
 
-Exil é um dialeto Lisp estaticamente tipado, compilado para BEAM por um compilador escrito em Elixir.
+Exil é um dialeto Lisp estaticamente tipado, compilado para a BEAM por um compilador escrito em Elixir.
 
 ```mermaid
 flowchart LR
-  Source["Fonte Exil"] --> Parser["Parser"]
-  Parser --> Midfield["Módulos, macros e tipos"]
-  Midfield --> EAF["Formato abstrato Erlang"]
-  EAF --> BEAM["BEAM"]
+  Source["Texto Exil"] --> Parser["Parser"]
+  Parser -->|"AST"| Plan["Modules.Plan"]
+  Plan -->|"Plano de módulos"| Macros["MacroExpander"]
+  Macros -->|"AST expandida"| Desugar["Desugar"]
+  Desugar -->|"AST normalizada"| Check["TypeChecker"]
+  Check -->|"AST tipada"| Backend["Backend.Compiler"]
+  Backend -->|"Erlang Abstract Format"| BEAM["Bytecode BEAM"]
 ```
 
 ## Perguntas frequentes
 
 **Como preparo o executável?**
 
-Com Elixir e Erlang/OTP nas versões de [mise.toml](mise.toml), instale as dependências com `mix deps.get` e gere o escript com `mix escript.build`.
+Com Elixir e Erlang/OTP nas versões de [mise.toml](mise.toml), rode `mix deps.get` e `mix escript.build`.
 
 **Como executo ou inspeciono um programa?**
 
-Passe um arquivo para `./exil` ou use `-e` para uma expressão. `--repl` abre a sessão interativa e `--expand` mostra a expansão de macros.
+Passe um arquivo para `./exil` ou use `-e` para uma expressão. `--repl` abre o modo interativo, `--expand` mostra a expansão de macros e `--compile --target DIR` grava `.beam`.
 
-**Onde vejo as regras de tipos?**
+**Onde vejo as regras e exemplos de tipos?**
 
-O [guia](docs/sistema-de-tipos.md) traz exemplos e a [especificação](docs/especificacao.md) descreve as regras.
+A [especificação](docs/especificacao.md) define as regras e o [guia](docs/sistema-de-tipos.md) reúne exemplos com saídas reais.
 
-**Onde vejo macros em tipos e padrões?**
+**Como escrevo sobrecargas, macros de tipo ou tipos recursivos?**
 
-[Macros de tipo](samples/type_macros.exl) monta anotações em `def-type` e `spec`.
-[Tipos recursivos](samples/recursive_types.exl) usa testes de tipo e padrões para extrair campos.
+Veja [sobrecarga](samples/overload.exl), [macros de tipo](samples/type_macros.exl) e [tipos recursivos](samples/recursive_types.exl).
 
-**Como escrevo uma função sobrecarregada?**
+**Como verifico mudanças?**
 
-Importe `Extra` e use `def-overload` para declarar uma assinatura e um corpo por cláusula. Use uma `spec` com `&` quando quiser escrever a função diretamente. [Exemplo de sobrecarga](samples/overload.exl)
-
-**Como verifico as mudanças?**
-
-Rode `mix test`. A suíte inclui programas aceitos e rejeitados e compara o resultado do backend com as referências de teste.
+Rode `mix test`. A suíte cobre amostras aceitas, erros esperados em `samples/errors/` e geração BEAM.
 
 **De onde veio o projeto?**
 
-Foi desenvolvido na disciplina de Compiladores do CIn/UFPE por Alexandre Candido, Giovanna Silva, João Pedro Barreto e Leonardo Moreira.
+Desenvolvido na disciplina de Compiladores do CIn/UFPE por Alexandre Candido, Giovanna Silva, João Pedro Barreto e Leonardo Moreira.
 
 ## Arquivos
 
 | Arquivo | Módulo | Função |
 | --- | --- | --- |
-| [`lib/`](lib/README.md) | — | Código do compilador, organizado pelas etapas do pipeline. |
-| [`samples/`](samples/) | — | Programas Exil de exemplo, com rejeições em `samples/errors/`. |
-| [`test/`](test/) | — | Suíte ExUnit e casos de referência para o backend. |
-| [`docs/`](docs/) | — | Guia, especificação e material da apresentação. |
-| [`mix.exs`](mix.exs) | `Exil.MixProject` | Configura o projeto e a entrada do escript. |
+| [`lib/`](lib/README.md) | — | Código do compilador, organizado por fase do pipeline. |
+| [`samples/`](samples/) | — | Programas Exil executáveis e casos de erro em `samples/errors/`. |
+| [`test/`](test/) | — | Suíte ExUnit para parser, verificador, macros e backend. |
+| [`docs/`](docs/especificacao.md) | — | Especificação, guia do sistema de tipos e slides. |
+| [`mix.exs`](mix.exs) | `Exil.MixProject` | Configura o projeto Elixir e o escript `./exil`. |
 
 ## Exemplo
 
-```exil
+```lisp
 (+ 10 32)
 ```

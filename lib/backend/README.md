@@ -1,54 +1,43 @@
 # Backend BEAM
 
-O backend transforma módulos tipados em código executável e fornece o suporte a chamadas na BEAM.
+Converte a AST tipada para Erlang Abstract Format, compila com `:compile.forms/2`, carrega na VM e fornece o suporte de execução e fronteira FFI.
 
 ```mermaid
 sequenceDiagram
-  participant Exil as Função Exil
+  participant Exil as Código Exil
   participant Runtime as Backend.Runtime
-  participant Host as Elixir ou Erlang
-  Exil->>Runtime: chamar função declarada com _ffi
-  Runtime->>Runtime: verificar argumentos e adaptar callbacks
-  Runtime->>Host: aplicar função nativa
-  Host-->>Runtime: resultado
-  Runtime-->>Exil: verificar e adaptar retorno
+  participant Host as Erlang / Elixir
+  Exil->>Runtime: chamar função _ffi
+  Runtime->>Runtime: adaptar callbacks (aridade 0..254)
+  Runtime->>Host: aplicar módulo:função/aridade
+  Host-->>Runtime: valor retornado
+  Runtime->>Runtime: checar retorno e estruturas contra spec
+  Runtime-->>Exil: valor validado ou erro de fronteira
 ```
 
 ## Perguntas frequentes
 
-**O que entra e o que sai?**
+**O que um módulo `.beam` exportado expõe?**
 
-`Emitter.forms/3` recebe a AST tipada e produz formas Erlang. O compilador usa `:compile.forms` para gerar bytecode.
+Exporta `init/1`, que recebe um `Core.RuntimeEnv` com o `Prelude` e dependências carregadas, apoiando-se em `Backend.Runtime`.
 
-**O que um artefato exporta?**
+**Como os módulos carregados são gerenciados na VM?**
 
-`init/1` recebe um `Core.RuntimeEnv` com as dependências inicializadas. O código gerado usa `Backend.Runtime`.
+`Backend.Beam.Loader` chama `:code.load_binary/3` em memória (`nofile`). O compilador reutiliza slots sem fechamentos e limita versões persistentes a 4096.
 
-**Quando o código carregado pode ser reutilizado?**
+**Quando uma sobrecarga usa despacho em execução?**
 
-O compilador reutiliza slots para programas sem fechamentos e mantém versões persistentes quando há fechamentos.
+Se todas as variantes emitem o mesmo corpo Erlang, o `Emitter` gera uma única função. Só quando diferem ele emite `Backend.Runtime.dispatch_overload/2`.
 
-**Quando uma interseção de funções precisa de despacho?**
+**Como padrões de `let` são emitidos?**
 
-Quando as assinaturas geram corpos Erlang diferentes, como no retorno de fechamentos com assinaturas diferentes. Corpos idênticos compartilham uma função.
-
-**Como o backend emite padrões de `let`?**
-
-A expressão é avaliada uma vez e o resultado é ligado às variáveis pelo casamento nativo de tuplas e mapas da BEAM.
+A expressão é avaliada uma vez e desestruturada com casamento nativo de tuplas e mapas da BEAM.
 
 ## Arquivos
 
 | Arquivo | Módulo | Função |
 | --- | --- | --- |
-| [`compiler.ex`](compiler.ex) | `Backend.Compiler` | Compila formas Erlang e prepara sua execução ou exportação. |
-| [`emitter.ex`](emitter.ex) | `Backend.Emitter` | Baixa nós da AST para o formato abstrato Erlang. |
-| [`runtime.ex`](runtime.ex) | `Backend.Runtime` | Fornece chamadas, vínculos de execução e adaptação da FFI. |
-| [`beam/`](beam/README.md) | — | Carrega o binário compilado; veja o detalhe da interface. |
-
-## Exemplo
-
-```exil
-(spec size (-> [Str] Int))
-(def size (_ffi :erlang :byte_size 1))
-(size "Exil")
-```
+| [`compiler.ex`](compiler.ex) | `Backend.Compiler` | Compila Abstract Forms com `:compile.forms/2`, executa ou grava `.beam`. |
+| [`emitter.ex`](emitter.ex) | `Backend.Emitter` | Baixa nós da AST tipada para Erlang Abstract Format preservando linhas. |
+| [`runtime.ex`](runtime.ex) | `Backend.Runtime` | Suporte em execução: chamadas, vínculos, sobrecarga e fronteira FFI. |
+| [`beam/loader.ex`](beam/loader.ex) | `Backend.Beam.Loader` | Carrega binários BEAM em memória via `:code.load_binary/3`. |

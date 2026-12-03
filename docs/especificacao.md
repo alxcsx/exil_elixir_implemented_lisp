@@ -1,292 +1,126 @@
-# Exil: especificação das mudanças no sistema de tipos
+# Exil: especificação da linguagem e do sistema de tipos
 
-Estado: implementado (03/12/2026).
-Contexto histórico: [`docs/relatorio-sistema-de-tipos.md`](relatorio-sistema-de-tipos.md).
-Guia de uso com exemplos verificados e limitações conhecidas: [`docs/sistema-de-tipos.md`](sistema-de-tipos.md).
+Guia prático com exemplos executáveis e saídas reais: [`docs/sistema-de-tipos.md`](sistema-de-tipos.md).
 
-A execução usa código BEAM gerado a partir da AST tipada, inclusive na expansão de macros.
+A execução compila a AST tipada para Erlang Abstract Format e carrega bytecode na BEAM, inclusive na expansão de macros.
 
-## 1. `Never`
+## 1. Tipos, reticulado e operações
 
-- Primitivo, sem valores. `Never <: T` para todo `T`.
-- Em uniões é neutro: `(U Never T) = T`. A união vazia `(U)` é `Never`.
-- Uma operação sobre uma expressão `Never` é aceita (o código nunca chega lá).
-- Pode ser escrito em anotações.
+- **Primitivos:** `Int`, `Float`, `Str` (binário Elixir/Erlang), `Symbol`, `Unknown` (topo) e `Never` (fundo).
+- **Símbolos literais:** `:true`, `:false`, `:ok`, etc. No `Prelude`, `Bool` é `(U :true :false)` e `Num` é `(U Int Float)`.
+- **Coleções e estruturas:** `(List T)`, tuplas `[T1 T2 ...]` e mapas `{:chave Tipo ...}` com subtipagem estrutural por largura (campos extras são aceitos).
+- **`Unknown`:** todo tipo é subtipo de `Unknown`. Operar sobre `Unknown` exige estreitamento explícito (`is?`, `switch` ou `Extra/assert`).
+- **`Never`:** tipo vazio; `Never <: T` para todo `T`. É neutro em uniões (`(U Never T) = T`) e `(U)` equivale a `Never`. Operações sobre expressões `Never` são aceitas.
+- **Álgebra de tipos (`Core.Type`):** uniões `(U ...)`, interseções `(& ...)`, `join` e `meet`. Primitivos distintos têm `meet = Never`.
 
-## 2. Inferência recursiva e referências antecipadas
+## 2. Funções, chamabilidade e sobrecarga
 
-- Para `def` de `fn` sem `spec`, o tipo recursivo é inferido por restrições (`Core.Infer`):
-  os parâmetros e o retorno recebem variáveis de inferência com limites inferiores e
-  superiores, e o tipo inferido do corpo precisa ser compatível com as restrições
-  impostas pelas chamadas recursivas (caso contrário, erro de definição recursiva
-  incompatível).
-- Recursão mútua no mesmo módulo é suportada quando as funções possuem `spec` explícita
-  (referências antecipadas são permitidas dentro de corpos de `fn`), desde que nenhuma
-  expressão de topo invoque uma função antes que todas as definições das quais ela
-  depende já tenham sido definidas.
-
-```lisp
-(def bad (fn [n] (if (== n 0) "not-an-int" (/ (bad (- n 1)) 2))))
-;; erro: definição recursiva incompatível: Str não é subtipo de Int
-```
-
-## 3. Tipos de função
-
-### 3.1 O que pode ser chamado
+### 2.1 Chamabilidade
 
 | Tipo do chamado | Regra |
 |---|---|
 | `(-> [A] B)` | argumento `<: A`; resultado `B` |
 | união de funções de mesma aridade | argumento serve a **todas**; resultado é a união dos retornos |
-| interseção de funções (sobrecarga) | usa o primeiro membro que aceita os argumentos; ver abaixo para argumentos união |
+| interseção de funções (sobrecarga) | primeiro membro que aceita os argumentos; ver abaixo para argumento união |
 | `Never` | aceito; resultado `Never` |
-| `Unknown`, união com não-função, aridades diferentes | **erro** |
+| `Unknown`, não-função ou aridades distintas | erro estático |
 
-Se nenhum membro aceita sozinho um argumento união, a chamada ainda é válida quando
-cada combinação das alternativas é aceita por algum membro; o resultado é a união dos
-retornos usados. Assim, `(& (-> [Int] Int) (-> [Float] Float))` aceita um `(U Int Float)`
-e é subtipo de `(-> [Num] Num)`.
+Se nenhum membro aceita sozinho um argumento união, a chamada é válida quando cada combinação das alternativas é aceita por algum membro; o resultado une os retornos usados.
 
-### 3.2 União, junção e interseção
+### 2.2 União, interseção e subtipagem de funções
 
-`(U (-> [Int] Int) (-> [Float] Float)) <: (-> [Num] Num)` é **falso**: um valor que é
-apenas `(-> [Int] Int)` não aceita `Float`. O limite comum é calculável:
+- `(U (-> [Int] Int) (-> [Float] Float)) <: (-> [Num] Num)` é **falso** (sua junção é `(-> [Never] Num)`).
+- `(& (-> [Int] Int) (-> [Float] Float)) <: (-> [Num] Num)` é **verdadeiro**.
+- Para aridade 1, `&(sᵢ→tᵢ) <: s→t` segue a subtipagem semântica (Frisch, Castagna e Benzaken): `s <: ∨sᵢ` e, para todo subconjunto próprio `P` dos índices, `s <: ∨(sᵢ, i∈P)` ou `∧(tᵢ, i∉P) <: t`. Para aridade maior que 1, vale a regra conservadora (algum membro sozinho é subtipo).
 
-- junção (supertipo): `(-> [A ∧ C] (B ∨ D))`; no exemplo, `(-> [Never] Num)`, que
-  nunca pode ser chamada com um valor;
-- a interseção `(& (-> [Int] Int) (-> [Float] Float))` é subtipo de
-  `(-> [(U Int Float)] (U Int Float))`.
+### 2.3 Sobrecarga (`&` e `Extra/def-overload`)
 
-`Core.Type` expõe `join` e `meet`. Tipos primitivos distintos têm `meet = Never`.
+- Sobrecarga não é inferida: declara-se com `spec` + `&` ou com `(import Extra)` e `def-overload`.
+- Uma `fn` com assinatura `&` é checada uma vez por membro, na ordem de declaração. Aridades diferentes são erro; assinaturas repetidas contam uma vez.
+- `Extra/def-overload` expande para uma `spec` com `&` e uma única `fn` que testa a tupla de argumentos com `is?` em ordem e termina em `Prelude/absurd`.
+- Quando o estreitamento torna um ramo inalcançável (`Never`), o verificador ainda checa o ramo, mas ignora seu tipo no resultado do `if`.
+- No backend (`Backend.Emitter`), variantes que geram o mesmo código Erlang compartilham um único corpo BEAM; variantes distintas usam despacho em execução (`Backend.Runtime.dispatch_overload/2`).
 
-Subtipagem de interseção de funções, aridade 1 (regra de Frisch, Castagna e Benzaken,
-*Semantic Subtyping*): `&(sᵢ→tᵢ) <: s→t` se, e somente se, `s <: ∨sᵢ` e, para todo
-subconjunto próprio `P` dos índices, `s <: ∨(sᵢ, i∈P)` ou `∧(tᵢ, i∉P) <: t`. Para
-aridade maior que 1, aplica-se a regra conservadora: algum membro, sozinho, é subtipo.
+### 2.4 Sombreamento e nomes qualificados
 
-### 3.3 Parâmetros sem anotação e sobrecarga
+- `def`, `spec` e `def-type` no topo do módulo admitem redefinição posicional. Uma nova `spec` substitui a anterior.
+- Dentro da nova definição, `(Type/prev Nome)` acessa o vínculo imediatamente anterior. `Type` é embutido e aceita alias (`(import Type as Earlier)`).
+- Identificadores qualificados separam módulo e nome: em `A/B/c`, o módulo é `A/B` e o nome é `c`. `/` sozinho permanece operador local.
 
-- O primeiro uso de um parâmetro como função cria uma restrição de função sobre a
-  variável de inferência do parâmetro.
-- Um uso posterior com tipos concretos incompatíveis é **erro**, citando as duas linhas.
-- Sobrecarga não é inferida. Ela só existe se declarada no contexto com `spec` e `&`
-  ou com a macro `def-overload`. Uma `fn` com essa `spec` é verificada uma vez para cada membro.
-- Valores do contexto com tipo união exigem estreitamento (`if` + `is?`, `assert` ou
-  `switch`) para operações que não valem para todos os membros.
+## 3. Genéricos (`forall`)
 
-### 3.4 Sobrecarga com `def-overload` e `&`
+- Quantificação apenas no topo da assinatura (posto 1). Variáveis aceitam limite superior, como `(forall [(A Int)] (-> [(List A)] Int))`.
+- `def` sem `spec` generaliza variáveis remanescentes preservando limites. Cada uso instancia variáveis novas com seus limites.
+- No corpo, variáveis de `forall` são **rígidas**: são subtipo apenas de si mesmas, do seu limite e de `Unknown`; nunca viram `Unknown` e não podem ser chamadas.
+- Variável sem solução no uso vira `Never` se ocorrer apenas em posição covariante do retorno; caso contrário, é erro.
 
-Importe `Extra` para declarar uma função com uma assinatura e um corpo por cláusula.
+## 4. Inferência, recursão e referências antecipadas
 
-```lisp
-(import Extra)
-(def-overload describe
-  ((-> [Int] Int) [number] (+ number 1))
-  ((-> [Str] Str) [text] text))
-```
+- Parâmetros sem anotação recebem variáveis de inferência com limites inferiores e superiores, resolvidas por restrições (`Core.Infer`, inspirado em *Simple-sub*, Parreaux, ICFP 2020).
+- O primeiro uso de um parâmetro como função impõe uma restrição de função; usos incompatíveis com tipos concretos geram erro citando ambas as linhas.
+- Em `def` de `fn` recursiva sem `spec`, o tipo do corpo deve satisfazer as restrições impostas pelas chamadas recursivas.
+- Recursão mútua no mesmo módulo exige `spec` explícita (referências antecipadas valem em corpos de `fn`). Expressões de topo não podem invocar uma função antes que todas as dependências dela existam (`Midfield.Check.DefinitionReadiness`).
 
-- A macro gera uma `spec` com `&` e uma única `def` com `fn`. Ela testa a tupla dos argumentos com `is?` na ordem das cláusulas e termina em `absurd`.
-- As cláusulas têm a mesma aridade e podem dar nomes distintos aos parâmetros. Os tipos dos argumentos devem ser testáveis por `is?`.
-- Quando o estreitamento deixa o valor testado com tipo `Never`, aquele ramo não contribui para o tipo do `if`. O verificador ainda checa o ramo e resolve seus nomes.
-- Uma `spec` repetida substitui a anterior. Use `&` diretamente para declarar a interseção e escrever o corpo à mão.
-- A combinação é a interseção (`&`): a função cumpre **todas** as assinaturas e quem
-  chama pode usar qualquer uma. Uma união (`U`) significaria "cumpre alguma delas" e,
-  com domínios disjuntos, não poderia ser chamada.
-- A `fn` é verificada uma vez para cada assinatura, na ordem de declaração.
-- Aridades diferentes são erro. Assinaturas repetidas contam uma vez.
-- `def`, `spec` e `def-type` no nível do módulo podem ser redefinidos (sombreamento posicional); dentro da nova definição, `(Type/prev nome)` acessa a definição imediatamente anterior. `Type` é um módulo embutido e admite alias como em `(import Type as Earlier)`.
+## 5. Estreitamento, ascrição, padrões e `switch`
 
-Identificadores qualificados separam módulo e nome. Em `A/B/c`, o módulo é
-`A/B` e o nome é `c`. `/` continua sendo um operador local. Nomes qualificados
-de valores, macros e tipos usam a resolução normal de imports e aliases.
+- **`(type-of T)`:** resolve a sintaxe de tipo no escopo do chamador em um descritor.
+- **`(Reflection/get-type expr)`:** descreve o tipo observado do valor em execução.
+- **`(Reflection/type-info tipo)`:** devolve a AST da sintaxe do tipo com aliases desdobrados um nível (em execução ou em macro).
+- **`(as expr T)`:** exige `tipo(expr) <: T` na compilação e atribui tipo `T` ao resultado. Na BEAM, executa apenas `expr` (não é cast).
+- **`(is? expr T)`:** macro do `Prelude` sobre `Prelude/matches-type?` com assinatura confiada `(-> [Unknown Unknown] (Narrows 0 1))`. Apenas o `Prelude` embutido pode declarar `Narrows`.
+- **Tipos testáveis em `is?`:** `Int`, `Float`, `Str`, `Symbol`, `List`, `Tuple`, `Map`, símbolo literal, tuplas, mapas, listas (percurso O(n)) e uniões de tipos testáveis, aliases recursivos testáveis e funções **apenas por aridade**. `Unknown`, `Never`, interseções e variáveis de tipo não são testáveis diretamente.
+- **Refinamento em `if`:** em `(if (is? x T) a b)` com identificador simples `x`, vale `tipo(x) ∧ T` em `a` e `tipo(x) \ T` em `b` (nada se subtrai de `Unknown`). Testar aridade a partir de `Unknown` produz `(-> [Never ...] Unknown)`.
+- **`(Extra/assert cond msg)`:** expande para `if` + `Prelude/panic`; estreita `cond` nas expressões seguintes.
+- **`(switch x (case [T padrão] corpo...) ...)`:** expande para `let` + `as` + `if` + `is?` + `let`. Avalia `x` uma vez; vence o primeiro ramo compatível. Sem `(else corpo...)`, verifica exaustividade via `as` e `Prelude/absurd`.
+- **Padrões de `let`:** aceitam tuplas e mapas aninhados e `_`. Exigem aridade exata em tuplas e presença das chaves literais em mapas (inclusive em todos os membros de uma união). Rejeitam chaves ausentes, literais como padrão e nomes duplicados.
 
-## 4. Genéricos
+## 6. Macros e diagnósticos
 
-- `def` sem `spec` **generaliza** as variáveis que sobram, preservando limites:
-  `(def bad (fn [x] (apply-int x)))` recebe
-  `(forall [(A Int)] (-> [(List A)] Int))`.
-- Cada uso **instancia** variáveis novas, levando os limites.
-- No corpo, a variável é um tipo **rígido**: só é subtipo de si mesma, do seu limite e
-  de `Unknown`. Nunca é trocada por `Unknown` e não pode ser chamada mesmo dentro de `fn`
-  aninhadas sem anotação.
-- Variável sem solução no uso vira `Never` quando só aparece em posição covariante do
-  resultado; caso contrário, é erro.
-- Quantificação apenas no topo da assinatura (posto 1).
-- A travessia de tipos cobre `List`, `Tuple`, `Fn`, `Union`, `Map` e interseção.
+- Macros expandem antes da checagem de tipos, tanto em expressões quanto em anotações de `def-type` e `spec`.
+- Corpos de `def-macro` passam pelo `Midfield.Check.TypeChecker` no escopo da definição (erros citam `(no corpo de <macro>)`).
+- Nós gerados carregam a linha da chamada e o nome da macro (`na linha N (na expansão de <macro>)`).
+- Higiene automática está fora do escopo; use `(gensym)` para vínculos temporários.
+- `(panic msg)` durante a expansão vira erro de compilação; retorno que não é AST (nem convertível por `Core.AST.to_ast/1`) também é erro de compilação.
 
-## 5. Estreitamento, `assert` e `switch`
-
-### 5.1 Tipos como valores e ascrição
-
-- `(type-of T)` resolve a sintaxe de tipo no escopo do chamador e produz seu descritor.
-  `(Reflection/get-type expr)` (após `(import Reflection)`) avalia a expressão e descreve o valor em execução. `(Reflection/type-info tipo)` devolve a AST da sintaxe do tipo com aliases desdobrados um nível (funciona tanto em execução quanto sobre sintaxe de tipo em corpo de macro).
-- `(as expr T)` exige estaticamente que a expressão satisfaça `T` e dá tipo `T` ao resultado.
-  Uma variável de inferência recebe a restrição. Na BEAM, executa-se somente `expr`.
-  Uma expressão do tipo `Unknown` continua precisando de estreitamento antes de `(as expr Int)`.
-
-### 5.2 Primitivas e macros de estreitamento
-
-- `(is? expr T)` (macro do prelúdio sobre `Prelude/matches-type?` e `type-of`): teste em
-  execução com resultado `Bool`. `T` deve ser **testável**: `Int`, `Float`, `Str`,
-  `Symbol`, `List`, `Tuple`, `Map`, símbolo literal, tupla, mapa e lista de tipos
-  testáveis, uniões de membros testáveis, aliases recursivos testáveis e função
-  **apenas pela aridade**. `Unknown`, `Never`, interseções e variáveis de tipo
-  não são testáveis diretamente.
-- `(if (is? x T) a b)`: quando `x` é um identificador, em `a` vale `x : tipo(x) ∧ T` e
-  em `b` vale `x : tipo(x) − T`. De `Unknown` não se subtrai nada. Testar a aridade a
-  partir de `Unknown` dá `(-> [Never ...] Unknown)`: cada argumento
-  precisaria ter tipo `Never`, que não tem valores.
-- `(panic mensagem) : Never` (função do prelúdio) aceita uma expressão de tipo `Str`.
-- `(absurd x) : Never` (função do prelúdio) exige `x : Never`.
-
-### 5.3 No prelúdio
-
-- `(assert cond msg)`: macro sobre `if` e `panic`; estreita quando `cond` usa `is?`
-  sobre um identificador. Fica sempre ligado.
-- `(switch x (case [T padrão] corpo...) ...)`: macro que expande para `let` + `as` + `if` + `is?` +
-  `let`. Vence o **primeiro** ramo que casa. Um último ramo `(else corpo...)` cobre
-  os valores restantes. Sem `else`, o `absurd` final exige exaustividade estática.
-  O sujeito é avaliado uma vez. Depois do teste, o ramo passa seu padrão para `let`.
-
-### 5.4 Padrões de `let`
-
-Cada par de `let` associa um identificador ou padrão ao valor de uma expressão.
-Padrões aceitam tuplas e mapas aninhados. A tupla precisa ter a aridade exata; o
-mapa precisa ter as chaves literais do padrão e pode ter outras. `_` descarta o
-valor. O verificador rejeita chaves ausentes, literais usados como padrões e nomes
-duplicados no mesmo `let`. Em uma união, todo membro precisa garantir a forma,
-e cada variável recebe a união dos tipos possíveis naquela posição.
-
-### 5.5 Macros em anotações
-
-A expansão percorre anotações de `def-type` e `spec` antes da checagem.
-Uma macro pode devolver a sintaxe de um tipo ou a AST de uma declaração inteira.
-`(gensym)` entrega um identificador fresco para vínculos temporários de macros.
-
-### 5.6 Erros em macros
-
-- Nós gerados por uma macro recebem a linha da **chamada** e o nome da macro.
-- A mensagem de erro indica `na linha N (na expansão de <macro>)`.
-- Corpos de `def-macro` são verificados pelo `Midfield.Check.TypeChecker` comum (erros no corpo citam
-  `(no corpo de <macro>)`).
-- `(panic msg)` produz erro de compilação na chamada da macro.
-- Um retorno de macro que não é AST (e não convertível por `Core.AST.to_ast/1`) é erro
-  de compilação, nunca exceção interna.
-- Exaustividade: o erro de `absurd` em um `switch` lista os tipos restantes.
-
-## 6. FFI com checagem de fronteira
-
-- `_ffi` é uma forma do núcleo com checagem de fronteira (§9, §11).
-- Uma definição `_ffi` usa a `spec` quando declarada. Sem `spec`, os argumentos e o
-  retorno têm tipo `Unknown`. Isso também vale dentro de corpos de macros.
-- A `spec` gera checagens em tempo de execução: o **resultado** de cada chamada (incluindo
-  valores aninhados em `List`, `Tuple`, `Map` e `Union`) e os argumentos/resultados de
-  funções que atravessam a fronteira são testados contra o tipo declarado. Falha produz
-  um erro de fronteira que cita o nome, o tipo esperado e o valor recebido.
-- Resultado genérico é testado contra o limite da variável. Limitação conhecida: isso
-  não prova que o resultado é o mesmo `A` dos argumentos.
-- Funções Exil passadas ao lado externo têm a **aridade real** (suportado para aridades
-  de 0 a 254; aridade 255 não é suportada) e conferem argumentos e resultado.
-- Todo valor função em execução, inclusive o de `_ffi`/`_unsafe_ffi`, conhece sua aridade.
-
-## 7. Erros permitidos em execução
-
-Um programa bem tipado só deve falhar em execução por divisão por zero; domínio de
-operador parcial (por exemplo `(** 2 -1)`); `panic`/`assert`; erro de fronteira na FFI;
-exceção do código externo; falta de recursos. (A solidez foi
-verificada empiricamente por quatro rodadas de auditoria adversarial e testes de
-regressão, não por prova formal.)
-
-## 8. Inferência de funções de ordem superior (correção de regressão)
-
-Estado: implementado.
-
-Uma versão intermediária passou a rejeitar programas válidos de ordem superior em relação
-à `master`. Parâmetros sem anotação agora recebem **variáveis de inferência** com limites
-inferiores e superiores, resolvidos por restrições (`Core.Infer`) e generalizados no `def`
-(inspirado em Parreaux, *The Simple Essence of Algebraic Subtyping*, ICFP 2020).
-
-| Programa | Esperado |
-|---|---|
-| `(def aplica (fn [f x] (f x)))` com `(aplica (fn [n] (+ n 1)) 1)` e `(aplica (fn [s] s) "oi")` | aceito, `{2, "oi"}` |
-| `(def compoe (fn [f g] (fn [x] (f (g x)))))` com duas `inc` | aceito, `3` |
-| a mesma `compoe` com `g` retornando `Str` e `f` somando | rejeitado na tipagem |
-| `(def duas (fn [f x] (f (f x))))` com `(duas (fn [n] (+ n 1)) 1)` | aceito, `3` |
-| `(def const (fn [x] (fn [y] x)))`, `(+ ((const 1) "a") 2)` | aceito, `3` |
-| `spec mapa (forall [A B] (-> [(-> [A] B) A] B))`, `(mapa (fn [n] (+ n 1)) 1)` | aceito, `2` |
-| a mesma `mapa` com segundo argumento `"a"` | rejeitado |
-| `(aplica id 1)` somado a 1 e `(aplica id "a")`, com `id` sem `spec` | aceito, `{2, "a"}` |
-| `(aplica2 + 1 2)`, com `aplica2` sem `spec` | aceito, `3` |
-| `(def n-vezes (fn [f n x] (if (== n 0) x (n-vezes f (- n 1) (f x)))))` | aceito, `8` para dobrar 3 vezes a partir de 1 |
-| `(def usa (fn [f] [(f 1) (f "a")]))` | continua rejeitado (posto 1, §3.3) |
-
-A §3.3 continua valendo para tipos concretos incompatíveis; usos que envolvem variáveis
-são unificados. Mensagens não mostram nomes internos como `R_T101_0`.
-
-## 9. `_unsafe_ffi` e `_ffi`
-
-Estado: implementado.
-
-**Princípio de projeto:** o menor código possível e nenhuma regra especial. A dificuldade de
-usar FFI sem anotação vem do próprio sistema de tipos (`Unknown`), não de uma proibição.
+## 7. Fronteira FFI (`_ffi` e `_unsafe_ffi`)
 
 | Forma | Sem `spec` | Com `spec` | Guardas em execução |
 |---|---|---|---|
-| `_ffi` | aceito: `(-> [Unknown ...] Unknown)` | usa a assinatura | sim, derivadas da assinatura (§6) |
-| `_unsafe_ffi` | aceito: `(-> [Unknown ...] Unknown)` | assinatura **confiada** | não: um erro pode surgir mais adiante no código |
+| `_ffi` | `(-> [Unknown ...] Unknown)` | usa a assinatura | sim (retorno, aninhados e callbacks) |
+| `_unsafe_ffi` | `(-> [Unknown ...] Unknown)` | assinatura confiada | não |
 
-- A única diferença principal entre as duas formas são as guardas.
-- As duas valem em qualquer lugar, inclusive no corpo de macros.
-- Corpos de macro são código comum: o verificador de tipos os confere, e usar um `Unknown`
-  exige estreitamento também ali. O retorno da macro continua validado como AST na expansão.
-- `_ffi` é uma forma do núcleo com checagem de fronteira.
-- **Guia de estilo (não é regra):** prefira declarar `spec` + `_ffi` no topo, fora do lugar de
-  uso.
+- Ambas funcionam em qualquer posição, inclusive em corpos de macro.
+- `_ffi` valida o resultado retornado (incluindo elementos de `List`, `Tuple`, `Map` e `Union`) e adapta callbacks Exil com **aridade real** (`0..254`; aridade `255` não é suportada).
+- Retorno genérico em `_ffi` é conferido apenas contra o limite da variável de tipo (não prova identidade com o tipo concreto do argumento).
 
-## 10. `Unknown`
+## 8. Núcleo mínimo e biblioteca padrão
 
-`Unknown` é o topo. Todo tipo é subtipo dele. Um valor `Unknown` pode ser
-repassado onde se espera `Unknown`, comparado e estreitado com `is?`, `switch`
-ou `assert`. Usá-lo onde se espera um tipo concreto exige estreitamento.
+| Camada | Formas / Módulos | Papel |
+|---|---|---|
+| Núcleo executável | `fn`, `let`, `def`, `if`, `_ffi`, `_unsafe_ffi` | Escopos, ramificação com estreitamento e fronteira externa. |
+| Compilação e expansão | `spec`, `def-type`, `forall`, `->`, `U`, `&`, `<:`, `type-of`, `as`, `def-module`, `import`, `def-macro`, `quote`, `unquote`, `unquote-splicing` | Tipos, módulos e metaprogramação antes da emissão. |
+| `Prelude` (padrão) | `Bool`, `Num`, operadores aritméticos/relacionais, `panic`, `absurd`, `matches-type?`, `is?`, `switch`, `defn`, `gensym` | Base confiável embutida (única com `Narrows`). |
+| `Extra` (import) | `def-overload`, `assert`, `not`, `**` | Macros e utilitários opcionais. |
+| `List` (import) | `list`, `head`, `tail`, `length`, `append` | Operações de listas. |
+| `Reflection` (import) | `get-type`, `type-info`, `instance-of?` | Inspeção de tipos em execução e em macros. |
+| `Ast` / `Switch` | Construtores/acessores de `Core.AST` e implementação de `switch` | Suporte à metaprogramação e biblioteca padrão. |
 
-Sem `spec`, a FFI retorna `Unknown`. A forma `_ffi` com `spec`
-continua aplicando o contrato da fronteira em execução (§6).
+## 9. Tipos recursivos
 
-Uma possibilidade futura, ainda sem implementação, é a chamada por símbolos
-`(call :Module :fn args...)`.
+- `def-type` é recursivo por padrão; `(Type/prev Nome)` acessa a definição anterior.
+- Toda autorreferência deve ser **contrativa** (sob mapa, tupla, `List` ou `->`). Aliases genéricos recursivos só podem referenciar a si mesmos com os mesmos parâmetros.
+- Subtipagem é coindutiva; `is?`, `switch` e a fronteira FFI desdobram tipos recursivos sob demanda.
+- **Limites:** sem recursão mútua entre `def-type`; tipos sem valor finito (como `{:next T}`) são aceitos; fechamentos mantêm o vínculo visto na definição.
 
-## 11. Núcleo mínimo
+## 10. Compilação BEAM e contrato de execução
 
-Estado: implementado.
+- `Backend.Compiler` emite Erlang Abstract Format (mantendo linhas da AST), compila com `:compile.forms/2` e carrega com `:code.load_binary/3`. `--compile --target DIR` grava `.beam` exportando `init/1` (requer `Backend.Runtime`).
+- Sessões longas (REPL/macros) têm limite de **4096 versões persistentes** de módulos na VM.
+- **Erros permitidos em execução:** divisão por zero (`/` com `0`); domínio de operadores parciais (`/` e `Extra/**` aceitam apenas `Int`, e `(Extra/** 2 -1)` falha); `panic` ou `Extra/assert`; erro de fronteira em `_ffi`; quebra de contrato em `_unsafe_ffi`; exceção externa; falta de recursos.
+- **Solidez:** qualquer outra falha de tipo em execução é defeito do verificador. A solidez não é provada formalmente.
+- **Extensão futura não implementada:** chamada dinâmica por símbolos `(call :Module :fn args...)`.
 
-- `panic` e `absurd` são funções do prelúdio. `absurd` recebe `Never`.
-- `is?` é uma macro sobre um predicado do prelúdio (`Prelude/matches-type?`) implementado
-  via `_unsafe_ffi`. A assinatura confiada `(Narrows 0 1)` identifica o argumento que será
-  estreitado e o argumento que contém o tipo. Só o `Prelude` embutido pode declarar essa
-  assinatura. `type-of` converte a sintaxe de tipos em um descritor. Testar função observa apenas aridade.
-- FFI verificada (`_ffi`) instala diretamente a fronteira sobre a função externa. A assinatura declarada é metadado
-  dessa função externa, inclusive em sobrecargas. O adaptador de fronteira trata callbacks
-  no ABI nativo.
-- Corpos de macro passam pelo verificador comum, com nomes resolvidos no escopo
-  da definição. A expansão valida o valor retornado como AST.
+## 11. Convenções de idioma
 
-## 12. Idioma do código
-
-Estado: implementado.
-
-- Identificadores são em inglês: Elixir e Exil, formas internas (`Narrows`,
-  `matches-type?`), nomes de tipos e nomes de
-  arquivos de amostra e teste.
-- Mensagens de erro continuam em português (preservando redações que já existiam na `master`).
-- Português aparece também em comentários e na documentação.
-
-Os operadores `/` e `**` aceitam somente `Int`. Sessões longas de REPL ou expansão de macros têm limite de 4096 versões persistentes de módulos na VM.
-
-## 13. Tipos recursivos e limites
-
-Estado: implementado.
-
-- `def-type` é recursivo por padrão (e.g., `(def-type IntList (U :nil {:head Int :tail IntList}))`); a definição anterior permanece acessível apenas via `(Type/prev Nome)`.
-- Toda autorreferência deve ser **contrativa** (sob mapa, tupla, `List` ou `->`); `(def-type T T)` e `(def-type T (U T Str))` são erro. Aliases genéricos recursivos só podem referenciar a si mesmos com os mesmos parâmetros.
-- `is?` e `switch` aceitam uniões quando todos os membros são testáveis, e desdobram tipos recursivos sob demanda em execução e na fronteira FFI.
-- Limites documentados: não há recursão mútua entre `def-type`; tipos sem valor finito (como `{:next T}`) são aceitos; fechamentos (closures) mantêm o vínculo visto no momento da definição.
+- Identificadores, tipos, formas internas e nomes de arquivos de código/teste são em inglês.
+- Mensagens de erro, comentários e documentação são em português.
