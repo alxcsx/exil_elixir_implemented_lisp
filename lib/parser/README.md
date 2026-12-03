@@ -6,4 +6,4 @@ Composto por:
 - Analisador Sintático (SyntaxAnalyzer)
 
 - Entrada: Código Fonte
-- Saida: AST Bruta
+- Saída: AST bruta para `Midfield.Modules.Plan`

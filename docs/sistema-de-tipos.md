@@ -301,7 +301,7 @@ Compiler Error: "assinatura de predicado inválida ou fora do Prelude na linha 1
 
 ## 6. FFI: `_ffi` e `_unsafe_ffi`
 
-Não há proibição especial contra FFI sem `spec`: sem assinatura, ambas retornam `Unknown`, de modo que o próprio sistema de tipos exige estreitamento antes de usar o valor. Ambas funcionam também dentro de corpos de macros (que agora passam pelo `TypeChecker`).
+Não há proibição especial contra FFI sem `spec`: sem assinatura, ambas retornam `Unknown`, de modo que o próprio sistema de tipos exige estreitamento antes de usar o valor. Ambas funcionam também dentro de corpos de macros (que passam pelo `Midfield.Check.TypeChecker`).
 
 | Forma | Sem `spec` | Com `spec` | Guardas em execução |
 |---|---|---|---|

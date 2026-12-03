@@ -185,7 +185,7 @@ defmodule Backend.Runtime do
     end
   end
 
-  defp external_argument(value, mod) when mod in [Core.AST, Midfield.TypeCase], do: value
+  defp external_argument(value, mod) when mod in [Core.AST, Midfield.Macros.TypeCase], do: value
   defp external_argument(value, _mod), do: unwrap_literal(value)
 
   defp boundary_signatures({:Intersection, members}),

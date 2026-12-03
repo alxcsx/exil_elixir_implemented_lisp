@@ -123,12 +123,14 @@ Cada módulo passa por seis fases, orquestradas por `Pipeline`:
 ```text
 Código-fonte
    ▼  1. Parse        Parser.Lexer → Parser.SyntaxAnalyzer
-   ▼  2. Módulos      Midfield.ModuleManager
-   ▼  3. Macros       Midfield.MacroExpander
-   ▼  4. Desugar      Midfield.Desugar
-   ▼  5. Tipos        Midfield.TypeChecker (+ Checker.*, Call.*, Binding.*, TypeParser/SignatureParser/TypeAlias, Core.Type.*, Core.Infer, Midfield.Gradual, Midfield.RuntimeCast)
+   ▼  2. Módulos      Midfield.Modules.Plan
+   ▼  3. Macros       Midfield.Macros.MacroExpander
+   ▼  4. Desugar      Midfield.Desugar.Desugar
+   ▼  5. Tipos        Midfield.Check.TypeChecker
    ▼  6. Backend      Backend.Compiler → formato abstrato Erlang → BEAM
 ```
+
+O [mapa de Midfield](lib/midfield/README.md) detalha as fases intermediárias.
 
 Antes de qualquer programa, o pipeline carrega `lib/stdlib/prelude.exl`. Esse arquivo, escrito na própria linguagem, atua como base confiável: define operadores, `panic`, `absurd`, `macro-error`, `matches-type?` (com `(Narrows 0 1)`), e macros como `is?`, `assert`, `type-case`, `defn` e `instance-of?`.
 
@@ -138,7 +140,7 @@ Antes de qualquer programa, o pipeline carrega `lib/stdlib/prelude.exl`. Esse ar
 ├── lib/
 │   ├── backend/       # Compiler e Emitter (formato abstrato Erlang → BEAM) e Runtime
 │   ├── core/          # AST, tipos, inferência, formatador e ambientes
-│   ├── midfield/      # Módulos, macros, desugar, type-case, gradual/narrow e verificação de tipos
+│   ├── midfield/      # modules/, macros/, desugar/ e check/
 │   ├── parser/        # Lexer e analisador sintático
 │   ├── stdlib/        # Biblioteca padrão (prelude.exl)
 │   ├── cli.ex         # Interface de linha de comando

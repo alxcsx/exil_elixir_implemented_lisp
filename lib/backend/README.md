@@ -1,6 +1,6 @@
 # Backend BEAM
 
-`Backend.Emitter` baixa a AST tipada para o
+`Backend.Emitter` baixa a AST tipada de `Midfield.Check.TypeChecker` para o
 [formato abstrato Erlang](https://www.erlang.org/docs/25/apps/erts/absform.html).
 `Backend.Compiler` compila as formas com `:compile.forms`, carrega o módulo
 e executa a inicialização na ordem da fonte. Os corpos das funções Exil são

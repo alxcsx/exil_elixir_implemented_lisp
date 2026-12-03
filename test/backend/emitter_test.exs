@@ -4,7 +4,7 @@ defmodule Backend.CompilerTest do
   alias Core.AST
   alias Core.AST.{Identifier, List, Literal, Tuple}
   alias Core.Env
-  alias Midfield.MacroExpander
+  alias Midfield.Macros.MacroExpander
 
   def id(name), do: %Identifier{name: name}
   def int(val), do: %Literal{type: :Int, value: val}

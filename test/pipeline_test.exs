@@ -415,13 +415,13 @@ defmodule PipelineTest do
 
   defp build!(code) do
     {:ok, forms} = Parser.parse(code)
-    {:ok, modules} = Midfield.ModuleManager.identify_modules(forms)
+    {:ok, modules} = Midfield.Modules.Identify.identify_modules(forms)
     base = Core.Env.new()
 
     Enum.map(modules, fn module ->
       env = %{Core.Env.new(base) | current_module: module.name}
-      {:ok, expanded, _env} = Midfield.MacroExpander.run(module, env)
-      {:ok, desugared} = Midfield.Desugar.run(expanded)
+      {:ok, expanded, _env} = Midfield.Macros.MacroExpander.run(module, env)
+      {:ok, desugared} = Midfield.Desugar.Desugar.run(expanded)
       desugared
     end)
   end

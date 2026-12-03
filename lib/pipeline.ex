@@ -7,16 +7,16 @@ defmodule Pipeline do
           ▼  1. Parse (Parser.Lexer -> Parser.SyntaxAnalyzer)
       AST Bruta
           │
-          ▼  2. Module Identification (Midfield.ModuleManager)
+          ▼  2. Plano de módulos (Midfield.Modules.Plan)
       Módulos & Plano de Compilação
           │
-          ▼  3. Macro Expansion (Midfield.MacroExpander)
+          ▼  3. Expansão de macros (Midfield.Macros.MacroExpander)
       AST Expandida
           │
-          ▼  4. Desugar (Midfield.Desugar)
+          ▼  4. Normalização (Midfield.Desugar.Desugar)
       AST Normalizada
           │
-          ▼  5. Type Check (Midfield.TypeChecker)
+          ▼  5. Verificação de tipos (Midfield.Check.TypeChecker)
       AST Tipada
           │
           ▼  6. Backend (Backend.Compiler)
@@ -24,9 +24,10 @@ defmodule Pipeline do
   """
 
   alias Core.Env
+  alias Midfield.Constants.SourceFiles
 
-  @default_std Path.expand("stdlib", __DIR__)
-  @prelude_file Path.join(@default_std, "prelude.exl")
+  @default_std SourceFiles.stdlib_dir()
+  @prelude_file SourceFiles.prelude_file()
 
   def base_env do
     base_compile_env = %{Env.new() | runtime_env: %Core.RuntimeEnv{}}
@@ -41,7 +42,7 @@ defmodule Pipeline do
     env = Keyword.get_lazy(opts, :env, &base_env/0)
 
     with {:ok, forms} <- Parser.parse(source),
-         {:ok, plan, env} <- Midfield.ModuleManager.build_plan(forms, env, opts),
+         {:ok, plan, env} <- Midfield.Modules.Plan.build_plan(forms, env, opts),
          {:ok, results, env} <- compile_plan(plan, env) do
       {:ok, results, %{env | file: nil}}
     end
@@ -65,7 +66,7 @@ defmodule Pipeline do
     mode = Keyword.get(opts, :expansion, :full)
 
     with {:ok, forms} <- Parser.parse(source),
-         {:ok, plan, planned_env} <- Midfield.ModuleManager.build_plan(forms, env, opts) do
+         {:ok, plan, planned_env} <- Midfield.Modules.Plan.build_plan(forms, env, opts) do
       inspect_plan(
         plan,
         planned_env,
@@ -102,7 +103,7 @@ defmodule Pipeline do
       module_mode = if mode == :once and not shown?, do: :full, else: mode
       module_env = module_compile_env(module, current, module.name == entry_name)
 
-      case Midfield.MacroExpander.inspect_module(module, module_env, module_mode) do
+      case Midfield.Macros.MacroExpander.inspect_module(module, module_env, module_mode) do
         {:ok, expanded, next} ->
           next = %{
             next
@@ -133,16 +134,16 @@ defmodule Pipeline do
 
   @doc """
   Compila um módulo através das fases:
-  3. Macro Expansion -> 4. Desugar -> 5. Type Check -> 6. Backend
+  3. Expansão de macros -> 4. Normalização -> 5. Verificação de tipos -> 6. Backend
   """
   def compile_module(module, _mode, env, opts \\ []) do
     is_entry = Keyword.get(opts, :is_entry, module.name == (env.current_module || :__main__))
 
     module_env = module_compile_env(module, env, is_entry)
 
-    with {:ok, expanded, module_env} <- Midfield.MacroExpander.run(module, module_env),
-         {:ok, desugared} <- Midfield.Desugar.run(expanded),
-         {:ok, typed_ast, module_env} <- Midfield.TypeChecker.run(desugared, module_env),
+    with {:ok, expanded, module_env} <- Midfield.Macros.MacroExpander.run(module, module_env),
+         {:ok, desugared} <- Midfield.Desugar.Desugar.run(expanded),
+         {:ok, typed_ast, module_env} <- Midfield.Check.TypeChecker.run(desugared, module_env),
          {:ok, result, module_env} <- Backend.Compiler.run(typed_ast, module_env) do
       {:ok, result, module_env}
     end

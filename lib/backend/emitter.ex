@@ -2,6 +2,10 @@ defmodule Backend.Emitter do
   @moduledoc "Baixa a AST Exil para o formato abstrato Erlang."
   alias Core.AST
   alias Core.AST.{Identifier, List, Literal, Tuple}
+  alias Midfield.Constants.{Language, Limits}
+
+  @ffi_forms Language.ffi_forms()
+  @ffi_arities Limits.ffi_arities()
 
   def forms(%AST.Module{body: body, meta: meta}, module, opts \\ []) do
     file = meta[:file] || "exil"
@@ -152,7 +156,7 @@ defmodule Backend.Emitter do
          _locals,
          next
        )
-       when form in [:_ffi, :_unsafe_ffi] and is_atom(mod) and is_atom(fun) and arity in 0..255 do
+       when form in @ffi_forms and is_atom(mod) and is_atom(fun) and arity in @ffi_arities do
     options = Map.take(meta, [:ffi_signature, :ffi_name])
     args = Enum.map([mod, fun, arity, options], &literal/1)
     {runtime(if(form == :_ffi, do: :ffi, else: :unsafe_ffi), args, line(meta)), next}

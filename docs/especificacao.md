@@ -135,7 +135,7 @@ Uma `spec` repetida substitui a anterior. Para estender uma assinatura formando 
 
 - Nós gerados por uma macro recebem a linha da **chamada** e o nome da macro.
 - A mensagem de erro indica `na linha N (na expansão de <macro>)`.
-- Corpos de `def-macro` são verificados pelo `TypeChecker` comum (erros no corpo citam
+- Corpos de `def-macro` são verificados pelo `Midfield.Check.TypeChecker` comum (erros no corpo citam
   `(no corpo de <macro>)`).
 - `(macro-error msg)` (alias de `panic` no prelúdio) produz erro de compilação na chamada.
 - Um retorno de macro que não é AST (e não convertível por `Core.AST.to_ast/1`) é erro

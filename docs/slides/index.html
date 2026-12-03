@@ -378,7 +378,7 @@
       <line x1="112" y1="82" x2="138" y2="82" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
 
       <rect x="140" y="48" width="140" height="68" rx="8" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-      <text x="210" y="76" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">ModuleManager</text>
+      <text x="210" y="76" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">Modules.Plan</text>
       <text x="210" y="98" text-anchor="middle" fill="#141118" font-size="13">módulos/imports</text>
       <line x1="280" y1="82" x2="306" y2="82" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
 
@@ -394,7 +394,7 @@
 
       <rect x="612" y="48" width="134" height="68" rx="8" fill="#4B275F"/>
       <text x="679" y="76" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">TypeChecker</text>
-      <text x="679" y="98" text-anchor="middle" fill="#B39DDB" font-size="12">Checker · Call · Parser</text>
+      <text x="679" y="98" text-anchor="middle" fill="#B39DDB" font-size="12">formas e chamadas</text>
       <line x1="746" y1="82" x2="772" y2="82" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
 
       <rect x="774" y="48" width="118" height="68" rx="8" fill="#141118"/>
@@ -403,7 +403,7 @@
     </svg>
     <p class="note"><code>Backend.Compiler</code> compila para Erlang Abstract Format e carrega na BEAM; o interpretador foi removido.</p>
   </div>
-  <aside class="speaker">Compiler substituiu o interpretador como caminho único de execução, REPL e expansão de macros.</aside>
+  <aside class="speaker">As fases intermediárias estão em <code>lib/midfield/modules/</code>, <code>macros/</code>, <code>desugar/</code> e <code>check/</code>. Compiler substituiu o interpretador como caminho único de execução, REPL e expansão de macros.</aside>
 </section>
 
 <!-- 3. MACROS -->
