@@ -71,11 +71,7 @@ defmodule Pipeline do
   end
 
   defp inspect_plan(plan, env, entry_path, mode, include_dependencies?) do
-    entry_name =
-      case Elixir.List.last(plan) do
-        {module, _} -> module.name
-        nil -> env.current_module
-      end
+    entry_name = entry_module_name(plan, env.current_module)
 
     Enum.reduce_while(plan, {:ok, [], env}, fn {module, path}, {:ok, results, current} ->
       shown? = include_dependencies? or path == entry_path
@@ -84,16 +80,7 @@ defmodule Pipeline do
 
       case Midfield.Macros.MacroExpander.inspect_module(module, module_env, module_mode) do
         {:ok, expanded, next} ->
-          next = %{
-            next
-            | current_module: current.current_module,
-              file: current.file,
-              imports: current.imports,
-              aliases: current.aliases
-          }
-
-          next = Env.mark_defined(next, module.name)
-          next = if path, do: Env.mark_loaded(next, path), else: next
+          next = finish_module_env(next, current, module.name, path, false)
           results = if shown?, do: [expanded | results], else: results
           {:cont, {:ok, results, next}}
 
@@ -142,32 +129,14 @@ defmodule Pipeline do
   # --  Helpers
 
   defp compile_plan(plan, env) do
-    entry_module =
-      case List.last(plan) do
-        {%Core.AST.Module{name: name}, _} -> name
-        _ -> env.current_module || :__main__
-      end
+    entry_module = entry_module_name(plan, env.current_module || :__main__)
 
     Enum.reduce_while(plan, {:ok, [], env}, fn {module, path}, {:ok, acc, current_env} ->
       is_entry = module.name == entry_module
 
       case compile_module(module, :beam, current_env, is_entry: is_entry) do
         {:ok, result, mod_env} ->
-          new_env =
-            if is_entry do
-              mod_env
-            else
-              %{
-                mod_env
-                | current_module: current_env.current_module,
-                  file: current_env.file,
-                  imports: current_env.imports,
-                  aliases: current_env.aliases
-              }
-            end
-
-          new_env = Env.mark_defined(new_env, module.name)
-          new_env = if path, do: Env.mark_loaded(new_env, path), else: new_env
+          new_env = finish_module_env(mod_env, current_env, module.name, path, is_entry)
           acc = if path == env.file, do: [result | acc], else: acc
           {:cont, {:ok, acc, new_env}}
 
@@ -179,5 +148,30 @@ defmodule Pipeline do
       {:ok, results, env} -> {:ok, Enum.reverse(results), env}
       {:error, _} = error -> error
     end
+  end
+
+  defp entry_module_name(plan, default_name) do
+    case Elixir.List.last(plan) do
+      {%Core.AST.Module{name: name}, _} -> name
+      _ -> default_name
+    end
+  end
+
+  defp finish_module_env(mod_env, current_env, module_name, path, is_entry) do
+    new_env =
+      if is_entry do
+        mod_env
+      else
+        %{
+          mod_env
+          | current_module: current_env.current_module,
+            file: current_env.file,
+            imports: current_env.imports,
+            aliases: current_env.aliases
+        }
+      end
+
+    new_env = Env.mark_defined(new_env, module_name)
+    if path, do: Env.mark_loaded(new_env, path), else: new_env
   end
 end
