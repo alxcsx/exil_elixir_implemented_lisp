@@ -1081,6 +1081,28 @@ int f(V v) {
   <aside class="speaker">Em Haskell o aviso pode ser promovido a erro; em Java vale para switch com padrões em tipos selados.</aside>
 </section>
 
+<!-- 19b. TIPOS RECURSIVOS -->
+<section id="recursivos" class="slide">
+  <p class="kicker">Tipos Recursivos</p>
+  <h2>Aliases recursivos contrativos e <code>type-case</code></h2>
+  <div class="body-grow">
+    <div class="split">
+      <div style="display:flex;flex-direction:column;gap:1.4vh;">
+        <pre class="code" data-lang="exil">(def-type IntList (U :nil {:head Int :tail IntList}))
+(def-type IntTree (U :leaf {:value Int :left IntTree :right IntTree}))</pre>
+        <p class="note"><code>def-type</code> é recursivo por padrão; <code>(Type/prev T)</code> (ou <code>prev</code>) acessa a definição anterior.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:1.2vh;">
+        <ul style="font-size:0.95rem;line-height:1.45;">
+          <li>Contratividade obrigatória (sob mapa, tupla, <code>List</code> ou <code>-&gt;</code>); subtipagem coindutiva.</li>
+          <li><code>is?</code> e <code>type-case</code> desdobram em execução até a profundidade do valor.</li>
+          <li><strong>Limites:</strong> sem recursão mútua; tipos sem valor finito aceitos; sem cast de <code>Dynamic</code> para recursivo com <code>-&gt;</code>; closures mantêm o vínculo da definição.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- 20. ESCAPES -->
 <section id="escapes" class="slide">
   <p class="kicker">Limites</p>

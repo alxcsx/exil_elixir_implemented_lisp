@@ -260,3 +260,12 @@ Estado: implementado.
 - Português aparece também em comentários e na documentação.
 
 Os operadores `/` e `**` aceitam somente `Int`. Sessões longas de REPL ou expansão de macros têm limite de 4096 versões persistentes de módulos na VM.
+
+## 13. Tipos recursivos e limites
+
+Estado: implementado.
+
+- `def-type` é recursivo por padrão (e.g., `(def-type IntList (U :nil {:head Int :tail IntList}))`); a definição anterior permanece acessível apenas via `(Type/prev Nome)` (ou alias `prev`).
+- Toda autorreferência deve ser **contrativa** (sob mapa, tupla, `List` ou `->`); `(def-type T T)` e `(def-type T (U T Str))` são erro. Aliases genéricos recursivos só podem referenciar a si mesmos com os mesmos parâmetros.
+- `is?` e `type-case` aceitam uniões quando todos os membros são testáveis, e desdobram tipos recursivos sob demanda em execução e na fronteira FFI.
+- Limites documentados: não há recursão mútua entre `def-type`; tipos sem valor finito (como `{:next T}`) são aceitos; não há casts de `Dynamic` para tipos recursivos contendo `->`; fechamentos (closures) mantêm o vínculo visto no momento da definição.

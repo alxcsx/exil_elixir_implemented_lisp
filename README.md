@@ -168,6 +168,7 @@ A pasta `samples/` reúne programas de exemplo, todos executáveis com `./exil s
 | `overload.exl` | Sobrecarga de funções com múltiplas `spec` e `&`. |
 | `generics.exl` | Polimorfismo paramétrico e propagação de limites com `forall`. |
 | `narrowing.exl` | Estreitamento de tipos com `is?`, `assert` e `type-case`. |
+| `recursive_types.exl` | Tipos recursivos (`IntList` e `IntTree`) com `type-case` e acessores FFI. |
 | `safe_ffi.exl` | FFI com `spec`, checagem de fronteira e callbacks com aridade real. |
 | `ffi_in_macro.exl` | `_ffi` verificada em corpo de macro e `_unsafe_ffi` confiada. |
 | `macro_errors.exl` | Expansão de macros com rastreamento de linha. |

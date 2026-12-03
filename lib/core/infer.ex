@@ -214,6 +214,14 @@ defmodule Core.Infer do
       else: if(Type.subtype?(a, b), do: :ok, else: {:error, {a, b}})
   end
 
+  defp step(a, {:Union, members}, seen) do
+    if Enum.any?(members, &(attempt(fn -> constrain(a, &1, seen) end) == :ok)) do
+      :ok
+    else
+      {:error, {a, {:Union, members}}}
+    end
+  end
+
   defp step(a, b, _seen), do: if(Type.subtype?(a, b), do: :ok, else: {:error, {a, b}})
 
   defp each(items, fun, _a, _b) do

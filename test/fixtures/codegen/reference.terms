@@ -96,6 +96,7 @@
       {function,<<"(-> [(U Int Float)] (U :true :false))">>},
       {true,true,true,true}]}}.
 {<<"samples/recursion.exl">>,{ok,[{120,13,55,true}]}}.
+{<<"samples/recursive_types.exl">>,{ok,[{6,20}]}}.
 {<<"samples/safe_ffi.exl">>,{ok,[{4,[2,3,4]}]}}.
 {<<"samples/types.exl">>,
  {ok,[{true,true,true,true,true,<<"generico-str">>,30,42,

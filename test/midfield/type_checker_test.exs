@@ -908,5 +908,26 @@ defmodule Midfield.TypeCheckerTest do
         "esperado RecFn"
       )
     end
+
+    test "constraining variável de inferência contra união recursiva aceita :nil e rejeita Int" do
+      assert {:ok, [%{head: 1, tail: nil}], _} =
+               Pipeline.run("""
+               (def-type L (U :nil {:head Int :tail L}))
+               (def f (fn [x] {:head 1 :tail x}))
+               (spec y L)
+               (def y (f :nil))
+               y
+               """)
+
+      assert_error(
+        """
+        (def-type L (U :nil {:head Int :tail L}))
+        (def f (fn [x] {:head 1 :tail x}))
+        (spec y L)
+        (def y (f 5))
+        """,
+        "esperado L"
+      )
+    end
   end
 end

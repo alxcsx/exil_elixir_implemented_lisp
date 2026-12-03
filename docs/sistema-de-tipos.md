@@ -465,6 +465,7 @@ Mesmo em um programa bem tipado, podem ocorrer em tempo de execução:
 - **Regra de referências antecipadas:** recursão mútua entre `fn` com `spec` é aceita, mas qualquer chamada de topo antes que todas as definições dependentes existam é erro de compilação.
 - **Callbacks FFI até aridade 254:** a conversão para funções nativas da BEAM cobre aridades `0..254`; aridade `255` não é suportada.
 - **Retorno genérico em `_ffi`:** verificado apenas contra o limite da variável de tipo (não prova identidade com o tipo concreto recebido nos argumentos).
-- **Estreitamento em `is?`/`assert`:** atua apenas sobre identificadores simples (não expressões compostas) e só aceita tipos testáveis (não aceita `Unknown`, `Never`, uniões, interseções ou variáveis de tipo diretamente).
+- **Estreitamento em `is?`/`assert`:** atua apenas sobre identificadores simples (não expressões compostas) e aceita tipos testáveis (incluindo tipos recursivos e uniões cujos membros sejam todos testáveis; rejeita `Unknown`, `Never`, interseções ou variáveis de tipo diretamente).
+- **Tipos recursivos:** `def-type` é recursivo por padrão com checagem de contratividade (autorreferência sob mapa, tupla, `List` ou `->`) e subtipagem coindutiva; não há recursão mútua entre `def-type`, tipos sem valor finito (como `{:next T}`) são aceitos, não há casts de `Dynamic` para tipos recursivos contendo `->`, e fechamentos mantêm o vínculo visto na definição (sombreamento posicional com `Type/prev`/`prev`).
 - **Interseção de funções com aridade > 1:** subtipagem usa a regra conservadora (algum membro sozinho precisa ser subtipo).
 - **Polimorfismo de posto 1:** `forall` só é aceito no topo da assinatura.

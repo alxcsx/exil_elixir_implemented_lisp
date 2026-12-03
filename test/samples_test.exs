@@ -46,6 +46,8 @@ defmodule SamplesTest do
     for path <- paths do
       assert {:ok, _, _} = Pipeline.run_file(path), "sample failed: #{path}"
     end
+
+    assert {:ok, [{6, 20}], _} = Pipeline.run_file("samples/recursive_types.exl")
   end
 
   test "FFI boundary example passes type checking before failing at runtime" do
