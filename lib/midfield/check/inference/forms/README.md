@@ -1,24 +1,46 @@
-# Formas
+# Formas da linguagem
+
+Cada forma valida sua estrutura, checa subexpressões e registra suas anotações na AST.
 
 ```mermaid
-flowchart TD
-  A["Nó selecionado pelo TypeChecker"] --> B["Checa a forma e suas subexpressões"]
-  B --> C["Anota tipos, vínculos ou assinaturas"]
-  C --> D["Nó reescrito e ambiente resultante"]
+flowchart LR
+  Form["Forma reconhecida"] --> Children["Checa subexpressões no escopo"]
+  Children --> Meta["Registra tipo, vínculo ou assinatura"]
+  Meta --> Output["Nó e ambiente resultante"]
 ```
 
-| Arquivo | Função |
-| --- | --- |
-| [`def.ex`](def.ex) | Checa definições de módulo e registra o vínculo final. |
-| [`def_type.ex`](def_type.ex) | Registra novos tipos e disponibiliza a definição anterior quando existe. |
-| [`fn.ex`](fn.ex) | Infere tipos de parâmetros e a assinatura da função. |
-| [`let.ex`](let.ex) | Checa valores e introduz vínculos locais. |
-| [`if.ex`](if.ex) | Checa os ramos com ambientes estreitados e combina seus tipos. |
-| [`literal.ex`](literal.ex) | Checa dados e resolve identificadores como valores. |
-| [`type_forms.ex`](type_forms.ex) | Trata `_type` e `<:` e resolve a definição anterior para o vínculo embutido `Type/prev`. |
-| [`ffi.ex`](ffi.ex) | Valida a forma de declaração de uma função externa. |
+## Perguntas frequentes
 
-Os valores de `let` ficam disponíveis no corpo. O `if` abaixo retorna `42`.
+**Onde são introduzidos os nomes locais?**
+
+`Fn` e `Let` checam seus corpos em ambientes derivados, depois de vincular parâmetros ou nomes locais.
+
+**Quem combina os resultados de `if`?**
+
+`If` checa cada ramo no ambiente correspondente e registra o tipo resultante.
+
+**Como chega um contrato FFI à execução?**
+
+A forma FFI valida módulo, função e aridade. A checagem de declaração acrescenta a assinatura, quando há `spec`.
+
+**O que faz `Type/prev`?**
+
+Seleciona o vínculo anterior no contexto de uma redefinição. Essa referência é marcada para o backend.
+
+## Arquivos
+
+| Arquivo | Módulo | Função |
+| --- | --- | --- |
+| [`def.ex`](def.ex) | `Midfield.Check.Inference.Forms.Def` | Verifica o corpo de uma definição e registra o vínculo de módulo. |
+| [`def_type.ex`](def_type.ex) | `Midfield.Check.Inference.Forms.DefType` | Registra aliases, incluindo sua referência recursiva temporária. |
+| [`ffi.ex`](ffi.ex) | `Midfield.Check.Inference.Forms.Ffi` | Valida a forma externa antes da checagem de chamadas. |
+| [`fn.ex`](fn.ex) | `Midfield.Check.Inference.Forms.Fn` | Infere a assinatura de uma função a partir dos usos dos parâmetros. |
+| [`if.ex`](if.ex) | `Midfield.Check.Inference.Forms.If` | Checa os ramos e combina os tipos de resultado. |
+| [`let.ex`](let.ex) | `Midfield.Check.Inference.Forms.Let` | Checa valores e introduz nomes em um escopo local. |
+| [`literal.ex`](literal.ex) | `Midfield.Check.Inference.Forms.Literal` | Percorre dados e resolve identificadores como expressões. |
+| [`type_forms.ex`](type_forms.ex) | `Midfield.Check.Inference.Forms.TypeForms` | Checa descritores, subtipagem e acesso a uma definição anterior. |
+
+## Exemplo
 
 ```exil
 (let [n 41] (if (== n 41) (+ n 1) 0))

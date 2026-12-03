@@ -1,5 +1,9 @@
 defmodule Midfield.Check.Inference.Forms.TypeForms do
-  @moduledoc false
+  @moduledoc """
+  **Como trata `_type` e `<:`?** Converte anotações em descritores e resolve comparações estáticas quando possível.
+
+  **Por que trata `Type/prev` durante a checagem?** O vínculo resolvido precisa selecionar a definição imediatamente anterior à redefinição.
+  """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]
 

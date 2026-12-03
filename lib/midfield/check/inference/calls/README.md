@@ -1,24 +1,44 @@
-# Chamadas
+# Chamadas e estreitamento
+
+A checagem de aplicações verifica quais argumentos o tipo da função aceita e anota o resultado.
 
 ```mermaid
 flowchart TD
-  A["Cabeça e argumentos"] --> B["Resolve vínculo e verifica aridade"]
-  B --> C["Verifica argumentos e resolve assinatura, sobrecarga ou união"]
-  C --> D["Anota resultado e eventual predicado de tipo"]
+  Head["Tipo da cabeça"] --> Kind{"Qual tipo?"}
+  Kind -->|"Função"| Single["Confere a assinatura"]
+  Kind -->|"União"| Union["Confere todos os membros"]
+  Kind -->|"Interseção de funções"| Overload["Seleciona assinatura ou verifica cobertura"]
+  Kind -->|"Variável de inferência"| Constraint["Acrescenta uma restrição de função"]
 ```
 
-| Arquivo | Função |
-| --- | --- |
-| [`call.ex`](call.ex) | Despacha chamadas de acordo com o tipo da cabeça. |
-| [`arguments.ex`](arguments.ex) | Checa argumentos, aridade e restrições de subtipagem. |
-| [`narrowing.ex`](narrowing.ex) | Valida descritores de predicados e estreita vínculos nos ramos e na continuação. |
-| [`overload.ex`](overload.ex) | Seleciona variantes de uma sobrecarga e verifica cobertura. |
-| [`union.ex`](union.ex) | Verifica alternativas de uma união de funções e combina resultados. |
+## Perguntas frequentes
 
-O predicado permite usar `x` como `Int` no primeiro ramo.
+**Por que a união exige mais do que uma sobrecarga?**
+
+Em uma união, qualquer membro pode ser a função em execução, então todos devem aceitar os argumentos. A sobrecarga pode escolher uma assinatura que os aceite.
+
+**Como um predicado estreita o tipo?**
+
+Uma assinatura com `Narrows` marca o identificador e o padrão testável. Os ramos do `if` recebem vínculos próprios.
+
+**Quando o estreitamento vale depois do `if`?**
+
+Quando um dos ramos tem tipo `Never`, o fluxo que segue usa o vínculo do ramo que pode retornar.
+
+## Arquivos
+
+| Arquivo | Módulo | Função |
+| --- | --- | --- |
+| [`arguments.ex`](arguments.ex) | `Midfield.Check.Inference.Calls.Arguments` | Confere a aridade e impõe restrições sobre os argumentos. |
+| [`call.ex`](call.ex) | `Midfield.Check.Inference.Calls.Call` | Despacha a aplicação conforme o vínculo da cabeça. |
+| [`narrowing.ex`](narrowing.ex) | `Midfield.Check.Inference.Calls.Narrowing` | Interpreta predicados de tipo e atualiza vínculos por ramo. |
+| [`overload.ex`](overload.ex) | `Midfield.Check.Inference.Calls.Overload` | Seleciona assinaturas compatíveis e verifica cobertura de uniões. |
+| [`union.ex`](union.ex) | `Midfield.Check.Inference.Calls.Union` | Checa a aplicação de uma união de tipos de função. |
+
+## Exemplo
 
 ```exil
-(spec x (U Int Str))
+(spec x Unknown)
 (def x 41)
 (if (is? x Int) (+ x 1) 0)
 ```

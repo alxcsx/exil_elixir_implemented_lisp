@@ -1,27 +1,37 @@
 # Midfield
 
+As fases intermediárias transformam as formas do parser em módulos prontos para o backend.
+
 ```mermaid
-flowchart TD
-  A["AST do parser"] --> B["1. Plano de módulos"]
-  B --> C["2. Expansão de macros"]
-  C --> D["3. Normalização"]
-  D --> E["4. Verificação de tipos"]
-  E --> F["AST tipada para o Backend"]
-  C -.->|verifica corpos de macro| E
+flowchart LR
+  AST["Formas do parser"] --> Plan["Plano de módulos"]
+  Plan --> Macros["Expansão de macros"]
+  Macros --> Desugar["Normalização"]
+  Desugar --> Check["Checagem"]
+  Check --> Result["AST tipada"]
 ```
 
-| Arquivo | Função |
-| --- | --- |
-| [`modules/`](modules/README.md) | Identifica módulos, descobre dependências e monta o plano. |
-| [`macros/`](macros/README.md) | Registra e executa macros, expandindo chamadas. |
-| [`desugar/`](desugar/README.md) | Normaliza a representação de parâmetros variádicos. |
-| [`check/`](check/README.md) | Resolve vínculos, infere tipos e aplica estreitamento. |
-| [`constants/`](constants/README.md) | Vocabulário e valores compartilhados pelas fases. |
-| [`diagnostics/`](diagnostics/README.md) | Formata erros com os dados disponíveis da fonte. |
+## Perguntas frequentes
 
-A macro do Prelude gera uma definição de função. A chamada é verificada e retorna `42`.
+**Qual fase conhece os arquivos?**
 
-```exil
-(defn inc [n] (+ n 1))
-(inc 41)
-```
+O planejamento identifica os módulos, resolve imports e associa os arquivos ao plano.
+
+**Por que a expansão consulta o verificador?**
+
+Corpos de macro são código Exil. A expansão os verifica antes de executá-los.
+
+**Onde trato a sintaxe de parâmetros variádicos?**
+
+A passagem de normalização remove o separador e registra a posição do parâmetro final.
+
+## Arquivos
+
+| Arquivo | Módulo | Função |
+| --- | --- | --- |
+| [`modules/`](modules/README.md) | — | Resolve identidade, descoberta e ordem das dependências. |
+| [`macros/`](macros/README.md) | — | Registra macros e transforma chamadas em AST expandida. |
+| [`desugar/`](desugar/README.md) | — | Normaliza parâmetros variádicos. |
+| [`check/`](check/README.md) | — | Resolve tipos, vínculos, chamadas e referências adiantadas. |
+| [`constants/`](constants/README.md) | — | Reúne valores compartilhados pelas fases. |
+| [`diagnostics/`](diagnostics/README.md) | — | Compõe mensagens com a localização disponível. |

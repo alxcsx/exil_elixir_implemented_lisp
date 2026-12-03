@@ -1,5 +1,9 @@
 defmodule Core.Type.Format do
-  @moduledoc false
+  @moduledoc """
+  **O que recebe?** Um tipo já representado na forma interna.
+
+  **Como aparecem variáveis e aliases?** Variáveis inferidas ganham nomes curtos. Aliases recursivos mantêm o nome e os argumentos.
+  """
 
   alias Core.Type
 

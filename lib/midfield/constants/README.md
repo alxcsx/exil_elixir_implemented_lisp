@@ -1,20 +1,39 @@
-# Constantes
+# Constantes do compilador
+
+As constantes dão nomes aos valores que mais de uma etapa precisa consultar.
 
 ```mermaid
-flowchart TD
-  A["Vocabulário, caminhos e limites"] --> B["Constantes compartilhadas"]
-  B --> C["Validação de nomes, resolução de arquivos e checagem"]
+mindmap
+  root((Constantes))
+    Language
+      Formas e nomes reservados
+    SourceFiles
+      Extensões e raiz
+    Limits
+      Aridade FFI e expansão
+    Bindings
+      Vínculo desconhecido
 ```
 
-| Arquivo | Função |
-| --- | --- |
-| [`language.ex`](language.ex) | Nomes reservados, formas especiais, operadores de tipo e primitivos de `Core.Type`. |
-| [`source_files.ex`](source_files.ex) | Extensões, marcador de raiz, padrão de nomes e caminhos da biblioteca padrão. |
-| [`limits.ex`](limits.ex) | Limite de expansão de macros e intervalo de aridades da FFI. |
-| [`bindings.ex`](bindings.ex) | Vínculo padrão com tipo `Unknown` e aridade desconhecida. |
+## Perguntas frequentes
 
-A definição abaixo é rejeitada porque `Int` é um nome reservado.
+**Onde altero o vocabulário reservado?**
 
-```exil
-(def Int 1)
-```
+`Language` reúne palavras do compilador, formas especiais, operadores e os primitivos definidos em `Core.Type`.
+
+**Onde ficam as convenções de arquivo?**
+
+`SourceFiles` contém extensões, o marcador de raiz, o padrão para o nome derivado e os caminhos da biblioteca padrão.
+
+**O que é o vínculo desconhecido?**
+
+É o par de informações `type: :Unknown` e `arity: :unknown` usado quando a expressão ainda não fornece um vínculo mais específico.
+
+## Arquivos
+
+| Arquivo | Módulo | Função |
+| --- | --- | --- |
+| [`bindings.ex`](bindings.ex) | `Midfield.Constants.Bindings` | Fornece o vínculo padrão de tipo e aridade desconhecidos. |
+| [`language.ex`](language.ex) | `Midfield.Constants.Language` | Agrupa o vocabulário que as fases do compilador compartilham. |
+| [`limits.ex`](limits.ex) | `Midfield.Constants.Limits` | Fornece o limite de expansão e o intervalo de aridades FFI. |
+| [`source_files.ex`](source_files.ex) | `Midfield.Constants.SourceFiles` | Centraliza extensões, raiz e caminhos da biblioteca padrão. |

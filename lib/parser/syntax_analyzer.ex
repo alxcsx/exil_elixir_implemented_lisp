@@ -1,11 +1,8 @@
 defmodule Parser.SyntaxAnalyzer do
   @moduledoc """
-  Analisador sintático: tokens viram AST bruta.
+  **Como lê formas compostas?** Consome formas até o delimitador correspondente e monta o nó da coleção.
 
-  Produz APENAS os nós de dados — Literal, Identifier, List, Tuple e
-  Map — dentro de um AST.Module. Não sabe o que é `def`, `if` ou `fn`:
-  para ele, `(def a 1)` é só uma lista com três elementos. Reconhecer
-  formas especiais é trabalho do Midfield.
+  **Onde um nome qualificado é separado?** Na construção do identificador, que recebe módulo e nome em campos próprios.
   """
 
   alias Core.AST

@@ -1,5 +1,9 @@
 defmodule Midfield.Check.DefinitionReadiness do
-  @moduledoc false
+  @moduledoc """
+  **O que verifica?** As referências marcadas na AST e as dependências dos vínculos encontrados.
+
+  **Quando um corpo pode citar uma definição futura?** Declarar uma função adia o uso do corpo. A disponibilidade é verificada onde a referência é exigida.
+  """
 
   alias Core.{AST, Env}
   alias Core.AST.{Identifier, List, Tuple}

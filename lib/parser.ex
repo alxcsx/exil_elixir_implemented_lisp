@@ -1,7 +1,8 @@
 defmodule Parser do
   @moduledoc """
-  Ponto de entrada do analisador de código-fonte.
-  Converte texto em AST bruta (Lexer -> SyntaxAnalyzer).
+  **O que entra?** Uma string com código Exil.
+
+  **O que sai?** Formas da AST com informação de linha, ou um erro de análise.
   """
 
   @doc "Recebe o código-fonte em string e devolve {:ok, forms} ou {:error, motivo}."

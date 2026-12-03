@@ -1,5 +1,9 @@
 defmodule Midfield.Macros.Definition do
-  @moduledoc false
+  @moduledoc """
+  **Quais parâmetros aceita?** Parâmetros fixos e um parâmetro rest opcional após a barra.
+
+  **O que registra?** Nome, corpo, parâmetros, metadados e escopo de declaração da macro.
+  """
 
   alias Core.AST.{Identifier, List, Tuple}
   alias Core.Env

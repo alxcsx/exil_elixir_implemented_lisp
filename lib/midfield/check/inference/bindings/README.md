@@ -1,33 +1,56 @@
 # Vínculos
 
+Um vínculo reúne o tipo de uma expressão com as informações necessárias para chamá-la ou reutilizá-la.
+
 ```mermaid
-flowchart TD
-  A["Nó e ambiente"] --> B["Consulta vínculo existente ou infere sua forma"]
-  B --> C["Acrescenta informação de assinatura ou FFI quando aplicável"]
-  C --> D["Mapa com tipo e aridade"]
+classDiagram
+  class Binding {
+    type
+    arity
+  }
+  class Signature {
+    args
+    result
+    type_vars
+    bounds
+  }
+  class Scheme {
+    type
+    nodes
+    level
+  }
+  Binding --> "0..1" Signature : assinatura
+  Binding --> "0..1" Scheme : esquema
 ```
 
-| Arquivo | Função |
-| --- | --- |
-| [`binding.ex`](binding.ex) | Resolve vínculos, registra parâmetros e monta assinaturas de chamada. |
-| [`inference.ex`](inference.ex) | Infere vínculos para `fn`, `let`, `if`, mapas e testes de subtipo. |
-| [`ffi.ex`](ffi.ex) | Extrai o destino externo e registra a conversão de argumentos de FFI. |
+## Perguntas frequentes
 
-`x` resolve para o vínculo local com tipo `Int`.
+**O que a aridade representa?**
+
+É um inteiro, um mínimo para função variádica ou `:unknown`.
+
+**Quando se instancia um vínculo?**
+
+O uso de uma definição generalizada ou de uma assinatura com parâmetros de tipo recebe variáveis de inferência próprias.
+
+**Que campos aparecem em definições de módulo?**
+
+`:definition_key` identifica o par módulo e nome. `:definition_dependencies` registra as dependências para checar usos adiantados.
+
+**Para que serve `:ffi_unwrap`?**
+
+Indica quando o tipo de um literal de AST deve ser tratado como o tipo do valor ao verificar uma chamada FFI.
+
+## Arquivos
+
+| Arquivo | Módulo | Função |
+| --- | --- | --- |
+| [`binding.ex`](binding.ex) | `Midfield.Check.Inference.Bindings.Binding` | Resolve tipos e aridades de nós e instancia vínculos. |
+| [`ffi.ex`](ffi.ex) | `Midfield.Check.Inference.Bindings.Ffi` | Extrai o alvo FFI e anota o tratamento de argumentos. |
+| [`inference.ex`](inference.ex) | `Midfield.Check.Inference.Bindings.Inference` | Infere vínculos de formas a partir dos seus componentes. |
+
+## Exemplo
 
 ```exil
 (let [x 42] x)
 ```
-
-## Campos do mapa de vínculo
-
-O checker usa esse mapa em `Env.vars`, `Env.defs` e `:checked_binding`.
-
-| Campo | Conteúdo |
-| --- | --- |
-| `:type` | Tipo canônico de `Core.Type` |
-| `:arity` | Inteiro, `{:at_least, n}` ou `:unknown` |
-| `:signature` | Assinatura opcional com argumentos, resultado e possíveis variáveis e limites |
-| `:scheme` | Esquema opcional de `Core.Infer.generalize/1` |
-| `:ffi_unwrap` | Marca opcional para extrair o valor de argumentos `{:AstLiteral, t}` na FFI |
-| `:definition_key`, `:definition_dependencies` | Chave `{module, name}` e dependências de uma definição de módulo |

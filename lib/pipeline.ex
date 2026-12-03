@@ -1,26 +1,8 @@
 defmodule Pipeline do
   @moduledoc """
-  Orquestra o pipeline de compilação:
+  **O que entra?** Texto ou caminho de fonte, opções de carregamento e, opcionalmente, um ambiente.
 
-      Código Fonte
-          │
-          ▼  1. Parse (Parser.Lexer -> Parser.SyntaxAnalyzer)
-      AST Bruta
-          │
-          ▼  2. Plano de módulos (Midfield.Modules.Plan)
-      Módulos & Plano de Compilação
-          │
-          ▼  3. Expansão de macros (Midfield.Macros.MacroExpander)
-      AST Expandida
-          │
-          ▼  4. Normalização (Midfield.Desugar.Desugar)
-      AST Normalizada
-          │
-          ▼  5. Verificação de tipos (Midfield.Check.TypeChecker)
-      AST Tipada
-          │
-          ▼  6. Backend (Backend.Compiler)
-      Resultado da Execução / Bytecode
+  **O que sai?** Resultados e ambiente atualizado na execução. A inspeção devolve módulos expandidos.
   """
 
   alias Core.Env

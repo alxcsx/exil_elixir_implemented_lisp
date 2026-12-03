@@ -1,4 +1,10 @@
 defmodule REPL do
+  @moduledoc """
+  **Como lê uma expressão?** Acumula linhas até balancear os delimitadores, considerando comentários e strings.
+
+  **O que fica entre entradas?** As definições da última avaliação bem-sucedida ficam disponíveis na sessão.
+  """
+
   def start(opts \\ []) do
     IO.puts("Starting REPL! (Type :q to exit)")
     cwd = File.cwd!()

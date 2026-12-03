@@ -1,16 +1,20 @@
 defmodule Core.RuntimeEnv do
   @moduledoc """
-  Ambiente de execução dos módulos compilados.
+  **O que contém?** Valores locais e de módulo, além do contexto de imports e aliases.
 
-  Gerencia o estado de execução com valores Elixir avaliados (`vars` e `defs`),
-  reutilizando a resolução de escopo, imports e aliases de `Core.Env`.
+  **Como é criado?** `from_compile_env/1` combina o escopo da compilação com valores já disponíveis.
   """
 
   alias Core.AST.Identifier
   alias Core.Env
 
   defmodule DeferredDefinition do
-    @moduledoc false
+    @moduledoc """
+    **O que guarda?** Uma definição adiada, seu ambiente e uma chave para o cache.
+
+    **Quando é avaliada?** Quando um corpo de macro consulta seu valor durante a expansão.
+    """
+
     defstruct [:id, :form, :env]
   end
 

@@ -1,5 +1,9 @@
 defmodule Midfield.Check.TypeChecker do
-  @moduledoc "Valida identificadores, aridades e assinaturas de funções na AST expandida."
+  @moduledoc """
+  **O que recebe?** Uma AST normalizada e seu ambiente de compilação.
+
+  **O que devolve?** Uma AST com anotações e o ambiente atualizado, ou um erro.
+  """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]
 

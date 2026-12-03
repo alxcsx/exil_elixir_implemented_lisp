@@ -1,5 +1,9 @@
 defmodule Midfield.Check.Inference.Calls.Narrowing do
-  @moduledoc false
+  @moduledoc """
+  **De onde vêm os padrões?** De descritores testáveis associados às assinaturas com `Narrows`.
+
+  **Como propaga a informação?** Refina no ramo verdadeiro, subtrai no falso e considera ramos `Never` na continuação.
+  """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]
 

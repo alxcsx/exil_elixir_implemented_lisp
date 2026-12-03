@@ -1,10 +1,8 @@
 defmodule Core.Env do
   @moduledoc """
-  Registro de variáveis, definições de módulo, macros, tipos e módulos.
+  **O que guarda?** Variáveis, definições, macros, tipos e o registro de módulos.
 
-  Variáveis são léxicas; definições de módulo usam chave {módulo, nome}.
-  Imports e aliases pertencem ao módulo; escopos léxicos internos os herdam.
-  `file` é o arquivo da fonte atual, usado em diagnósticos.
+  **Como resolve um nome qualificado?** Consulta o alias do prefixo e busca o nome no módulo correspondente.
   """
 
   alias Core.AST.Identifier

@@ -1,5 +1,9 @@
 defmodule Core.Type.Subtype do
-  @moduledoc false
+  @moduledoc """
+  **Como reconhece subtipagem?** Compara a estrutura e os membros, usando contravariância nos parâmetros de função.
+
+  **Como termina com tipos recursivos?** Registra os pares desdobrados durante a comparação.
+  """
 
   alias Core.Type
 

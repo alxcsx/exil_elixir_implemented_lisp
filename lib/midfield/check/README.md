@@ -1,45 +1,41 @@
-# 4. Verificação de tipos
+# Verificação de tipos
+
+O verificador devolve a AST anotada e o ambiente resultante da checagem.
 
 ```mermaid
-flowchart TD
-  A["AST normalizada"] --> B["Coleta assinaturas antecipadas"]
-  B --> C["Despacha formas e verifica definições"]
-  C --> D["Completa assinaturas para exibição"]
-  D --> E["AST tipada e ambiente atualizado"]
+sequenceDiagram
+  participant Checker as TypeChecker
+  participant Env as Core.Env
+  participant Infer as Core.Infer
+  Checker->>Env: preparar assinaturas antecipadas
+  Checker->>Env: consultar vínculos e assinaturas
+  Env-->>Checker: tipos e escopo
+  Checker->>Infer: impor restrições de subtipagem
+  Infer-->>Checker: sucesso ou conflito de tipos
+  Checker->>Env: registrar definições verificadas
 ```
 
-| Arquivo | Função |
-| --- | --- |
-| [`type_checker.ex`](type_checker.ex) | Coordena a checagem de módulos, formas, sequências e corpos de macro. |
-| [`runtime_signature.ex`](runtime_signature.ex) | Acrescenta o tipo para exibição às assinaturas verificadas. |
-| [`definition_readiness.ex`](definition_readiness.ex) | Verifica se referências exigidas na inicialização já estão disponíveis. |
-| [`declarations/`](declarations/README.md) | Prepara declarações e verifica valores com assinatura declarada. |
-| [`annotations/`](annotations/README.md) | Interpreta a sintaxe dos tipos. |
-| [`inference/`](inference/README.md) | Checa formas e chamadas e resolve seus vínculos. |
+## Perguntas frequentes
 
-A assinatura permite checar a chamada e indica que ela produz `Int`.
+**Por que uma função pode citar outra ainda não definida?**
 
-```exil
-(spec inc (-> [Int] Int))
-(def inc (fn [n] (+ n 1)))
-(inc 41)
-```
+Uma `spec` permite conferir a referência adiantada. A checagem de inicialização exige que as dependências já existam quando forem usadas.
 
-## Chaves de `meta` na AST
+**Onde fica o tipo de retorno da chamada?**
 
-| Chave | Origem | Uso |
+Em `:result_type` no nó da AST. Um identificador pode guardar o vínculo resolvido em `:checked_binding`.
+
+**Quem prepara a assinatura exibida em execução?**
+
+`RuntimeSignature` acrescenta `:display_type` com os limites que a inferência conhece.
+
+## Arquivos
+
+| Arquivo | Módulo | Função |
 | --- | --- | --- |
-| `:line` | Parser e `Macros.Expander` | Número de linha para diagnósticos e código gerado |
-| `:macro` | `Macros.Expander` | Nome da macro que gerou o nó |
-| `:variadic` | `Desugar.Desugar` | Índice do parâmetro rest na tupla normalizada de `fn` |
-| `:result_type` | `Call`, `Arguments`, `If`, `TypeForms` | Tipo do resultado de uma chamada, condicional ou teste de subtipo |
-| `:checked_binding` | `Literal`, `TypeForms` | Vínculo resolvido para identificador ou `Type/prev` |
-| `:previous_definition` | `TypeForms` | Nome local cujo valor anterior o backend deve ler |
-| `:forward_definition` | `Literal` | Chave `{module, name}` da referência adiantada |
-| `:function_signature` | `Def` | Assinatura final de função em `def` |
-| `:inferred_signature` | `Fn`, `Definition` | Assinatura de função inferida ou verificada |
-| `:overload_variants` | `Definition` | Lista de variantes `fn` tipadas para sobrecarga |
-| `:narrows` | `Narrowing` | Par `{name, pattern}` de predicado com `(Narrows i j)` |
-| `:exhaustive_patterns` | `Macros.TypeCase` | Par `{name, patterns}` que restringe o sujeito de `type-case` |
-| `:exhaustiveness_check` | `Macros.TypeCase` | Marca a chamada de `absurd` para verificar exaustividade |
-| `:ffi_signature`, `:ffi_name` | `Definition` | Contrato e nome anexados a `_ffi` e `_unsafe_ffi` |
+| [`definition_readiness.ex`](definition_readiness.ex) | `Midfield.Check.DefinitionReadiness` | Impede a inicialização com dependências ainda indefinidas. |
+| [`runtime_signature.ex`](runtime_signature.ex) | `Midfield.Check.RuntimeSignature` | Registra o tipo de exibição nas assinaturas da AST. |
+| [`type_checker.ex`](type_checker.ex) | `Midfield.Check.TypeChecker` | Despacha as formas e reúne o resultado da checagem. |
+| [`declarations/`](declarations/README.md) | — | Prepara declarações e confere valores contra as assinaturas. |
+| [`annotations/`](annotations/README.md) | — | Transforma a sintaxe dos tipos em descritores canônicos. |
+| [`inference/`](inference/README.md) | — | Checa formas e chamadas e resolve vínculos. |

@@ -1,23 +1,46 @@
-# 2. Expansão de macros
+# Expansão de macros
+
+A expansão avalia código de macro sobre argumentos em AST para produzir formas Exil expandidas.
 
 ```mermaid
-flowchart TD
-  A["AST por módulo"] --> B["Registra def-macro e processa import"]
-  B --> C["Verifica e executa corpos de macro sobre argumentos AST"]
-  C --> D["Expande chamadas e marca a AST gerada"]
+sequenceDiagram
+  participant Expander
+  participant Env
+  participant Compiler as Backend.Compiler
+  Expander->>Env: buscar macro no escopo
+  Env-->>Expander: parâmetros e corpo verificado
+  Expander->>Compiler: avaliar corpo com argumentos AST
+  Compiler-->>Expander: nó resultante
+  Expander->>Expander: marcar origem e continuar a expansão
 ```
 
-| Arquivo | Função |
-| --- | --- |
-| [`macro_expander.ex`](macro_expander.ex) | Processa o módulo em ordem e verifica, executa e inspeciona macros. |
-| [`definition.ex`](definition.ex) | Valida parâmetros fixos e rest e registra `def-macro` no ambiente. |
-| [`expander.ex`](expander.ex) | Percorre a AST, resolve chamadas de macro e anota os nós gerados. |
-| [`quote.ex`](quote.ex) | Compila templates `quote`, `unquote` e `unquote-splicing` em construções de AST. |
-| [`type_case.ex`](type_case.ex) | Gera `let`, testes e condicionais para a macro `type-case` do Prelude. |
+## Perguntas frequentes
 
-A chamada `(dobro 21)` expande para `(+ 21 21)`.
+**O que acontece com `def-macro`?**
+
+A expansão guarda parâmetros e corpo no ambiente e retira a declaração da AST executável.
+
+**Como um template incorpora expressões?**
+
+`quote` monta nós. `unquote` avalia uma expressão e `unquote-splicing` insere os elementos de uma lista ou tupla.
+
+**Uma macro pode consultar um `def` anterior?**
+
+Sim. Durante a expansão, o valor é avaliado sob demanda e a avaliação é reutilizada na mesma passagem.
+
+## Arquivos
+
+| Arquivo | Módulo | Função |
+| --- | --- | --- |
+| [`definition.ex`](definition.ex) | `Midfield.Macros.Definition` | Valida a forma de uma macro e registra seus parâmetros e corpo. |
+| [`expander.ex`](expander.ex) | `Midfield.Macros.Expander` | Percorre a AST, resolve chamadas de macro e marca a origem. |
+| [`macro_expander.ex`](macro_expander.ex) | `Midfield.Macros.MacroExpander` | Coordena a expansão e executa corpos de macro na BEAM. |
+| [`quote.ex`](quote.ex) | `Midfield.Macros.Quote` | Traduz templates para construções de AST avaliáveis. |
+| [`type_case.ex`](type_case.ex) | `Midfield.Macros.TypeCase` | Desdobra os ramos de `type-case` em testes e vínculos. |
+
+## Exemplo
 
 ```exil
-(def-macro dobro [x] (quote (+ (unquote x) (unquote x))))
-(dobro 21)
+(def-macro inc [x] (quote (+ (unquote x) 1)))
+(inc 41)
 ```

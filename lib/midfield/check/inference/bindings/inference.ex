@@ -1,5 +1,9 @@
 defmodule Midfield.Check.Inference.Bindings.Inference do
-  @moduledoc false
+  @moduledoc """
+  **Quais nós trata?** Funções, escopos locais, condicionais, mapas e expressões de subtipagem.
+
+  **O que sai?** Um mapa de vínculo com informações utilizáveis pela checagem.
+  """
 
   alias Core.{AST, Env, Type}
   alias Core.AST.{Identifier, Tuple}

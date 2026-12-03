@@ -1,5 +1,9 @@
 defmodule Midfield.Check.Inference.Bindings.Binding do
-  @moduledoc false
+  @moduledoc """
+  **Onde procura um tipo?** Nas anotações do nó, nos vínculos do ambiente ou na inferência da forma.
+
+  **Quando cria novas variáveis?** Ao instanciar um esquema generalizado ou os parâmetros de uma assinatura genérica.
+  """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]
 

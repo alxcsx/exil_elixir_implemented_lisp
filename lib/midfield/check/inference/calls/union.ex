@@ -1,5 +1,9 @@
 defmodule Midfield.Check.Inference.Calls.Union do
-  @moduledoc false
+  @moduledoc """
+  **Quando a chamada é válida?** Quando todos os membros são funções de aridade compatível e aceitam os argumentos.
+
+  **Qual é o retorno?** A união dos tipos de resultado de todos os membros.
+  """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]
 

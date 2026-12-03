@@ -1,15 +1,37 @@
 defmodule Core.AST do
   @moduledoc """
-  Representação em memória de cada elemento da árvore de sintaxe abstrata.
+  **O que representa?** Módulos, folhas e coleções da AST, com metadados por nó.
+
+  **Como macros usam esses nós?** Os construtores e conversores montam AST a partir de valores e trechos produzidos por templates.
   """
 
   # Top Level Module
-  defmodule Module, do: defstruct([:name, :body, meta: %{}])
+  defmodule Module do
+    @moduledoc """
+    **O que representa?** Um módulo com nome, corpo e metadados.
+
+    **Quem o monta?** O planejamento agrupa as formas do arquivo em módulos.
+    """
+    defstruct([:name, :body, meta: %{}])
+  end
 
   # Literals & Estruturas
-  defmodule Literal, do: defstruct([:value, :type, meta: %{}])
+  defmodule Literal do
+    @moduledoc """
+    **O que representa?** Um valor imediato identificado por um tipo de literal.
+
+    **Por que tem metadados?** Para manter a informação de origem usada por diagnósticos e emissão.
+    """
+    defstruct([:value, :type, meta: %{}])
+  end
 
   defmodule Identifier do
+    @moduledoc """
+    **O que representa?** Um nome local com prefixo de módulo opcional.
+
+    **Como o nome é usado?** `key/1` o transforma em chave e `text/1` recompõe sua grafia.
+    """
+
     defstruct [:module, :name, meta: %{}]
 
     def key(%__MODULE__{module: nil, name: name}), do: name
@@ -23,9 +45,32 @@ defmodule Core.AST do
     def module_name(%__MODULE__{} = identifier), do: identifier |> text() |> String.to_atom()
   end
 
-  defmodule List, do: defstruct([:elements, meta: %{}])
-  defmodule Map, do: defstruct([:pairs, meta: %{}])
-  defmodule Tuple, do: defstruct([:elements, meta: %{}])
+  defmodule List do
+    @moduledoc """
+    **O que representa?** Uma forma entre parênteses com seus elementos.
+
+    **Quem interpreta a cabeça?** A expansão e a checagem reconhecem a operação de acordo com o contexto.
+    """
+    defstruct([:elements, meta: %{}])
+  end
+
+  defmodule Map do
+    @moduledoc """
+    **O que representa?** Uma forma com pares de nós de chave e de valor.
+
+    **A ordem é preservada na AST?** Os pares ficam em uma lista na ordem lida.
+    """
+    defstruct([:pairs, meta: %{}])
+  end
+
+  defmodule Tuple do
+    @moduledoc """
+    **O que representa?** Uma sequência entre colchetes.
+
+    **Onde também é usada?** Em posições de sintaxe como parâmetros e vínculos locais.
+    """
+    defstruct([:elements, meta: %{}])
+  end
 
   # -- Construtores de nós AST
 

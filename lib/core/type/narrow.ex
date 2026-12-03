@@ -1,5 +1,9 @@
 defmodule Core.Type.Narrow do
-  @moduledoc false
+  @moduledoc """
+  **Como prepara um teste de função?** Mantém a aridade, com parâmetros `Never` e retorno `Unknown`.
+
+  **O que acontece no ramo falso?** A subtração retira alternativas inteiramente cobertas pelo padrão.
+  """
 
   alias Core.Type
   alias Core.Type.Subtype

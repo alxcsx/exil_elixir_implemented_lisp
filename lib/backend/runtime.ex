@@ -1,5 +1,9 @@
 defmodule Backend.Runtime do
-  @moduledoc "Chamadas, valores função, guardas e adaptação da fronteira externa."
+  @moduledoc """
+  **Quem usa este módulo?** O código emitido para a BEAM chama seus auxiliares de valores, aridade e despacho.
+
+  **Como verifica a FFI?** Com `_ffi`, usa a assinatura disponível para conferir argumentos e retorno e adaptar funções.
+  """
   alias Core.AST.{Identifier, Literal}
   alias Core.RuntimeEnv
   alias Core.RuntimeEnv.DeferredDefinition

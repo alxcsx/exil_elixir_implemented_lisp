@@ -1,5 +1,9 @@
 defmodule Core.Infer do
-  @moduledoc "Solver de restrições de subtipagem com limites e níveis léxicos."
+  @moduledoc """
+  **Como modela uma variável?** Guarda limites inferiores, superiores e o nível léxico em um grafo por processo.
+
+  **Como reutiliza um tipo inferido?** Generaliza o grafo alcançável e instancia novas variáveis nos usos.
+  """
   alias Core.Type
 
   @key {__MODULE__, :state}

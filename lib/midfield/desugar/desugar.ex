@@ -1,8 +1,8 @@
 defmodule Midfield.Desugar.Desugar do
   @moduledoc """
-  Normaliza a sintaxe de superfície após a fase de macro expansão:
-  - Transforma parâmetros variádicos `[a b | rest]` na tupla canônica `[a b rest]`
-    com `variadic: length(fixed)` nos metadados.
+  **O que muda em uma função variádica?** A barra sai da tupla de parâmetros e sua posição fica em `:variadic`.
+
+  **O que sai da passagem?** AST normalizada, ou um erro de parâmetros variádicos.
   """
 
   alias Core.AST

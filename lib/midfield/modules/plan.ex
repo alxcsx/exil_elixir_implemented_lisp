@@ -1,15 +1,8 @@
 defmodule Midfield.Modules.Plan do
   @moduledoc """
-  Resolve as formas do parser em módulos, descobre arquivos e monta o
-  plano de compilação.
+  **O que recebe?** Formas do parser, ambiente e opções de descoberta.
 
-  `.exl` é módulo: raiz em `.exil`/`--root`/dir do arquivo, importa por nome
-  de registry. `.exls` é script: sem raiz, importa por caminho relativo e só
-  usa o registry para std; o nome vem do basename (`util.exls` -> `:Util`).
-
-  Formas soltas pertencem ao módulo do arquivo (caminho relativo à raiz);
-  `(def-module Nome ...)` usa o nome declarado e aninhamento compõe (`A/B`).
-  Imports são resolvidos no topo do módulo. Sem caminho, vale `:__main__`.
+  **Como trata imports?** Resolve nomes e caminhos, carrega dependências e as posiciona antes dos módulos que as usam.
   """
 
   alias Core.{AST, Env}

@@ -1,5 +1,9 @@
 defmodule Midfield.Constants.Limits do
-  @moduledoc false
+  @moduledoc """
+  **Quais limites ficam aqui?** A profundidade máxima de expansão de macro e as aridades admitidas na declaração FFI.
+
+  **Quem os aplica?** O expansor de macros e as etapas de checagem e emissão de FFI.
+  """
 
   @max_expansion_depth 128
 

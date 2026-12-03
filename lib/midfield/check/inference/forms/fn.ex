@@ -1,5 +1,9 @@
 defmodule Midfield.Check.Inference.Forms.Fn do
-  @moduledoc false
+  @moduledoc """
+  **Como inicia a inferência?** Cria variáveis para os parâmetros e os registra no escopo do corpo.
+
+  **O que anota?** A assinatura de parâmetros e resultado, incluindo a posição variádica quando houver.
+  """
 
   alias Core.AST.{Identifier, List, Tuple}
   alias Core.{Env, Infer}

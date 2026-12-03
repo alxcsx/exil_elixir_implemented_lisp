@@ -1,5 +1,9 @@
 defmodule Midfield.Constants.Language do
-  @moduledoc false
+  @moduledoc """
+  **Quais nomes reúne?** Palavras do compilador, formas especiais, tipos primitivos e operadores de tipo.
+
+  **Como se forma a lista reservada?** Ela combina esses grupos para a validação de declarações.
+  """
 
   alias Core.Type
 

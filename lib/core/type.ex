@@ -1,9 +1,8 @@
 defmodule Core.Type do
   @moduledoc """
-  Regras puras da álgebra do sistema de tipos, verificação de subtipagem
-  e reflexão de tipos em tempo de execução.
+  **O que representa?** Primitivos e estruturas como funções, uniões, mapas e tipos recursivos.
 
-  Totalmente desacoplado de fases do compilador (`Midfield` e `Parser`).
+  **Como os tipos são percorridos?** Operações sobre filhos imediatos permitem combinar, substituir e analisar componentes.
   """
 
   alias Core.Type.{Format, Narrow, Subtype}
@@ -11,7 +10,12 @@ defmodule Core.Type do
   @primitive_types [:Never, :Unknown, :Int, :Float, :Symbol, :Str, :List, :Tuple, :Map]
 
   defmodule FunctionValue do
-    @moduledoc "Função acompanhada da assinatura verificada pelo checker."
+    @moduledoc """
+    **O que guarda?** Uma função executável acompanhada de uma assinatura.
+
+    **Quem a usa?** O backend a usa na aplicação, na fronteira externa e na reflexão de tipos.
+    """
+
     defstruct [:callable, :signature]
   end
 

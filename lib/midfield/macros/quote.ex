@@ -1,5 +1,9 @@
 defmodule Midfield.Macros.Quote do
-  @moduledoc false
+  @moduledoc """
+  **Como incorpora um valor?** `unquote` avalia a expressão e converte o resultado para AST.
+
+  **Como insere vários elementos?** `unquote-splicing` fornece um trecho de lista ou tupla para a coleção externa.
+  """
 
   alias Core.AST
   alias Core.AST.{Identifier, List, Literal, Tuple}

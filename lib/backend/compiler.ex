@@ -1,5 +1,9 @@
 defmodule Backend.Compiler do
-  @moduledoc "Compila a AST tipada para BEAM e inicializa o módulo."
+  @moduledoc """
+  **Como gera bytecode?** Pede as formas ao emissor e chama `:compile.forms`.
+
+  **Compilar sempre executa o programa?** A execução carrega o bytecode e inicializa o módulo. A exportação retorna o binário sem inicializar.
+  """
   alias Backend.{Beam, Emitter, Runtime}
   alias Core.{AST, Env, RuntimeEnv}
 

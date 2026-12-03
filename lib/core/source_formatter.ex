@@ -1,5 +1,9 @@
 defmodule Core.SourceFormatter do
-  @moduledoc "Apresenta a AST como fonte Exil para inspeção."
+  @moduledoc """
+  **Quando é usado?** Na inspeção de macros e na exibição da expansão tipada.
+
+  **Como imprime nomes gerados?** Escolhe nomes que não colidem com os identificadores locais já presentes.
+  """
 
   import Inspect.Algebra, except: [format: 2]
   alias Core.AST

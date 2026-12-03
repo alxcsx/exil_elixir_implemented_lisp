@@ -1,5 +1,9 @@
 defmodule Midfield.Check.Inference.Calls.Call do
-  @moduledoc false
+  @moduledoc """
+  **Como decide o caminho?** Distingue assinatura simples, variável de inferência, união e interseção de funções.
+
+  **O que registra?** O tipo de retorno no nó da chamada, além de eventuais anotações de predicado.
+  """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]
 

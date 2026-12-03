@@ -1,7 +1,8 @@
 defmodule Midfield.Macros.MacroExpander do
   @moduledoc """
-  Fase de macro: reconhece `def-macro`, `quote`, `unquote` e
-  `unquote-splicing`, expandindo chamadas de macros procedurais.
+  **Como trata um módulo?** Percorre as formas em ordem, prepara declarações e confere os corpos das macros.
+
+  **O que retorna?** AST expandida e ambiente, ou o erro que parou a expansão.
   """
 
   alias Core.{AST, Env, RuntimeEnv}

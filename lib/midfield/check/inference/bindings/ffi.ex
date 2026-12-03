@@ -1,5 +1,9 @@
 defmodule Midfield.Check.Inference.Bindings.Ffi do
-  @moduledoc false
+  @moduledoc """
+  **O que valida?** Forma, símbolos de módulo e função e aridade inteira no intervalo permitido.
+
+  **Que informação acrescenta?** Registra o tratamento de literais de AST nos argumentos externos.
+  """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]
 

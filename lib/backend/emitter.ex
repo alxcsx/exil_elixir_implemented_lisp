@@ -1,5 +1,9 @@
 defmodule Backend.Emitter do
-  @moduledoc "Baixa a AST Exil para o formato abstrato Erlang."
+  @moduledoc """
+  **Qual é a entrada?** Um módulo Exil com suas formas e anotações de tipo.
+
+  **Como representa a execução?** Emite `init/1`, expressões Erlang e chamadas auxiliares de `Backend.Runtime`.
+  """
   alias Core.AST
   alias Core.AST.{Identifier, List, Literal, Tuple}
   alias Midfield.Constants.{Language, Limits}

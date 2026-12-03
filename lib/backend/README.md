@@ -1,19 +1,46 @@
 # Backend BEAM
 
-`Backend.Emitter` baixa a AST tipada de `Midfield.Check.TypeChecker` para o
-[formato abstrato Erlang](https://www.erlang.org/docs/25/apps/erts/absform.html).
-`Backend.Compiler` compila as formas com `:compile.forms`, carrega o módulo
-e executa a inicialização na ordem da fonte. Os corpos das funções Exil são
-funções BEAM, com captura léxica. `Backend.Runtime` concentra os valores função,
-as chamadas, as guardas e a fronteira Elixir/Erlang.
+O backend transforma módulos tipados em código executável e fornece o suporte a chamadas na BEAM.
 
-Módulos que não criam fechamentos usam slots reutilizáveis, inclusive durante a
-expansão de macros. Um fechamento que sobrevive a uma entrada do REPL mantém
-sua versão do código. O cache reutiliza código idêntico e limita a 4096 as
-versões persistentes no mesmo VM. IDs de inferência são dados de invocação
-para que sua numeração não crie versões de código distintas.
+```mermaid
+sequenceDiagram
+  participant Exil as Função Exil
+  participant Runtime as Backend.Runtime
+  participant Host as Elixir ou Erlang
+  Exil->>Runtime: chamar função declarada com _ffi
+  Runtime->>Runtime: verificar argumentos e adaptar callbacks
+  Runtime->>Host: aplicar função nativa
+  Host-->>Runtime: resultado
+  Runtime-->>Exil: verificar e adaptar retorno
+```
 
-`--emit-abstract` exibe as formas; `--compile --target DIR` gera os artefatos `.beam`
-sem rodar a inicialização do programa. Os arquivos exportam `init/1`, que
-recebe um `Core.RuntimeEnv` com as dependências e o Prelude inicializados,
-devolve o resultado com o ambiente atualizado e requer `Backend.Runtime` na BEAM.
+## Perguntas frequentes
+
+**O que entra e o que sai?**
+
+`Emitter.forms/3` recebe a AST tipada e produz formas Erlang. O compilador usa `:compile.forms` para gerar bytecode.
+
+**O que um artefato exporta?**
+
+`init/1` recebe um `Core.RuntimeEnv` com as dependências inicializadas. O código gerado usa `Backend.Runtime`.
+
+**Quando o código carregado pode ser reutilizado?**
+
+O compilador reutiliza slots para programas sem fechamentos e mantém versões persistentes quando há fechamentos.
+
+## Arquivos
+
+| Arquivo | Módulo | Função |
+| --- | --- | --- |
+| [`compiler.ex`](compiler.ex) | `Backend.Compiler` | Compila formas Erlang e prepara sua execução ou exportação. |
+| [`emitter.ex`](emitter.ex) | `Backend.Emitter` | Baixa nós da AST para o formato abstrato Erlang. |
+| [`runtime.ex`](runtime.ex) | `Backend.Runtime` | Fornece chamadas, vínculos de execução e adaptação da FFI. |
+| [`beam/`](beam/README.md) | — | Carrega o binário compilado; veja o detalhe da interface. |
+
+## Exemplo
+
+```exil
+(spec size (-> [Str] Int))
+(def size (_ffi :erlang :byte_size 1))
+(size "Exil")
+```

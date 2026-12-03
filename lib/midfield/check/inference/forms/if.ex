@@ -1,5 +1,9 @@
 defmodule Midfield.Check.Inference.Forms.If do
-  @moduledoc false
+  @moduledoc """
+  **Como recebe os ambientes dos ramos?** Usa o predicado já checado para obter vínculos estreitados quando aplicável.
+
+  **O que registra?** O tipo resultante do condicional nos metadados da AST.
+  """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]
 

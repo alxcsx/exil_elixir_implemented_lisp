@@ -1,5 +1,9 @@
 defmodule Midfield.Check.Inference.Forms.Let do
-  @moduledoc false
+  @moduledoc """
+  **Os vínculos são sequenciais?** Sim. Cada valor é checado antes de inserir seu próprio nome, e os seguintes podem consultá-lo.
+
+  **Como trata `type-case`?** Usa os padrões anotados pela macro para restringir a variável inferida do sujeito.
+  """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]
 

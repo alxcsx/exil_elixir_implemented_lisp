@@ -1,4 +1,10 @@
 defmodule CLI do
+  @moduledoc """
+  **O que entra?** A lista de argumentos do escript, com opções e arquivos ou uma expressão.
+
+  **O que sai?** Resultados, diagnósticos, código expandido ou artefatos BEAM, conforme o modo.
+  """
+
   def main(args) do
     {opts, files, _} =
       OptionParser.parse(

@@ -1,5 +1,9 @@
 defmodule Midfield.Check.Annotations.TypeAlias do
-  @moduledoc false
+  @moduledoc """
+  **O que valida na recursão?** Verifica se o corpo contém autorreferência e se ela ocorre sob uma construção contrativa.
+
+  **O que acontece na aplicação?** Confere aridade e limites dos parâmetros e substitui os argumentos no corpo.
+  """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]
 

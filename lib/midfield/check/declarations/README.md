@@ -1,23 +1,45 @@
-# Declarações e definições
+# Declarações e assinaturas
+
+Esta etapa prepara assinaturas adiantadas e confere a implementação das definições.
 
 ```mermaid
-flowchart TD
-  A["spec, def-type e def"] --> B["Reúne assinaturas adiantadas e prepara declarações"]
-  B --> C["Verifica valor contra a assinatura aplicável"]
-  C --> D["Valor verificado e anotações da declaração"]
+stateDiagram-v2
+  state "Assinatura disponível" as Forward
+  state "Definição verificada" as Checked
+  state "Uso imediato liberado" as Ready
+  [*] --> Forward : coleta spec antes do def
+  Forward --> Checked : verifica o valor do def
+  Checked --> Ready : dependências já definidas
+  Ready --> [*]
 ```
 
-| Arquivo | Função |
-| --- | --- |
-| [`forward_signatures.ex`](forward_signatures.ex) | Coleta assinaturas para referências antecipadas e prepara declarações durante a expansão. |
-| [`definition.ex`](definition.ex) | Verifica expressões, funções, sobrecargas e definições FFI contra suas assinaturas. |
+## Perguntas frequentes
 
-O corpo de `usar` é verificado com a assinatura adiantada de `inc`. A chamada final retorna `42`.
+**O que entra na tabela adiantada?**
+
+A primeira assinatura elegível de uma definição `fn` posterior no mesmo módulo. A referência adiantada é verificada em corpos autorizados.
+
+**Quem verifica os corpos de uma função sobrecarregada?**
+
+`Definition` confere o mesmo corpo com cada assinatura, guardando as variantes verificadas na AST.
+
+**Quem barra o uso cedo demais?**
+
+[DefinitionReadiness](../definition_readiness.ex) percorre as referências e as dependências antes de permitir o uso imediato.
+
+## Arquivos
+
+| Arquivo | Módulo | Função |
+| --- | --- | --- |
+| [`definition.ex`](definition.ex) | `Midfield.Check.Declarations.Definition` | Confere o valor de um `def` contra sua assinatura. |
+| [`forward_signatures.ex`](forward_signatures.ex) | `Midfield.Check.Declarations.ForwardSignatures` | Coleta assinaturas antecipadas e prepara declarações para expansão. |
+
+## Exemplo
 
 ```exil
-(spec usar (-> [Int] Int))
-(def usar (fn [n] (inc n)))
+(spec run (-> [Int] Int))
+(def run (fn [n] (inc n)))
 (spec inc (-> [Int] Int))
 (def inc (fn [n] (+ n 1)))
-(usar 41)
+(run 41)
 ```

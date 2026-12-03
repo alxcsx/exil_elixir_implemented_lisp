@@ -1,5 +1,9 @@
 defmodule Midfield.Macros.TypeCase do
-  @moduledoc false
+  @moduledoc """
+  **Como garante uma avaliação do sujeito?** Guarda o valor em um vínculo temporário usado pelos testes de todos os ramos.
+
+  **O que acontece sem `else`?** A expansão termina em uma chamada marcada a `absurd` para exigir exaustividade.
+  """
 
   alias Core.AST
   alias Core.AST.{Identifier, List, Tuple}

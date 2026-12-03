@@ -1,5 +1,9 @@
 defmodule Midfield.Modules.Order do
-  @moduledoc false
+  @moduledoc """
+  **Quais dependências entram no grafo?** Imports por nome que apontam para membros do conjunto recebido.
+
+  **O que acontece em um ciclo?** A travessia acusa a cadeia circular ao reencontrar um módulo ainda em processamento.
+  """
 
   alias Core.AST.{Identifier, List, Module}
 
