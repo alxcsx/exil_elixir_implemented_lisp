@@ -146,6 +146,54 @@ defmodule Core.TypeTest do
       assert Type.subtype?(inter_prim, :Int)
       assert Type.subtype?(inter_prim, :Str)
     end
+
+    test "subtipagem, consistência e inferência com tipos recursivos" do
+      k1 = {:IntList, 1}
+      int_list = {:Rec, k1, {:Union, [{:Symbol, :nil}, {:Tuple, [:Int, {:Self, k1}]}]}}
+
+      k2 = {:NumList, 2}
+
+      num_list =
+        {:Rec, k2, {:Union, [{:Symbol, :nil}, {:Tuple, [{:Union, [:Int, :Float]}, {:Self, k2}]}]}}
+
+      k3 = {:StrList, 3}
+      str_list = {:Rec, k3, {:Union, [{:Symbol, :nil}, {:Tuple, [:Str, {:Self, k3}]}]}}
+
+      k4 = {:UnfoldedIntList, 4}
+
+      equiv_int_list =
+        {:Rec, k4,
+         {:Union,
+          [
+            {:Symbol, :nil},
+            {:Tuple, [:Int, {:Union, [{:Symbol, :nil}, {:Tuple, [:Int, {:Self, k4}]}]}]}
+          ]}}
+
+      kt = {:Tree, 5}
+
+      tree =
+        {:Rec, kt,
+         {:Union, [{:Symbol, :leaf}, {:Map, %{value: :Int, left: {:Self, kt}, right: {:Self, kt}}}]}}
+
+      assert Type.subtype?({:Symbol, :nil}, int_list)
+      assert Type.subtype?({:Tuple, [:Int, {:Symbol, :nil}]}, int_list)
+      assert Type.subtype?(int_list, num_list)
+      assert Type.subtype?(int_list, equiv_int_list)
+      assert Type.subtype?(equiv_int_list, int_list)
+      assert Type.subtype?(tree, tree)
+      assert Type.subtype?({:Symbol, :leaf}, tree)
+      refute Type.subtype?(int_list, str_list)
+      refute Type.subtype?(num_list, int_list)
+
+      assert Type.assignable?(int_list, num_list)
+      assert Type.consistent?(int_list, equiv_int_list)
+      refute Type.consistent?(int_list, str_list)
+
+      assert :ok = Core.Infer.constrain(int_list, equiv_int_list)
+      assert :ok = Core.Infer.constrain(int_list, num_list)
+      assert {:error, _} = Core.Infer.constrain(int_list, str_list)
+      assert Core.Infer.coalesce(int_list) == int_list
+    end
   end
 
   describe "substitute/2" do

@@ -200,6 +200,12 @@ defmodule Core.Infer do
   defp step(a, {:Intersection, members}, seen),
     do: each(members, &constrain(a, &1, seen), nil, nil)
 
+  defp step({:Rec, _, _} = a, {:Rec, _, _} = b, seen),
+    do: constrain(Type.unfold(a), Type.unfold(b), seen)
+
+  defp step({:Rec, _, _} = a, b, seen), do: constrain(Type.unfold(a), b, seen)
+  defp step(a, {:Rec, _, _} = b, seen), do: constrain(a, Type.unfold(b), seen)
+
   defp step({:type_var, name} = a, b, seen) do
     bound = Process.get({__MODULE__, :rigid_bounds}, %{}) |> Map.get(name)
 
@@ -244,6 +250,8 @@ defmodule Core.Infer do
         copy
     end
   end
+
+  defp extrude({:Rec, _, _} = t, _, _, _), do: t
 
   defp extrude(t, level, p, seen),
     do: Type.map_children_with_polarity(t, p, &extrude(&1, level, &2, seen))
@@ -330,6 +338,8 @@ defmodule Core.Infer do
         end
     end
   end
+
+  defp coalesce({:Rec, _, _} = t, _, _, _), do: t
 
   defp coalesce(t, p, seen, mode),
     do: Type.map_children_with_polarity(t, p, &coalesce(&1, &2, seen, mode))

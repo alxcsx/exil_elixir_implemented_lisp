@@ -105,6 +105,8 @@ defmodule Core.Type do
     "(#{op} #{Enum.map_join(types, " ", &format_type/1)})"
   end
 
+  defp format_type({:Rec, {name, _}, _}), do: Atom.to_string(name)
+  defp format_type({:Self, {name, _}}), do: Atom.to_string(name)
   defp format_type(type) when is_atom(type), do: Atom.to_string(type)
   defp format_type(_), do: "tipo desconhecido"
 
@@ -114,108 +116,164 @@ defmodule Core.Type do
   @doc """
   Verifica se o tipo `actual` é subtipo de `expected`.
   """
-  def subtype?(:Dynamic, _), do: false
-  def subtype?(_, :Dynamic), do: false
-  def subtype?(:Never, _expected), do: true
-  def subtype?(_actual, :Unknown), do: true
+  def subtype?(actual, expected), do: subtype?(actual, expected, MapSet.new())
 
-  def subtype?({:Union, alternatives}, expected) do
-    Enum.all?(alternatives, &subtype?(&1, expected))
+  defp subtype?(:Dynamic, _, _seen), do: false
+  defp subtype?(_, :Dynamic, _seen), do: false
+  defp subtype?(:Never, _expected, _seen), do: true
+  defp subtype?(_actual, :Unknown, _seen), do: true
+
+  defp subtype?({:Union, alternatives}, expected, seen) do
+    Enum.all?(alternatives, &subtype?(&1, expected, seen))
   end
 
-  def subtype?(actual, {:Union, alternatives}) do
-    Enum.any?(alternatives, &subtype?(actual, &1))
+  defp subtype?({:Rec, _, _} = actual, {:Rec, _, _} = expected, seen) do
+    if MapSet.member?(seen, {actual, expected}) do
+      true
+    else
+      subtype?(unfold(actual), unfold(expected), MapSet.put(seen, {actual, expected}))
+    end
   end
 
-  def subtype?(actual, {:Intersection, requirements}) do
-    Enum.all?(requirements, &subtype?(actual, &1))
+  defp subtype?({:Rec, _, _} = actual, expected, seen) do
+    if MapSet.member?(seen, {actual, expected}) do
+      true
+    else
+      subtype?(unfold(actual), expected, MapSet.put(seen, {actual, expected}))
+    end
   end
 
-  def subtype?({:Intersection, requirements}, {:Fn, [_], _} = expected) do
-    Enum.any?(requirements, &subtype?(&1, expected)) or
+  defp subtype?(actual, {:Rec, _, _} = expected, seen) do
+    if MapSet.member?(seen, {actual, expected}) do
+      true
+    else
+      subtype?(actual, unfold(expected), MapSet.put(seen, {actual, expected}))
+    end
+  end
+
+  defp subtype?(actual, {:Union, alternatives}, seen) do
+    Enum.any?(alternatives, &subtype?(actual, &1, seen))
+  end
+
+  defp subtype?(actual, {:Intersection, requirements}, seen) do
+    Enum.all?(requirements, &subtype?(actual, &1, seen))
+  end
+
+  defp subtype?({:Intersection, requirements}, {:Fn, [_], _} = expected, seen) do
+    Enum.any?(requirements, &subtype?(&1, expected, seen)) or
       arrow_intersection_subtype?(requirements, expected)
   end
 
-  def subtype?({:Intersection, requirements}, expected) do
-    Enum.any?(requirements, &subtype?(&1, expected)) or
+  defp subtype?({:Intersection, requirements}, expected, seen) do
+    Enum.any?(requirements, &subtype?(&1, expected, seen)) or
       case merge_map_requirements(requirements) do
-        {:ok, merged} -> subtype?({:Map, merged}, expected)
+        {:ok, merged} -> subtype?({:Map, merged}, expected, seen)
         :error -> false
       end
   end
 
-  def subtype?({:Symbol, _value}, :Symbol), do: true
+  defp subtype?({:Symbol, _value}, :Symbol, _seen), do: true
 
-  def subtype?({:Tuple, actual}, {:Tuple, expected}) do
+  defp subtype?({:Tuple, actual}, {:Tuple, expected}, seen) do
     length(actual) == length(expected) and
       Enum.zip(actual, expected)
-      |> Enum.all?(fn {element, required} -> subtype?(element, required) end)
+      |> Enum.all?(fn {element, required} -> subtype?(element, required, seen) end)
   end
 
-  def subtype?({:Tuple, _elements}, :Tuple), do: true
+  defp subtype?({:Tuple, _elements}, :Tuple, _seen), do: true
 
-  def subtype?({:Map, actual}, {:Map, expected}) do
+  defp subtype?({:Map, actual}, {:Map, expected}, seen) do
     Enum.all?(expected, fn {key, required_type} ->
       case Map.fetch(actual, key) do
-        {:ok, actual_type} -> subtype?(actual_type, required_type)
+        {:ok, actual_type} -> subtype?(actual_type, required_type, seen)
         :error -> false
       end
     end)
   end
 
-  def subtype?({:Map, _fields}, :Map), do: true
+  defp subtype?({:Map, _fields}, :Map, _seen), do: true
 
-  def subtype?({:List, actual}, {:List, expected}),
-    do: subtype?(actual, expected)
+  defp subtype?({:List, actual}, {:List, expected}, seen),
+    do: subtype?(actual, expected, seen)
 
-  def subtype?({:List, _element}, :List), do: true
+  defp subtype?({:List, _element}, :List, _seen), do: true
 
-  def subtype?({:Fn, actual_args, actual_result}, {:Fn, expected_args, expected_result}) do
+  defp subtype?({:Fn, actual_args, actual_result}, {:Fn, expected_args, expected_result}, seen) do
     length(actual_args) == length(expected_args) and
       Enum.zip(actual_args, expected_args)
-      |> Enum.all?(fn {actual_arg, expected_arg} -> subtype?(expected_arg, actual_arg) end) and
-      subtype?(actual_result, expected_result)
+      |> Enum.all?(fn {actual_arg, expected_arg} -> subtype?(expected_arg, actual_arg, seen) end) and
+      subtype?(actual_result, expected_result, seen)
   end
 
-  def subtype?({:Fn, _arguments, _result}, :Fn), do: true
+  defp subtype?({:Fn, _arguments, _result}, :Fn, _seen), do: true
 
-  def subtype?(type, type), do: true
-  def subtype?(_actual, _expected), do: false
+  defp subtype?(type, type, _seen), do: true
+  defp subtype?(_actual, _expected, _seen), do: false
 
   @doc "Relação gradual simétrica e não transitiva, independente da subtipagem."
   def consistent?(left, right), do: assignable?(left, right) or assignable?(right, left)
 
   @doc false
-  def assignable?(:Dynamic, _), do: true
-  def assignable?(_, :Dynamic), do: true
-  def assignable?(t, t), do: true
-  def assignable?({:Union, members}, target), do: Enum.all?(members, &assignable?(&1, target))
-  def assignable?(source, {:Union, members}), do: Enum.any?(members, &assignable?(source, &1))
+  def assignable?(actual, expected), do: assignable?(actual, expected, MapSet.new())
 
-  def assignable?(source, {:Intersection, members}),
-    do: Enum.all?(members, &assignable?(source, &1))
+  defp assignable?(:Dynamic, _, _seen), do: true
+  defp assignable?(_, :Dynamic, _seen), do: true
+  defp assignable?(t, t, _seen), do: true
 
-  def assignable?({:Intersection, members} = source, target),
-    do: subtype?(source, target) or Enum.any?(members, &assignable?(&1, target))
+  defp assignable?({:Union, members}, target, seen),
+    do: Enum.all?(members, &assignable?(&1, target, seen))
 
-  def assignable?({:List, a}, {:List, b}), do: assignable?(a, b)
+  defp assignable?({:Rec, _, _} = actual, {:Rec, _, _} = expected, seen) do
+    if MapSet.member?(seen, {actual, expected}) do
+      true
+    else
+      assignable?(unfold(actual), unfold(expected), MapSet.put(seen, {actual, expected}))
+    end
+  end
 
-  def assignable?({:Tuple, a}, {:Tuple, b}) when length(a) == length(b),
-    do: Enum.all?(Enum.zip(a, b), fn {x, y} -> assignable?(x, y) end)
+  defp assignable?({:Rec, _, _} = actual, expected, seen) do
+    if MapSet.member?(seen, {actual, expected}) do
+      true
+    else
+      assignable?(unfold(actual), expected, MapSet.put(seen, {actual, expected}))
+    end
+  end
 
-  def assignable?({:Map, fields}, {:Map, expected}) do
+  defp assignable?(actual, {:Rec, _, _} = expected, seen) do
+    if MapSet.member?(seen, {actual, expected}) do
+      true
+    else
+      assignable?(actual, unfold(expected), MapSet.put(seen, {actual, expected}))
+    end
+  end
+
+  defp assignable?(source, {:Union, members}, seen),
+    do: Enum.any?(members, &assignable?(source, &1, seen))
+
+  defp assignable?(source, {:Intersection, members}, seen),
+    do: Enum.all?(members, &assignable?(source, &1, seen))
+
+  defp assignable?({:Intersection, members} = source, target, seen),
+    do: subtype?(source, target, seen) or Enum.any?(members, &assignable?(&1, target, seen))
+
+  defp assignable?({:List, a}, {:List, b}, seen), do: assignable?(a, b, seen)
+
+  defp assignable?({:Tuple, a}, {:Tuple, b}, seen) when length(a) == length(b),
+    do: Enum.all?(Enum.zip(a, b), fn {x, y} -> assignable?(x, y, seen) end)
+
+  defp assignable?({:Map, fields}, {:Map, expected}, seen) do
     Enum.all?(expected, fn {key, type} ->
       case Map.fetch(fields, key) do
-        {:ok, actual} -> assignable?(actual, type)
+        {:ok, actual} -> assignable?(actual, type, seen)
         :error -> false
       end
     end)
   end
 
-  def assignable?({:Fn, a, r}, {:Fn, b, s}) when length(a) == length(b),
-    do: assignable?({:Tuple, b}, {:Tuple, a}) and assignable?(r, s)
+  defp assignable?({:Fn, a, r}, {:Fn, b, s}, seen) when length(a) == length(b),
+    do: assignable?({:Tuple, b}, {:Tuple, a}, seen) and assignable?(r, s, seen)
 
-  def assignable?(actual, expected), do: subtype?(actual, expected)
+  defp assignable?(actual, expected, seen), do: subtype?(actual, expected, seen)
 
   @doc false
   def gradual?(:Dynamic), do: true
@@ -557,7 +615,17 @@ defmodule Core.Type do
   def map_children({tag, types}, fun) when tag in [:Tuple, :Union, :Intersection],
     do: {tag, Enum.map(types, fun)}
 
+  def map_children({:Rec, key, body}, fun), do: {:Rec, key, fun.(body)}
+
   def map_children(type, _fun), do: type
+
+  @doc "Desdobra um tipo recursivo substituindo referências a si mesmo pelo próprio Rec."
+  def unfold({:Rec, key, body} = rec), do: replace_self(body, key, rec)
+  def unfold(type), do: type
+
+  defp replace_self({:Self, key}, key, rec), do: rec
+  defp replace_self({:Rec, key, _} = inner, key, _rec), do: inner
+  defp replace_self(type, key, rec), do: map_children(type, &replace_self(&1, key, rec))
 
   @doc "Aplica uma função com polaridade aos filhos imediatos de um tipo estrutural."
   def map_children_with_polarity({:Fn, arguments, result}, polarity, fun),
@@ -580,6 +648,8 @@ defmodule Core.Type do
 
   def fold_children({tag, types}, acc, fun) when tag in [:Tuple, :Union, :Intersection],
     do: Enum.reduce(types, acc, fun)
+
+  def fold_children({:Rec, _key, body}, acc, fun), do: fun.(body, acc)
 
   def fold_children(_type, acc, _fun), do: acc
 

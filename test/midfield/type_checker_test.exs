@@ -754,7 +754,7 @@ defmodule Midfield.TypeCheckerTest do
                """)
     end
 
-    test "spec repetida substitui e def-type autorreferente rejeita recursão" do
+    test "spec repetida substitui a anterior" do
       assert {:ok, ["ok"], _} =
                Pipeline.run("""
                (spec f (-> [Int] Int))
@@ -762,14 +762,6 @@ defmodule Midfield.TypeCheckerTest do
                (def f (fn [x] x))
                (f "ok")
                """)
-
-      assert_error(
-        """
-        (def-type Box Int)
-        (def-type Box {:next Box})
-        """,
-        "tipo recursivo ainda não suportado"
-      )
     end
 
     test "referências adiantadas usam a spec vigente no primeiro def posterior" do
@@ -793,6 +785,35 @@ defmodule Midfield.TypeCheckerTest do
         (def g (fn [s] s))
         """,
         "argumento de g tem tipo Str, esperado Int"
+      )
+    end
+    test "tipos recursivos aceitam definições contrativas, genéricas e formatam pelo nome" do
+      env =
+        checked!("""
+        (def-type IntList (U :nil [Int IntList]))
+        (def-type Tree (U :leaf {:value Int :left Tree :right Tree}))
+        (def-type RecList (forall [A] (U :nil [A (RecList A)])))
+        (spec head-or-nil (-> [IntList] (U Int :nil)))
+        (def head-or-nil (fn [xs] :nil))
+        (spec tree-ok (-> [Tree] Tree))
+        (def tree-ok (fn [t] t))
+        (spec rec-ok (-> [(RecList Int)] (RecList Int)))
+        (def rec-ok (fn [xs] xs))
+        """)
+
+      int_list = Env.get_type(env, :IntList)
+      assert {:Rec, {:IntList, _}, _} = int_list
+      assert Core.Type.format(int_list) == "IntList"
+    end
+
+    test "tipos recursivos rejeitam definições não contrativas e parâmetros genéricos diferentes" do
+      assert_error("(def-type Bad Bad)", "tipo recursivo não contrativo: Bad")
+      assert_error("(def-type Bad (U Bad Str))", "tipo recursivo não contrativo: Bad")
+      assert_error("(def-type Bad (& Bad Str))", "tipo recursivo não contrativo: Bad")
+
+      assert_error(
+        "(def-type Bad (forall [A] (U :nil [A (Bad Int)])))",
+        "referência recursiva a Bad deve usar os mesmos parâmetros"
       )
     end
   end

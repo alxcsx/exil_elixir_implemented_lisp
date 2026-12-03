@@ -209,20 +209,82 @@ defmodule Midfield.TypeParser do
   end
 
   def parse_type_definition(
-        %List{elements: [%Identifier{name: :forall}, %Tuple{elements: parameters}, body]},
+        %List{elements: [%Identifier{name: :forall}, %Tuple{elements: parameters}, body], meta: meta},
         env
       ) do
-    with {:ok, type_env, names} <- bind_forall_parameters(parameters, Env.new(env)),
-         {:ok, parsed_body} <- parse_type(body, type_env) do
-      bounds =
-        Map.new(names, fn name -> {name, Env.get_type_bound(type_env, name)} end)
-        |> Map.reject(fn {_name, bound} -> is_nil(bound) end)
+    with {:ok, type_env, names} <- bind_forall_parameters(parameters, Env.new(env)) do
+      {self_key, type_env} = update_self_type_params(type_env, names)
 
-      {:ok, %{params: names, bounds: bounds, body: parsed_body}}
+      with {:ok, parsed_body} <- parse_type(body, type_env),
+           {:ok, final_body} <- finalize_recursive_body(parsed_body, self_key, meta) do
+        bounds =
+          Map.new(names, fn name -> {name, Env.get_type_bound(type_env, name)} end)
+          |> Map.reject(fn {_name, bound} -> is_nil(bound) end)
+
+        {:ok, %{params: names, bounds: bounds, body: final_body}}
+      end
     end
   end
 
-  def parse_type_definition(type, env), do: parse_type(type, env)
+  def parse_type_definition(type, env) do
+    self_key = current_self_key(env)
+    meta = if is_struct(type) or is_map(type), do: Map.get(type, :meta, %{}), else: %{}
+
+    with {:ok, parsed} <- parse_type(type, env) do
+      finalize_recursive_body(parsed, self_key, meta)
+    end
+  end
+
+  defp update_self_type_params(env, names) do
+    parent_types = if env.parent, do: env.parent.types, else: %{}
+
+    case Enum.find(parent_types, fn
+           {{mod, _}, {:self_type, _, _, _}} -> mod == env.current_module
+           _ -> false
+         end) do
+      {{_mod, name}, {:self_type, name, key, _}} ->
+        {key, Env.put_type(env, name, {:self_type, name, key, names})}
+
+      _ ->
+        {nil, env}
+    end
+  end
+
+  defp current_self_key(env) do
+    case Enum.find(env.types, fn
+           {{mod, _}, {:self_type, _, _, _}} -> mod == env.current_module
+           _ -> false
+         end) do
+      {_, {:self_type, _, key, _}} -> key
+      _ -> nil
+    end
+  end
+
+  defp finalize_recursive_body(body, nil, _meta), do: {:ok, body}
+
+  defp finalize_recursive_body(body, key, meta) do
+    if has_self?(body, key) do
+      if contractive?(body, key) do
+        {:ok, {:Rec, key, body}}
+      else
+        {name, _} = key
+        TypeChecker.error("tipo recursivo não contrativo: #{name}", meta)
+      end
+    else
+      {:ok, body}
+    end
+  end
+
+  defp has_self?({:Self, key}, key), do: true
+  defp has_self?(type, key), do: Type.any_child?(type, &has_self?(&1, key))
+
+  defp contractive?({:Self, key}, key), do: false
+
+  defp contractive?({tag, members}, key) when tag in [:Union, :Intersection],
+    do: Enum.all?(members, &contractive?(&1, key))
+
+  defp contractive?({:Rec, _, body}, key), do: contractive?(body, key)
+  defp contractive?(_type, _key), do: true
 
   def removed_any(meta), do: TypeChecker.error("Any foi removido; use Unknown ou Dynamic", meta)
 
@@ -241,7 +303,8 @@ defmodule Midfield.TypeParser do
   def parse_type(%Identifier{name: name, meta: meta}, env) do
     case Env.get_type(env, name) do
       nil -> TypeChecker.error("tipo não declarado: #{name}", meta)
-      {:self_type, _} -> TypeChecker.error("tipo recursivo ainda não suportado", meta)
+      {:self_type, _name, key, []} -> {:ok, {:Self, key}}
+      {:self_type, name, _key, _params} -> TypeChecker.error("tipo genérico #{name} exige argumentos", meta)
       %{params: _} -> TypeChecker.error("tipo genérico #{name} exige argumentos", meta)
       type -> {:ok, type}
     end
@@ -316,8 +379,24 @@ defmodule Midfield.TypeParser do
 
   def parse_type(%List{elements: [%Identifier{name: name} | arguments], meta: meta}, env) do
     case Env.get_type(env, name) do
-      {:self_type, _} ->
-        TypeChecker.error("tipo recursivo ainda não suportado", meta)
+      {:self_type, name, _key, []} ->
+        TypeChecker.error("tipo #{name} não aceita argumentos", meta)
+
+      {:self_type, name, key, params} ->
+        arg_names =
+          Enum.map(arguments, fn
+            %Identifier{name: arg_name} -> arg_name
+            _ -> nil
+          end)
+
+        if arg_names == params do
+          {:ok, {:Self, key}}
+        else
+          TypeChecker.error(
+            "referência recursiva a #{name} deve usar os mesmos parâmetros",
+            meta
+          )
+        end
 
       alias_type ->
         apply_type_alias(name, alias_type, arguments, env, meta)

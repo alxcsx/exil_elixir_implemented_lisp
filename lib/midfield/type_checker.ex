@@ -136,7 +136,8 @@ defmodule Midfield.TypeChecker do
       ) do
     with :ok <- TypeParser.check_type_name(name, env) do
       prev_type = Env.get_type(env, name.name)
-      type_env = Env.put_type(env, name.name, {:self_type, name.name})
+      key = {name.name, System.unique_integer([:positive, :monotonic])}
+      type_env = Env.put_type(env, name.name, {:self_type, name.name, key, []})
 
       type_env =
         if prev_type,
