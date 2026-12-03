@@ -40,7 +40,7 @@ defmodule Midfield.Check.Inference.Calls.NarrowingTest do
   end
 
   describe "predicados sobre uniões e tipos recursivos" do
-    test "is? e type-case aceitam união de tipos testáveis e rejeitam se algum membro não for testável" do
+    test "is? e switch aceitam união de tipos testáveis e rejeitam se algum membro não for testável" do
       assert {:ok, [{1, "a"}], _} =
                Pipeline.run("""
                (spec f (-> [(U Int Str Bool)] (U Int Str)))
@@ -57,7 +57,7 @@ defmodule Midfield.Check.Inference.Calls.NarrowingTest do
       )
     end
 
-    test "type-case e runtime_test? funcionam sobre IntList recursiva" do
+    test "switch e runtime_test? funcionam sobre IntList recursiva" do
       assert {:ok, [6], _} =
                Pipeline.run("""
                (def-type IntList (U :nil [Int IntList]))
@@ -68,7 +68,7 @@ defmodule Midfield.Check.Inference.Calls.NarrowingTest do
                (spec sum-list (-> [IntList] Int))
                (def sum-list
                  (fn [xs]
-                   (type-case xs
+                   (switch xs
                      (case :nil _ 0)
                      (case [Int IntList] pair
                        (+ (fst 1 pair) (sum-list (snd 2 pair)))))))

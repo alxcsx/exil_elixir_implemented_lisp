@@ -2,7 +2,7 @@ defmodule Midfield.Check.Inference.Forms.Let do
   @moduledoc """
   **Como entram os vínculos?** Cada valor é checado antes de vincular seu identificador ou padrão. As expressões seguintes podem consultar esses nomes.
 
-  **Como trata `type-case`?** Usa os padrões anotados pela macro para restringir a variável inferida do sujeito.
+  **Como trata `switch`?** Usa os padrões anotados pela macro para restringir a variável inferida do sujeito.
   """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]
@@ -80,7 +80,7 @@ defmodule Midfield.Check.Inference.Forms.Let do
 
             {:error, {actual, expected}} ->
               error(
-                "type-case: tipo #{Type.format(actual)} incompatível com #{Type.format(expected)}",
+                "switch: tipo #{Type.format(actual)} incompatível com #{Type.format(expected)}",
                 meta
               )
           end

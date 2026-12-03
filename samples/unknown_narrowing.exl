@@ -4,5 +4,5 @@
 (spec value Unknown)
 (def value 6)
 
-[(type-case external (case Int n (+ n 1)) (else 0))
+[(switch external (case Int n (+ n 1)) (else 0))
  (if (is? value Int) (+ value 1) 0)]

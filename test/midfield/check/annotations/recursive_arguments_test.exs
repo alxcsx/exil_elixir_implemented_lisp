@@ -9,7 +9,7 @@ defmodule Midfield.Check.Annotations.RecursiveArgumentsTest do
     (spec use-rec (-> [(U Int RecFn)] Int))
     (def use-rec
       (fn [x]
-        (type-case x
+        (switch x
           (case Int n (+ n 1))
           (case :nil _ 0)
           (case [(-> [Int] Int) RecFn] pair

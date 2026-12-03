@@ -42,7 +42,7 @@ Compiler Error: ".../samples/errors/structural_type_mismatch.exl: argumento de g
 ## 2. Estreitamento de `Unknown`
 
 Todo tipo é subtipo de `Unknown`. Para usar um valor `Unknown` onde se espera um
-tipo concreto, estreite-o com `is?`, `type-case` ou `assert`. A FFI sem `spec`
+tipo concreto, estreite-o com `is?`, `switch` ou `assert`. A FFI sem `spec`
 retorna `Unknown`.
 
 Exemplo executável ([`samples/unknown_narrowing.exl`](../samples/unknown_narrowing.exl)):
@@ -54,7 +54,7 @@ Exemplo executável ([`samples/unknown_narrowing.exl`](../samples/unknown_narrow
 (spec value Unknown)
 (def value 6)
 
-[(type-case external (case Int n (+ n 1)) (else 0))
+[(switch external (case Int n (+ n 1)) (else 0))
  (if (is? value Int) (+ value 1) 0)]
  ;; => {5, 7}
 ```
@@ -224,14 +224,14 @@ Compiler Error: ".../unsolved_non_covariant.exl: variável de tipo sem solução
 
 ---
 
-## 5. Estreitamento com `is?`, `type-of`, `Narrows`, `assert` e `type-case`
+## 5. Estreitamento com `is?`, `type-of`, `Narrows`, `assert` e `switch`
 
 - `is?` é uma macro do prelúdio que expande para `(Prelude/matches-type? valor (type-of T))`.
 - `(type-of T)` converte sintaxe de tipo em descritor no escopo do chamador. `(get-type expr)` descreve o valor que a expressão produz em execução.
 - `Prelude/matches-type?` possui a assinatura confiada `(-> [Unknown Unknown] (Narrows 0 1))`: o verificador sabe que, se o resultado for verdadeiro, o argumento `0` tem o tipo descrito no argumento `1` (e, no ramo falso, o tipo é subtraído). **Apenas o `Prelude` embutido pode declarar `Narrows`.**
 - Tipos testáveis em `is?`: `Int`, `Float`, `Str`, `Symbol`, `List`, `Tuple`, `Map`, símbolo literal, listas, tuplas, mapas e uniões de tipos testáveis, aliases recursivos testáveis e funções. Em funções, o teste só observa a aridade. A partir de `Unknown` ele produz `(-> [Never ...] Unknown)`, sem habilitar a passagem de argumentos. `Unknown`, `Never`, interseções e variáveis de tipo não são testáveis diretamente.
 - `(assert cond msg)` expande para `if` + `panic` e estreita o identificador nas expressões seguintes.
-- `(type-case valor (case T padrão corpo...) ...)` expande para `if` + `is?` + `let`. Aceita um ramo final `(else corpo...)`; sem `else`, termina em `absurd` exigindo exaustividade estática.
+- `(switch valor (case T padrão corpo...) ...)` expande para `if` + `is?` + `let`. Aceita um ramo final `(else corpo...)`; sem `else`, termina em `absurd` exigindo exaustividade estática.
 
 Exemplo executável ([`samples/narrowing.exl`](../samples/narrowing.exl)):
 
@@ -244,7 +244,7 @@ Exemplo executável ([`samples/narrowing.exl`](../samples/narrowing.exl)):
 (def value (if :true 2 "texto"))
 [(describe 4)
  (add-one 6)
- (type-case value (case Int n (+ n 1)) (case Str s s))]
+ (switch value (case Int n (+ n 1)) (case Str s s))]
 ;; => {5, 7, 3}
 ```
 
@@ -252,12 +252,12 @@ Exemplo executável ([`samples/narrowing.exl`](../samples/narrowing.exl)):
 
 `(as expr T)` checa a subtipagem em compilação e usa `T` como tipo da expressão.
 A expressão mantém seu valor em execução e o compilador não emite cast nem teste.
-Por exemplo, `(as (as 42 Unknown) Int)` é rejeitado. Use `is?` ou `type-case`
+Por exemplo, `(as (as 42 Unknown) Int)` é rejeitado. Use `is?` ou `switch`
 para estabelecer o tipo concreto.
 
 `let` também aceita padrões de tupla e mapa aninhados, com `_` para descartar
 valores. A aridade ou as chaves precisam estar garantidas pelo tipo estático,
-inclusive em cada membro de uma união. Em `type-case`, primeiro ocorre o teste
+inclusive em cada membro de uma união. Em `switch`, primeiro ocorre o teste
 do tipo do ramo e depois a desestruturação do valor estreitado.
 
 ```lisp
@@ -277,10 +277,10 @@ ramos que já distinguem uma folha de um nó.
 Compiler Error: ".../samples/errors/is_untestable_type.exl: tipo não testável: Unknown na linha 2 (na expansão de is?)"
 ```
 
-**`type-case` incompleto** ([`samples/errors/incomplete_type_case.exl`](../samples/errors/incomplete_type_case.exl)):
+**`switch` incompleto** ([`samples/errors/incomplete_switch.exl`](../samples/errors/incomplete_switch.exl)):
 
 ```text
-Compiler Error: ".../samples/errors/incomplete_type_case.exl: argumento de absurd: esperado Never; tipos restantes: Str na linha 3 (na expansão de type-case)"
+Compiler Error: ".../samples/errors/incomplete_switch.exl: argumento de absurd: esperado Never; tipos restantes: Str na linha 3 (na expansão de switch)"
 ```
 
 **Tentativa de declarar `Narrows` fora do `Prelude`:**
@@ -375,7 +375,7 @@ Para reduzir formas especiais no compilador e no runtime, grande parte dos recur
 | `panic`, `absurd` | `Prelude` (funções) | `panic : Str -> Never` via `_unsafe_ffi`; `absurd : Never -> Never`. |
 | `is?` | `Prelude` (macro) | Expande para `Prelude/matches-type?` (com assinatura confiada `(Narrows 0 1)`) + `type-of`. |
 | `_ffi` | Núcleo | Verifica a fronteira FFI conforme a assinatura. |
-| `assert`, `type-case`, `instance-of?`, `defn` | `Prelude` (macros) | Compostas sobre `if`, `is?`, `let`, `panic` e `absurd`. |
+| `assert`, `switch`, `instance-of?`, `defn` | `Prelude` (macros) | Compostas sobre `if`, `is?`, `let`, `panic` e `absurd`. |
 
 ---
 
@@ -437,7 +437,7 @@ A validação foi empírica, por meio de **quatro rodadas independentes de audit
 
 1. **Rodada 1:** encontrou 8 defeitos de solidez e fronteira (retorno recursivo sem conferência, chamadas a uniões/variáveis, parâmetros inferidos sem restrição, perda de limites em `forall`, aridade de `_ffi` em `typecase`, `_ffi` sem guardas e callbacks quebrados, operadores parciais e vazamento de imports). Todos corrigidos.
 2. **Rodada 2:** encontrou 3 brechas adicionais (união de tipos mutuamente subtipos colapsando para `Never`, variável rígida de `forall` chamável dentro de `fn` aninhada e funções retornadas pela FFI aninhadas em `List`/`Tuple`/`Map`/`Union` sem invólucro). Todas corrigidas.
-3. **Rodada 3:** após a inferência por restrições e núcleo mínimo, encontrou 1 falha crítica (`is?` colapsando parâmetros inferidos para `Never`) e sobre-rejeições (`type-case` em parâmetro inferido, recursão mútua com `spec`). Todas corrigidas.
+3. **Rodada 3:** após a inferência por restrições e núcleo mínimo, encontrou 1 falha crítica (`is?` colapsando parâmetros inferidos para `Never`) e sobre-rejeições (`switch` em parâmetro inferido, recursão mútua com `spec`). Todas corrigidas.
 4. **Rodada 4:** após liberar referências antecipadas com `spec` e inspeção de macros, encontrou 1 falha em tempo de execução ao chamar no topo uma função que dependia de outra ainda não definida. Corrigida com rejeição estática na compilação.
 
 O fato de **todas as 4 rodadas** terem encontrado brechas reforça que o sistema foi endurecido empiricamente, não provado. Cada achado virou caso de regressão em `samples/errors/` e `test/samples_test.exs`.

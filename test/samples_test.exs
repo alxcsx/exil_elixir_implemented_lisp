@@ -31,7 +31,7 @@ defmodule SamplesTest do
     "conflicting_parameter.exl" => "chamadas incompatíveis do parâmetro g",
     "overload_arity.exl" => "ramos de def-overload devem ter a mesma aridade",
     "structural_type_mismatch.exl" => "esperado {:id Int :name Str}",
-    "incomplete_type_case.exl" => "tipos restantes: Str",
+    "incomplete_switch.exl" => "tipos restantes: Str",
     "unbound_identifier.exl" => "identificador não declarado: missing_variable",
     "union_type_mismatch.exl" => "argumento de change-state tem tipo :cancelled",
     "wrong_argument_type.exl" => "argumento de double tem tipo Str, esperado Int",

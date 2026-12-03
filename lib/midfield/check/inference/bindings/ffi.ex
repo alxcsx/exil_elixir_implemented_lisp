@@ -58,7 +58,7 @@ defmodule Midfield.Check.Inference.Bindings.Ffi do
             binding
         end
 
-      {:ok, module, _, _} when module not in [Core.AST, Midfield.Macros.TypeCase] ->
+      {:ok, module, _, _} when module not in [Core.AST, Midfield.Macros.Switch] ->
         case value do
           %List{elements: [%Identifier{module: nil, name: :_ffi} | _]} ->
             Map.put(binding, :ffi_unwrap, true)

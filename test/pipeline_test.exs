@@ -21,8 +21,8 @@ defmodule PipelineTest do
       assert message =~ "expansão de"
     end
 
-    assert {:error, message} = Pipeline.run("(type-case 1 (case Str s s))")
-    assert message =~ "type-case"
+    assert {:error, message} = Pipeline.run("(switch 1 (case Str s s))")
+    assert message =~ "switch"
     assert message =~ "Int"
   end
 
@@ -230,10 +230,10 @@ defmodule PipelineTest do
              Pipeline.run(~S|(let [mensagem "mensagem"] (panic mensagem))|)
 
     assert {:error, message} =
-             Pipeline.run(~S|(spec x Unknown) (def x 1) (type-case x (case Int n n))|)
+             Pipeline.run(~S|(spec x Unknown) (def x 1) (switch x (case Int n n))|)
 
     assert message =~ "esperado Never; tipos restantes: Unknown"
-    assert message =~ "na expansão de type-case"
+    assert message =~ "na expansão de switch"
   end
 
   test "aridade FFI e limites de specs polimórficas" do
@@ -241,7 +241,7 @@ defmodule PipelineTest do
              Pipeline.run("""
              (spec soma (-> [Unknown Unknown] Unknown)) (def soma (_ffi :erlang :+ 2))
              (def x (if :true soma 1))
-             (type-case x (case (-> [Unknown Unknown] Unknown) f (f 1 2)) (case Int n n))
+             (switch x (case (-> [Unknown Unknown] Unknown) f (f 1 2)) (case Int n n))
              """)
 
     assert {:error, message} = Pipeline.run(~S|
@@ -583,57 +583,57 @@ defmodule PipelineTest do
     end
   end
 
-  describe "type-case" do
+  describe "switch" do
     test "desestrutura o resultado de um teste de tipo e rejeita padrões incompatíveis" do
       assert {:ok, [{42, "texto"}], _} =
                Pipeline.run("""
-               (type-case (as [42 {:value "texto" :ignored 0}] Unknown)
+               (switch (as [42 {:value "texto" :ignored 0}] Unknown)
                  (case [Int {:value Str :ignored Int}] [n {:value text :ignored _}] [n text])
                  (else :other))
                """)
 
       assert {:error, message} =
-               Pipeline.run("(type-case 42 (case Int [n] n) (else 0))")
+               Pipeline.run("(switch 42 (case Int [n] n) (else 0))")
 
       assert message =~ "padrão de let exige"
     end
 
     test "avalia o discriminante uma vez e retorna a última expressão do ramo" do
-      key = :"type-case_once_#{System.unique_integer([:positive])}"
+      key = :"switch_once_#{System.unique_integer([:positive])}"
       Process.put(key, 0)
       on_exit(fn -> Process.delete(key) end)
 
       source =
         "(spec change (-> [Symbol Int] (U Int Str))) " <>
           "(def change (_ffi :erlang :put 2)) " <>
-          "(type-case (change :#{key} 1) " <>
+          "(switch (change :#{key} 1) " <>
           "(case Int n (get-type n) n) (case Str s s))"
 
       assert {:ok, [0], _} = Pipeline.run(source)
       assert Process.get(key) == 1
     end
 
-    test "type-case escolhe o primeiro ramo compatível" do
+    test "switch escolhe o primeiro ramo compatível" do
       source = "(def x (if :true {:a 1 :b \"x\"} {:a 2})) "
 
       assert {:ok, [:wide], _} =
                Pipeline.run(
                  source <>
-                   "(type-case x (case {:a Int} wide :wide) " <>
+                   "(switch x (case {:a Int} wide :wide) " <>
                    "(case {:a Int :b Str} narrow :narrow))"
                )
 
       assert {:ok, [:first], _} =
                Pipeline.run(
                  source <>
-                   "(type-case x (case {:a Int} first :first) (case {:b Str} second :second))"
+                   "(switch x (case {:a Int} first :first) (case {:b Str} second :second))"
                )
     end
 
     test "nomes do usuário e chamadas aninhadas não são capturados" do
-      source = ~S| (let [type-case-value 40]
-        (type-case (if :true 2 "x")
-          (case Int x (type-case x (case Int y (+ type-case-value y))))
+      source = ~S| (let [switch-value 40]
+        (switch (if :true 2 "x")
+          (case Int x (switch x (case Int y (+ switch-value y))))
           (case Str s 0))) |
       assert {:ok, [42], _} = Pipeline.run(source)
     end
@@ -656,12 +656,12 @@ defmodule PipelineTest do
                )
     end
 
-    test "type-case da lista vazia usa primeiro ramo quando tipos são incomparáveis" do
+    test "switch da lista vazia usa primeiro ramo quando tipos são incomparáveis" do
       source = """
       (spec ints (-> [] (List Int))) (def ints (fn [] (list)))
       (spec strs (-> [] (List Str))) (def strs (fn [] (list)))
       (def xs (if :true (ints) (strs)))
-      (type-case xs (case (List Str) s :str) (case (List Int) i :int))
+      (switch xs (case (List Str) s :str) (case (List Int) i :int))
       """
 
       assert {:ok, [:str], _} = Pipeline.run(source)

@@ -58,11 +58,11 @@
   (spec gensym (-> [] Unknown))
   (def gensym (_ffi :Elixir.Core.AST :gensym 0))
 
-  (spec expand-type-case (-> [Unknown Unknown] Unknown))
-  (def expand-type-case (_ffi :Elixir.Midfield.Macros.TypeCase :expand 2))
+  (spec expand-switch (-> [Unknown Unknown] Unknown))
+  (def expand-switch (_ffi :Elixir.Midfield.Macros.Switch :expand 2))
 
-  (def-macro type-case [value | branches]
-    (expand-type-case value branches))
+  (def-macro switch [value | branches]
+    (expand-switch value branches))
 
   (spec not (-> [Unknown] Bool))
   (defn not [x] (if x :false :true))

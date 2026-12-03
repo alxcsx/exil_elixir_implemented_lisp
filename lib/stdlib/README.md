@@ -14,7 +14,7 @@ graph LR
 
 **Quando o Prelude está disponível?**
 
-`Pipeline.base_env/0` inicializa o módulo com operadores, tipos comuns e macros como `is?` e `type-case`.
+`Pipeline.base_env/0` inicializa o módulo com operadores, tipos comuns e macros como `is?` e `switch`.
 
 **Como construo AST em uma macro?**
 

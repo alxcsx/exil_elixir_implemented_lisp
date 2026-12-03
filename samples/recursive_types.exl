@@ -5,7 +5,7 @@
 (spec sum-list (-> [IntList] Int))
 (def sum-list
   (fn [xs]
-    (type-case xs
+    (switch xs
       (case :nil _ 0)
       (case {:head Int :tail IntList} {:head h :tail t}
         (+ h (sum-list t))))))
@@ -13,7 +13,7 @@
 (spec sum-tree (-> [IntTree] Int))
 (def sum-tree
   (fn [tree]
-    (type-case tree
+    (switch tree
       (case :leaf _ 0)
       (case {:value Int :left IntTree :right IntTree} {:value value :left left :right right}
         (+ value (+ (sum-tree left) (sum-tree right)))))))

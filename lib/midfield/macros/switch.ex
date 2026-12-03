@@ -1,4 +1,4 @@
-defmodule Midfield.Macros.TypeCase do
+defmodule Midfield.Macros.Switch do
   @moduledoc """
   **Como garante uma avaliação do sujeito?** Guarda o valor em um vínculo temporário usado pelos testes e pelos padrões dos ramos.
 
@@ -46,7 +46,7 @@ defmodule Midfield.Macros.TypeCase do
           form.([id.(:if), condition, form.([id.(:let), binding | body]), rest])
 
         _, _ ->
-          raise "ramo de type-case exige case, tipo, padrão e corpo"
+          raise "ramo de switch exige case, tipo, padrão e corpo"
       end)
 
     expanded = form.([id.(:let), %Tuple{elements: [temporary, value], meta: meta}, body])

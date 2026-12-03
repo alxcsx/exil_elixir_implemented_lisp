@@ -49,8 +49,8 @@
  {error,<<"{ROOT}/samples/errors/generic_constraint_error.exl: argumento de compare tem tipo Str, esperado A na linha 11">>}}.
 {<<"samples/errors/unknown_without_narrowing.exl">>,
  {error,<<"{ROOT}/samples/errors/unknown_without_narrowing.exl: argumento de / tem tipo Unknown, esperado Int na linha 4"/utf8>>}}.
-{<<"samples/errors/incomplete_type_case.exl">>,
- {error,<<"{ROOT}/samples/errors/incomplete_type_case.exl: argumento de absurd: esperado Never; tipos restantes: Str na linha 3 (na expansão de type-case)"/utf8>>}}.
+{<<"samples/errors/incomplete_switch.exl">>,
+ {error,<<"{ROOT}/samples/errors/incomplete_switch.exl: argumento de absurd: esperado Never; tipos restantes: Str na linha 3 (na expansão de switch)"/utf8>>}}.
 {<<"samples/errors/is_untestable_type.exl">>,
  {error,<<"{ROOT}/samples/errors/is_untestable_type.exl: tipo não testável: Unknown na linha 2 (na expansão de is?)"/utf8>>}}.
 {<<"samples/errors/macro_error.exl">>,

@@ -72,7 +72,7 @@ aridade maior que 1, aplica-se a regra conservadora: algum membro, sozinho, é s
 - Sobrecarga não é inferida. Ela só existe se declarada no contexto com `spec` e `&`
   ou com a macro `def-overload`. Uma `fn` com essa `spec` é verificada uma vez para cada membro.
 - Valores do contexto com tipo união exigem estreitamento (`if` + `is?`, `assert` ou
-  `type-case`) para operações que não valem para todos os membros.
+  `switch`) para operações que não valem para todos os membros.
 
 ### 3.4 Sobrecarga com `def-overload` e `&`
 
@@ -114,7 +114,7 @@ de valores, macros e tipos usam a resolução normal de imports e aliases.
 - Quantificação apenas no topo da assinatura (posto 1).
 - A travessia de tipos cobre `List`, `Tuple`, `Fn`, `Union`, `Map` e interseção.
 
-## 5. Estreitamento, `assert` e `type-case`
+## 5. Estreitamento, `assert` e `switch`
 
 ### 5.1 Tipos como valores e ascrição
 
@@ -143,7 +143,7 @@ de valores, macros e tipos usam a resolução normal de imports e aliases.
 
 - `(assert cond msg)`: macro sobre `if` e `panic`; estreita quando `cond` usa `is?`
   sobre um identificador. Fica sempre ligado.
-- `(type-case x (case T padrão corpo...) ...)`: macro que expande para `if` + `is?` +
+- `(switch x (case T padrão corpo...) ...)`: macro que expande para `if` + `is?` +
   `let`. Vence o **primeiro** ramo que casa. Um último ramo `(else corpo...)` cobre
   os valores restantes. Sem `else`, o `absurd` final exige exaustividade estática.
   O sujeito é avaliado uma vez. Depois do teste, o ramo passa seu padrão para `let`.
@@ -172,7 +172,7 @@ Uma macro pode devolver a sintaxe de um tipo ou a AST de uma declaração inteir
 - `(panic msg)` produz erro de compilação na chamada da macro.
 - Um retorno de macro que não é AST (e não convertível por `Core.AST.to_ast/1`) é erro
   de compilação, nunca exceção interna.
-- Exaustividade: o erro de `absurd` em um `type-case` lista os tipos restantes.
+- Exaustividade: o erro de `absurd` em um `switch` lista os tipos restantes.
 
 ## 6. FFI com checagem de fronteira
 
@@ -246,7 +246,7 @@ usar FFI sem anotação vem do próprio sistema de tipos (`Unknown`), não de um
 ## 10. `Unknown`
 
 `Unknown` é o topo. Todo tipo é subtipo dele. Um valor `Unknown` pode ser
-repassado onde se espera `Unknown`, comparado e estreitado com `is?`, `type-case`
+repassado onde se espera `Unknown`, comparado e estreitado com `is?`, `switch`
 ou `assert`. Usá-lo onde se espera um tipo concreto exige estreitamento.
 
 Sem `spec`, a FFI retorna `Unknown`. A forma `_ffi` com `spec`
@@ -275,7 +275,7 @@ Estado: implementado.
 Estado: implementado.
 
 - Identificadores são em inglês: Elixir e Exil, formas internas (`Narrows`,
-  `matches-type?`, `expand-type-case`), nomes de tipos e nomes de
+  `matches-type?`, `expand-switch`), nomes de tipos e nomes de
   arquivos de amostra e teste.
 - Mensagens de erro continuam em português (preservando redações que já existiam na `master`).
 - Português aparece também em comentários e na documentação.
@@ -288,5 +288,5 @@ Estado: implementado.
 
 - `def-type` é recursivo por padrão (e.g., `(def-type IntList (U :nil {:head Int :tail IntList}))`); a definição anterior permanece acessível apenas via `(Type/prev Nome)`.
 - Toda autorreferência deve ser **contrativa** (sob mapa, tupla, `List` ou `->`); `(def-type T T)` e `(def-type T (U T Str))` são erro. Aliases genéricos recursivos só podem referenciar a si mesmos com os mesmos parâmetros.
-- `is?` e `type-case` aceitam uniões quando todos os membros são testáveis, e desdobram tipos recursivos sob demanda em execução e na fronteira FFI.
+- `is?` e `switch` aceitam uniões quando todos os membros são testáveis, e desdobram tipos recursivos sob demanda em execução e na fronteira FFI.
 - Limites documentados: não há recursão mútua entre `def-type`; tipos sem valor finito (como `{:next T}`) são aceitos; fechamentos (closures) mantêm o vínculo visto no momento da definição.
