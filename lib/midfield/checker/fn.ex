@@ -1,0 +1,39 @@
+defmodule Midfield.Checker.Fn do
+  @moduledoc false
+
+  alias Core.AST.{Identifier, List, Tuple}
+  alias Core.Env
+  alias Core.Infer
+  alias Midfield.{Binding, TypeChecker}
+
+  def check(
+        %List{elements: [%Identifier{name: :fn} = head, %Tuple{} = params_tuple | body]} = node,
+        env
+      ) do
+    parameter_types =
+      Enum.with_index(params_tuple.elements)
+      |> Enum.map(fn {_, index} ->
+        variable = Infer.fresh()
+        if params_tuple.meta[:variadic] == index, do: {:List, variable}, else: variable
+      end)
+
+    bindings = Enum.map(parameter_types, &%{type: &1, arity: :unknown})
+
+    with {:ok, fn_env} <- Binding.bind_param_types(params_tuple.elements, bindings, Env.new(env)),
+         {:ok, rewritten_body, _} <- TypeChecker.check_sequence(body, fn_env, :local),
+         {:ok, signature} <-
+           Binding.infer_fn_signature(params_tuple.elements, rewritten_body, fn_env) do
+      signature =
+        if is_integer(params_tuple.meta[:variadic]),
+          do: Map.put(signature, :variadic_fixed, params_tuple.meta[:variadic]),
+          else: signature
+
+      {:ok,
+       %List{
+         node
+         | elements: [head, params_tuple | rewritten_body],
+           meta: Map.put(node.meta, :inferred_signature, signature)
+       }, env}
+    end
+  end
+end
