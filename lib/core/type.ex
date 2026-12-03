@@ -82,17 +82,7 @@ defmodule Core.Type do
     end
   end
 
-  def simplify_display({:Fn, args, result}),
-    do: {:Fn, Enum.map(args, &simplify_display/1), simplify_display(result)}
-
-  def simplify_display({:List, type}), do: {:List, simplify_display(type)}
-
-  def simplify_display({:Tuple, members}), do: {:Tuple, Enum.map(members, &simplify_display/1)}
-
-  def simplify_display({:Map, fields}),
-    do: {:Map, Map.new(fields, fn {key, type} -> {key, simplify_display(type)} end)}
-
-  def simplify_display(type), do: type
+  def simplify_display(type), do: map_children(type, &simplify_display/1)
 
   defp format_type({:display_variable, name}), do: name
   defp format_type({:type_var, name}) when is_atom(name), do: Atom.to_string(name)
@@ -229,14 +219,7 @@ defmodule Core.Type do
 
   @doc false
   def gradual?(:Dynamic), do: true
-  def gradual?({:List, member}), do: gradual?(member)
-  def gradual?({:Map, fields}), do: Enum.any?(Map.values(fields), &gradual?/1)
-  def gradual?({:Fn, args, result}), do: Enum.any?([result | args], &gradual?/1)
-
-  def gradual?({tag, members}) when tag in [:Tuple, :Union, :Intersection],
-    do: Enum.any?(members, &gradual?/1)
-
-  def gradual?(_), do: false
+  def gradual?(type), do: any_child?(type, &gradual?/1)
 
   defp arrow_intersection_subtype?(requirements, {:Fn, [domain], result}) do
     if Enum.all?(requirements, &match?({:Fn, [_], _}, &1)) do
@@ -468,15 +451,7 @@ defmodule Core.Type do
   def overlap?(left, right), do: subtype?(left, right) or subtype?(right, left)
 
   defp has_type_var?({:type_var, _}), do: true
-  defp has_type_var?({:Fn, args, result}), do: Enum.any?(args ++ [result], &has_type_var?/1)
-  defp has_type_var?({:Tuple, values}), do: Enum.any?(values, &has_type_var?/1)
-  defp has_type_var?({:List, value}), do: has_type_var?(value)
-  defp has_type_var?({:Map, fields}), do: Enum.any?(Map.values(fields), &has_type_var?/1)
-
-  defp has_type_var?({tag, values}) when tag in [:Union, :Intersection],
-    do: Enum.any?(values, &has_type_var?/1)
-
-  defp has_type_var?(_), do: false
+  defp has_type_var?(type), do: any_child?(type, &has_type_var?/1)
 
   @doc "Verifica se uma assinatura polimórfica pode satisfazer um tipo de função concreto."
   def function_matches?(
@@ -583,6 +558,38 @@ defmodule Core.Type do
     do: {tag, Enum.map(types, fun)}
 
   def map_children(type, _fun), do: type
+
+  @doc "Aplica uma função com polaridade aos filhos imediatos de um tipo estrutural."
+  def map_children_with_polarity({:Fn, arguments, result}, polarity, fun),
+    do: {:Fn, Enum.map(arguments, &fun.(&1, flip_polarity(polarity))), fun.(result, polarity)}
+
+  def map_children_with_polarity(type, polarity, fun),
+    do: map_children(type, &fun.(&1, polarity))
+
+  defp flip_polarity(:positive), do: :negative
+  defp flip_polarity(:negative), do: :positive
+
+  @doc "Acumula um valor sobre os filhos imediatos de um tipo estrutural."
+  def fold_children({:List, element}, acc, fun), do: fun.(element, acc)
+
+  def fold_children({:Fn, arguments, result}, acc, fun),
+    do: Enum.reduce([result | arguments], acc, fun)
+
+  def fold_children({:Map, fields}, acc, fun),
+    do: Enum.reduce(Map.values(fields), acc, fun)
+
+  def fold_children({tag, types}, acc, fun) when tag in [:Tuple, :Union, :Intersection],
+    do: Enum.reduce(types, acc, fun)
+
+  def fold_children(_type, acc, _fun), do: acc
+
+  @doc false
+  def any_child?(type, fun),
+    do: fold_children(type, false, fn child, acc -> acc or fun.(child) end)
+
+  @doc false
+  def all_children?(type, fun),
+    do: fold_children(type, true, fn child, acc -> acc and fun.(child) end)
 
   @doc """
   Inspeciona um valor Elixir em tempo de execução e devolve seu tipo canônico.

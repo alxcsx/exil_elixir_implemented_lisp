@@ -6,7 +6,7 @@ Composto por:
 - Module Manager
 - Macro Expander
 - Desugar
-- Type Checker
+- Type Checker (`TypeChecker`, `TypeParser`, `CallChecker`, `Binding`, `DeclarationChecker`)
 
 - Entrada: AST Bruta
 - Saida: AST Validada/Anotada

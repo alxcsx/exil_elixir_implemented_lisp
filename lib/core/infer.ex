@@ -102,26 +102,12 @@ defmodule Core.Infer do
       unresolved_negative?(ret, variables, polarity)
   end
 
-  def unresolved_negative?({:List, t}, vars, p), do: unresolved_negative?(t, vars, p)
-
-  def unresolved_negative?({:Map, fields}, vars, p),
-    do: Enum.any?(Map.values(fields), &unresolved_negative?(&1, vars, p))
-
-  def unresolved_negative?({tag, ts}, vars, p) when tag in [:Tuple, :Union, :Intersection],
-    do: Enum.any?(ts, &unresolved_negative?(&1, vars, p))
-
-  def unresolved_negative?(_, _, _), do: false
+  def unresolved_negative?(type, vars, p),
+    do: Type.any_child?(type, &unresolved_negative?(&1, vars, p))
 
   defp concrete?({:infer, _}), do: false
   defp concrete?({:type_var, _}), do: false
-  defp concrete?({:Fn, args, ret}), do: Enum.all?([ret | args], &concrete?/1)
-  defp concrete?({:List, t}), do: concrete?(t)
-  defp concrete?({:Map, fields}), do: Enum.all?(Map.values(fields), &concrete?/1)
-
-  defp concrete?({tag, ts}) when tag in [:Tuple, :Union, :Intersection],
-    do: Enum.all?(ts, &concrete?/1)
-
-  defp concrete?(_), do: true
+  defp concrete?(type), do: Type.all_children?(type, &concrete?/1)
 
   def fresh(level \\ 1) do
     id = System.unique_integer([:positive, :monotonic])
@@ -259,18 +245,9 @@ defmodule Core.Infer do
     end
   end
 
-  defp extrude({:Fn, args, ret}, level, p, seen),
-    do: {:Fn, Enum.map(args, &extrude(&1, level, flip(p), seen)), extrude(ret, level, p, seen)}
+  defp extrude(t, level, p, seen),
+    do: Type.map_children_with_polarity(t, p, &extrude(&1, level, &2, seen))
 
-  defp extrude({:List, t}, level, p, seen), do: {:List, extrude(t, level, p, seen)}
-
-  defp extrude({:Map, fields}, level, p, seen),
-    do: {:Map, Map.new(fields, fn {k, v} -> {k, extrude(v, level, p, seen)} end)}
-
-  defp extrude({tag, ts}, level, p, seen) when tag in [:Tuple, :Union, :Intersection],
-    do: {tag, Enum.map(ts, &extrude(&1, level, p, seen))}
-
-  defp extrude(t, _, _, _), do: t
   defp flip(:positive), do: :negative
   defp flip(:negative), do: :positive
 
@@ -290,14 +267,7 @@ defmodule Core.Infer do
     end
   end
 
-  defp reachable({:Fn, args, ret}, seen), do: Enum.reduce([ret | args], seen, &reachable/2)
-  defp reachable({:List, t}, seen), do: reachable(t, seen)
-  defp reachable({:Map, fields}, seen), do: Enum.reduce(Map.values(fields), seen, &reachable/2)
-
-  defp reachable({tag, ts}, seen) when tag in [:Tuple, :Union, :Intersection],
-    do: Enum.reduce(ts, seen, &reachable/2)
-
-  defp reachable(_, seen), do: seen
+  defp reachable(type, seen), do: Type.fold_children(type, seen, &reachable/2)
 
   def instantiate(%{type: type, nodes: nodes, level: level}, target_level \\ 1) do
     mapping =
@@ -326,17 +296,7 @@ defmodule Core.Infer do
   end
 
   defp replace({:infer, id} = t, map), do: Map.get(map, id, t)
-
-  defp replace({:Fn, args, ret}, map),
-    do: {:Fn, Enum.map(args, &replace(&1, map)), replace(ret, map)}
-
-  defp replace({:List, t}, map), do: {:List, replace(t, map)}
-  defp replace({:Map, fs}, map), do: {:Map, Map.new(fs, fn {k, v} -> {k, replace(v, map)} end)}
-
-  defp replace({tag, ts}, map) when tag in [:Tuple, :Union, :Intersection],
-    do: {tag, Enum.map(ts, &replace(&1, map))}
-
-  defp replace(t, _), do: t
+  defp replace(t, map), do: Type.map_children(t, &replace(&1, map))
 
   @doc false
   def describe(type, polarity \\ :positive), do: coalesce(type, polarity, MapSet.new(), :display)
@@ -371,16 +331,6 @@ defmodule Core.Infer do
     end
   end
 
-  defp coalesce({:Fn, args, ret}, p, seen, mode),
-    do: {:Fn, Enum.map(args, &coalesce(&1, flip(p), seen, mode)), coalesce(ret, p, seen, mode)}
-
-  defp coalesce({:List, t}, p, seen, mode), do: {:List, coalesce(t, p, seen, mode)}
-
-  defp coalesce({:Map, fs}, p, seen, mode),
-    do: {:Map, Map.new(fs, fn {k, v} -> {k, coalesce(v, p, seen, mode)} end)}
-
-  defp coalesce({tag, ts}, p, seen, mode) when tag in [:Tuple, :Union, :Intersection],
-    do: {tag, Enum.map(ts, &coalesce(&1, p, seen, mode))}
-
-  defp coalesce(t, _, _, _), do: t
+  defp coalesce(t, p, seen, mode),
+    do: Type.map_children_with_polarity(t, p, &coalesce(&1, &2, seen, mode))
 end

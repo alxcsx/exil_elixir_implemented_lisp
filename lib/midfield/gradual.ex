@@ -106,14 +106,7 @@ defmodule Midfield.Gradual do
   defp assign(actual, expected), do: Infer.constrain(actual, expected)
 
   defp rigid?({:type_var, _}), do: true
-  defp rigid?({:Fn, args, ret}), do: Enum.any?([ret | args], &rigid?/1)
-  defp rigid?({:Map, fields}), do: Enum.any?(Map.values(fields), &rigid?/1)
-  defp rigid?({:List, item}), do: rigid?(item)
-
-  defp rigid?({tag, items}) when tag in [:Tuple, :Union, :Intersection],
-    do: Enum.any?(items, &rigid?/1)
-
-  defp rigid?(_), do: false
+  defp rigid?(type), do: Type.any_child?(type, &rigid?/1)
 
   defp each(items, run) do
     Enum.reduce_while(items, :ok, fn item, :ok ->

@@ -126,7 +126,7 @@ Código-fonte
    ▼  2. Módulos      Midfield.ModuleManager
    ▼  3. Macros       Midfield.MacroExpander
    ▼  4. Desugar      Midfield.Desugar
-   ▼  5. Tipos        Midfield.TypeChecker (+ Core.Infer, Midfield.Gradual, Midfield.Narrow)
+   ▼  5. Tipos        Midfield.TypeChecker (+ TypeParser, CallChecker, Binding, DeclarationChecker, Core.Infer, Midfield.Gradual, Midfield.RuntimeCast)
    ▼  6. Backend      Backend.Compiler → formato abstrato Erlang → BEAM
 ```
 
