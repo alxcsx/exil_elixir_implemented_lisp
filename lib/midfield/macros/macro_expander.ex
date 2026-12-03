@@ -15,6 +15,21 @@ defmodule Midfield.Macros.MacroExpander do
   alias Midfield.Macros.{Expander, Quote}
 
   @max_expansion_depth Limits.max_expansion_depth()
+  @macro_env_key {__MODULE__, :macro_env}
+
+  def current_env, do: Process.get(@macro_env_key)
+
+  defp with_macro_env(env, fun) do
+    previous = Process.put(@macro_env_key, env)
+
+    try do
+      fun.()
+    after
+      if previous == nil,
+        do: Process.delete(@macro_env_key),
+        else: Process.put(@macro_env_key, previous)
+    end
+  end
 
   def run(%AST.Module{body: trees} = root, env) do
     try do
@@ -229,7 +244,9 @@ defmodule Midfield.Macros.MacroExpander do
       {:error, message} -> raise message
     end
 
-    {result, _} = Backend.Compiler.eval(compiled_body, child_env)
+    {result, _} =
+      with_macro_env(parent_env, fn -> Backend.Compiler.eval(compiled_body, child_env) end)
+
     Core.AST.to_ast(result)
   end
 end

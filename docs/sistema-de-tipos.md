@@ -369,7 +369,7 @@ Para reduzir formas especiais no compilador e no runtime, grande parte dos recur
 | `spec`, `def-type`, `forall`, `->`, `U`, `&` | Compilação | Elaboram anotações, aliases, limites e sobrecargas antes da execução. |
 | `type-of` | Compilação | Resolve a sintaxe de tipo no escopo do chamador em um descritor para `matches-type?`. |
 | `as` | Compilação | Verifica a relação de subtipagem e atribui o tipo indicado ao resultado. |
-| `get-type` | `Reflection` (função) | Descreve o tipo do valor observado em execução. |
+| `get-type`, `type-info` | `Reflection` (funções) | `get-type` descreve o tipo observado em execução; `type-info` devolve a AST da sintaxe do tipo (com aliases desdobrados um nível, em execução ou em macro). |
 | `gensym` | `Prelude` (função) | Cria um identificador único para uso na expansão de macros. |
 | `<:` | Compilação | Resolve tipos/valores e dobra comparações estáticas (com avaliação em execução quando necessário). |
 | `def-module`, `import` | Compilação | Organizam módulos e dependências. |
@@ -472,4 +472,3 @@ Mesmo em um programa bem tipado, podem ocorrer em tempo de execução:
 - **Tipos recursivos:** `def-type` é recursivo por padrão com checagem de contratividade (autorreferência sob mapa, tupla, `List` ou `->`) e subtipagem coindutiva; não há recursão mútua entre `def-type`, tipos sem valor finito (como `{:next T}`) são aceitos, e fechamentos mantêm o vínculo visto na definição (sombreamento posicional com `Type/prev`).
 - **Interseção de funções com aridade > 1:** subtipagem usa a regra conservadora (algum membro sozinho precisa ser subtipo).
 - **Polimorfismo de posto 1:** `forall` só é aceito no topo da assinatura.
-- **Aliases com função em `switch` sem `else`:** a macro `switch` apaga parâmetros/retornos de `(-> ...)` para `(-> [Never ...] Unknown)` apenas quando escritos na forma sintática `(-> ...)`; um alias `def-type` que esconda uma função permanece opaco para a macro, então `as` exige o tipo original do alias (não basta compatibilidade só de aridade). Use `(-> ...)` diretamente ou `(else ...)`.

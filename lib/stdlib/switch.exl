@@ -1,9 +1,28 @@
 (def-module Switch
   (import List)
   (import Ast)
+  (import Reflection)
+
+  (def primitive-names (list :Int :Float :Str :Symbol :List :Tuple :Map :Fn :Unknown :Never))
 
   (spec empty? (-> [Unknown] (U :true :false)))
   (def empty? (fn [items] (equal? (length items) 0)))
+
+  (spec member-by-equal? (-> [Unknown Unknown] (U :true :false)))
+  (def member-by-equal?
+    (fn [target items]
+      (if (empty? items)
+        :false
+        (if (equal? target (head items))
+          :true
+          (member-by-equal? target (tail items))))))
+
+  (spec primitive-type? (-> [Unknown] (U :true :false)))
+  (def primitive-type?
+    (fn [node]
+      (if (unqualified-id? node)
+        (member-by-equal? (name node) primitive-names)
+        :false)))
 
   (spec map-list (-> [(-> [Unknown] Unknown) Unknown] Unknown))
   (def map-list
@@ -22,32 +41,46 @@
               val (head (tail pair))]
           (append (list [key (fun val)]) (map-pairs fun (tail pairs)))))))
 
-  (spec testable-type (-> [Unknown] Unknown))
+  (spec testable-type (-> [Unknown Unknown] Unknown))
   (def testable-type
-    (fn [type]
-      (if (lst? type)
-        (let [parts (elements type)]
-          (if (empty? parts)
-            type
-            (let [head-name (name (head parts))]
-              (if (equal? head-name :->)
-                (if (equal? (length parts) 3)
-                  (let [args (elements (head (tail parts)))
-                        nevers (map-list (fn [_] (quote Never)) args)]
-                    (quote (-> [(unquote-splicing nevers)] Unknown)))
-                  type)
-                (if (equal? head-name :U)
-                  (quote (U (unquote-splicing (map-list testable-type (tail parts)))))
-                  (if (equal? head-name :List)
-                    (if (equal? (length parts) 2)
-                      (quote (List (unquote (testable-type (head (tail parts))))))
-                      type)
-                    type))))))
-        (if (tuple? type)
-          (quote [(unquote-splicing (map-list testable-type (elements type)))])
-          (if (Ast/map? type)
-            (Ast/map (map-pairs testable-type (pairs type)))
-            type)))))
+    (fn [type seen]
+      (let [recurse (fn [item] (testable-type item seen))]
+        (if (lst? type)
+          (let [parts (elements type)]
+            (if (empty? parts)
+              type
+              (let [head-node (head parts)
+                    head-name (name head-node)]
+                (if (equal? head-name :->)
+                  (if (equal? (length parts) 3)
+                    (let [args (elements (head (tail parts)))
+                          nevers (map-list (fn [_] (quote Never)) args)]
+                      (quote (-> [(unquote-splicing nevers)] Unknown)))
+                    type)
+                  (if (equal? head-name :U)
+                    (quote (U (unquote-splicing (map-list recurse (tail parts)))))
+                    (if (equal? head-name :&)
+                      (quote (& (unquote-splicing (map-list recurse (tail parts)))))
+                      (if (equal? head-name :List)
+                        (if (equal? (length parts) 2)
+                          (quote (List (unquote (testable-type (head (tail parts)) seen))))
+                          type)
+                        (if (if (id? head-node) (member-by-equal? head-name seen) :false)
+                          type
+                          (let [next-seen (if (id? head-node) (append (list head-name) seen) seen)]
+                            (testable-type (type-info type) next-seen))))))))))
+          (if (tuple? type)
+            (quote [(unquote-splicing (map-list recurse (elements type)))])
+            (if (Ast/map? type)
+              (Ast/map (map-pairs recurse (pairs type)))
+              (if (id? type)
+                (if (primitive-type? type)
+                  type
+                  (let [alias-name (name type)]
+                    (if (member-by-equal? alias-name seen)
+                      type
+                      (testable-type (type-info type) (append (list alias-name) seen)))))
+                type)))))))
 
   (spec valid-pattern? (-> [Unknown] (U :true :false)))
   (def valid-pattern?
@@ -119,7 +152,7 @@
             (let [[type _ _] parsed
                   [rest-status rest-types] (collect-types (tail cases))]
               (if (equal? rest-status :ok)
-                [:ok (append (list (testable-type type)) rest-types)]
+                [:ok (append (list (testable-type type (list))) rest-types)]
                 [:error rest-types]))
             (let [[msg _ _] parsed]
               [:error msg]))))))

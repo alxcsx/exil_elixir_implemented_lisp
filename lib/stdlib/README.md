@@ -40,7 +40,7 @@ Importe `Ast` para usar seus construtores e acessores ou use `quote` com `unquot
 | [`ast.exl`](ast.exl) | `Ast` | Usa `Core.AST` para construir e consultar nós. Os predicados são escritos em Exil. |
 | [`extra.exl`](extra.exl) | `Extra` | Define `def-overload`, `assert`, `not` e `**`. |
 | [`list.exl`](list.exl) | `List` | Define `list`, `length`, `head`, `tail` e `append`. |
-| [`reflection.exl`](reflection.exl) | `Reflection` | Define `get-type` e `instance-of?` para reflexão em execução. |
+| [`reflection.exl`](reflection.exl) | `Reflection` | Define `get-type`, `type-info` e `instance-of?` para reflexão de tipos. |
 | [`switch.exl`](switch.exl) | `Switch` | Implementa a expansão de `switch` usando `List` e `Ast`, sem poluir o `Prelude`. |
 
 ## Exemplo

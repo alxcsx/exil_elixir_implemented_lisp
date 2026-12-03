@@ -2,6 +2,9 @@
   (spec get-type (-> [Unknown] Unknown))
   (def get-type (_ffi :Elixir.Core.Type :of_value 1))
 
+  (spec type-info (-> [Unknown] Unknown))
+  (def type-info (_unsafe_ffi :Elixir.Midfield.Check.Annotations.TypeInfo :resolve 1))
+
   (def-macro instance-of? [val target-type]
     (quote (<: (Reflection/get-type (unquote val)) (unquote target-type))))
 )

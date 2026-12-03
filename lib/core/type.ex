@@ -5,6 +5,7 @@ defmodule Core.Type do
   **Como os tipos são percorridos?** Operações sobre filhos imediatos permitem combinar, substituir e analisar componentes.
   """
 
+  alias Core.AST
   alias Core.Type.{Format, Narrow, Subtype}
 
   @primitive_types [:Never, :Unknown, :Int, :Float, :Symbol, :Str, :List, :Tuple, :Map]
@@ -213,6 +214,69 @@ defmodule Core.Type do
   end
 
   def of_value(_other), do: :Unknown
+
+  @doc "Converte um tipo para a AST da sintaxe de tipos, desdobrando aliases recursivos um nível."
+  def to_ast(type), do: to_ast(type, %{})
+
+  defp to_ast(type, _rec_names)
+       when type in [:Int, :Float, :Str, :Symbol, :List, :Tuple, :Map, :Fn, :Unknown, :Never],
+       do: AST.identifier(type)
+
+  defp to_ast({:Symbol, sym}, _rec_names), do: AST.key(sym)
+
+  defp to_ast({:List, elem}, rec_names),
+    do: AST.list([AST.identifier(:List), to_ast(elem, rec_names)])
+
+  defp to_ast({:Tuple, elements}, rec_names),
+    do: AST.tuple(Enum.map(elements, &to_ast(&1, rec_names)))
+
+  defp to_ast({:Map, fields}, rec_names) do
+    fields
+    |> Enum.sort_by(fn {key, _} -> to_string(key) end)
+    |> Enum.map(fn {key, value} -> {AST.key(key), to_ast(value, rec_names)} end)
+    |> AST.map()
+  end
+
+  defp to_ast({:Fn, args, result}, rec_names) do
+    AST.list([
+      AST.identifier(:->),
+      AST.tuple(Enum.map(args, &to_ast(&1, rec_names))),
+      to_ast(result, rec_names)
+    ])
+  end
+
+  defp to_ast({tag, members}, rec_names) when tag in [:Union, :Intersection] do
+    op = if tag == :Union, do: :U, else: :&
+    AST.list([AST.identifier(op) | Enum.map(members, &to_ast(&1, rec_names))])
+  end
+
+  defp to_ast({:type_var, name}, _rec_names), do: AST.identifier(name)
+
+  defp to_ast({:Rec, key, body}, rec_names) do
+    binder = recursive_binder(key)
+
+    ref =
+      case key do
+        {name, _, arguments} when arguments != [] ->
+          AST.list([AST.identifier(name) | Enum.map(arguments, &to_ast(&1, rec_names))])
+
+        {name, _, _} ->
+          AST.identifier(name)
+
+        {name, _} ->
+          AST.identifier(name)
+      end
+
+    to_ast(body, Map.put(rec_names, binder, ref))
+  end
+
+  defp to_ast({:Self, key}, rec_names) do
+    Map.get_lazy(rec_names, recursive_binder(key), fn ->
+      AST.identifier(elem(key, 0))
+    end)
+  end
+
+  defp to_ast(other, _rec_names), do: raise("valor não é um tipo: #{inspect(other)}")
 end
 
 defimpl Inspect, for: Core.Type.FunctionValue do
