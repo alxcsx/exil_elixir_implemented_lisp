@@ -1,11 +1,6 @@
-{<<"samples/basics.exl">>,
- {ok,[{function,<<"(-> [Unknown] Unknown)">>},
-      {function,<<"(-> [Unknown Unknown] Unknown)">>},
-      {function,<<"(-> [Unknown Int Unknown] [Unknown Unknown])">>},
-      {15,12,42,25,256,<<"igual">>,50}]}}.
+{<<"samples/basics.exl">>,{ok,[{15,12,42,25,256,<<"igual">>,50}]}}.
 {<<"samples/data_structures.exl">>,
- {ok,[{function,<<"(-> [Unknown Unknown] Unknown)">>},
-      {[1,2,3,4,5],
+ {ok,[{[1,2,3,4,5],
        {ok,200},
        {12.5,30.0,5.0},
        #{active => true,id => 101,name => <<"Ana Silva">>},
@@ -79,16 +74,11 @@
 {<<"samples/ffi.exl">>,{ok,[{<<"EXIL TYPED LISP">>,5.0,99,2}]}}.
 {<<"samples/ffi_in_macro.exl">>,{ok,[5]}}.
 {<<"samples/functions.exl">>,{ok,[{15,14,15,16,{1,[2,3,4,5]}}]}}.
-{<<"samples/generics.exl">>,
- {ok,[{function,<<"(-> [Unknown Unknown] Unknown)">>},{42,<<"oi">>,1}]}}.
+{<<"samples/generics.exl">>,{ok,[{42,<<"oi">>,1}]}}.
 {<<"samples/unknown_narrowing.exl">>,{ok,[{5,7}]}}.
 {<<"samples/higher_order.exl">>,{ok,[2]}}.
 {<<"samples/macro_errors.exl">>,{ok,"*"}}.
-{<<"samples/macro_inspection.exl">>,
- {ok,[{function,<<"(-> [Unknown] Unknown)">>},
-      {function,<<"(-> [Unknown Unknown] Unknown)">>},
-      {function,<<"(-> [Unknown Int Unknown] [Unknown Unknown])">>},
-      {9,4}]}}.
+{<<"samples/macro_inspection.exl">>,{ok,[{9,4}]}}.
 {<<"samples/macros.exl">>,
  {ok,[{<<"dez é diferente de vinte"/utf8>>,<<"sete é igual a sete"/utf8>>,
        20}]}}.
@@ -96,35 +86,24 @@
  {ok,[{function,<<"(-> [(U Int Float)] (U Int Float))">>},
       {function,<<"(-> [(U Int Float)] (U Int Float))">>},
       {15,16,21}]}}.
-{<<"samples/narrowing.exl">>,
- {ok,[{function,<<"(-> [Unknown] Unknown)">>},
-      {function,<<"(-> [Unknown Unknown] Unknown)">>},
-      {function,<<"(-> [Unknown Int Unknown] [Unknown Unknown])">>},
-      {5,7,3}]}}.
+{<<"samples/narrowing.exl">>,{ok,[{5,7,3}]}}.
 {<<"samples/never_and_recursion.exl">>,{ok,[{120,2}]}}.
-{<<"samples/overload.exl">>,
- {ok,[{function,<<"(-> [Unknown] Unknown)">>},
-      {function,<<"(-> [Unknown Unknown] Unknown)">>},
-      {function,<<"(-> [Unknown Int Unknown] [Unknown Unknown])">>},
-      {42,<<"oi">>,7,<<"exil">>}]}}.
+{<<"samples/overload.exl">>,{ok,[{42,<<"oi">>,7,<<"exil">>}]}}.
 {<<"samples/parity.exl">>,
  {ok,[{function,<<"(-> [(U Int Float)] (U :true :false))">>},
       {function,<<"(-> [(U Int Float)] (U :true :false))">>},
       {true,true,true,true}]}}.
 {<<"samples/recursion.exl">>,{ok,[{120,13,55,true}]}}.
 {<<"samples/recursive_types.exl">>,{ok,[{6,20}]}}.
-{<<"samples/safe_ffi.exl">>,
- {ok,[{function,<<"(-> [Unknown Unknown] Unknown)">>},{4,[2,3,4]}]}}.
+{<<"samples/safe_ffi.exl">>,{ok,[{4,[2,3,4]}]}}.
 {<<"samples/type_macros.exl">>,{ok,[{{1,2},{3,4,5}}]}}.
 {<<"samples/types.exl">>,
- {ok,[{function,<<"(-> [Unknown Unknown] Unknown)">>},
-      {function,<<"(-> [Unknown] Unknown)">>},
-      {true,true,true,true,true,<<"generico-str">>,30,42,
+ {ok,[{true,true,true,true,true,<<"generico-str">>,30,42,
             <<"ponto renderizado com sucesso">>}]}}.
 {<<"test/fixtures/codegen/destructuring.exls">>,{ok,[{40,2,42}]}}.
 {<<"test/fixtures/codegen/division_by_zero.exls">>,
  {error,<<"bad argument in arithmetic expression">>}}.
-{<<"test/fixtures/codegen/macro_consumer.exls">>,{ok,[10,{12,10}]}}.
+{<<"test/fixtures/codegen/macro_consumer.exls">>,{ok,[{12,10}]}}.
 {<<"test/fixtures/codegen/macro_provider.exls">>,{ok,"\n"}}.
 {<<"test/fixtures/codegen/mutual_recursion.exls">>,{ok,[{true,true}]}}.
 {<<"test/fixtures/codegen/panic.exls">>,{error,<<"interrompido">>}}.

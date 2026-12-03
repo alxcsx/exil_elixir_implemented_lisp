@@ -39,7 +39,7 @@ defmodule PipelineTest do
 
     assert message =~ "fronteira" and message =~ "tamanho" and message =~ "Str" and message =~ "3"
 
-    assert {:ok, [_, [2, 3, 4]], _} =
+    assert {:ok, [[2, 3, 4]], _} =
              Pipeline.run("""
              (import List)
              (spec map-list (-> [(-> [Int] Int) (List Int)] (List Int)))
@@ -86,7 +86,7 @@ defmodule PipelineTest do
              (f 5)
              """)
 
-    assert {:ok, [_, 6], _} =
+    assert {:ok, [6], _} =
              Pipeline.run("""
              (import List)
              (spec make-map (-> [(List [:f (-> [Int] Int)])] {:f (-> [Int] Int)}))
@@ -262,7 +262,12 @@ defmodule PipelineTest do
   end
 
   test "amostra de tipos executa" do
-    assert {:ok, [_, _, _], _} = Pipeline.run_file("samples/types.exl")
+    assert {:ok, [_], _} = Pipeline.run_file("samples/types.exl")
+  end
+
+  test "importar módulos externos não adiciona valores ao resultado" do
+    assert {:ok, [42], _} =
+             Pipeline.run("(import Extra) (import List) (import Reflection) 42")
   end
 
   test "runs a file with loose expressions end to end" do
@@ -524,55 +529,55 @@ defmodule PipelineTest do
       assert {:ok, [{:Union, [:Int, :Str]}], _} =
                Pipeline.run("(type-of (U Int Str))")
 
-      assert {:ok, [_, true], _} =
+      assert {:ok, [true], _} =
                Pipeline.run("(import Reflection) (<: (get-type 42) (type-of Num))")
 
       assert {:error, "tipo desconhecido" <> _} = Pipeline.run("(type-of 42)")
     end
 
     test "get-type returns canonical runtime types" do
-      assert {:ok, [_, :Int], _} = Pipeline.run("(import Reflection) (get-type 42)")
-      assert {:ok, [_, :Float], _} = Pipeline.run("(import Reflection) (get-type 3.14)")
-      assert {:ok, [_, :Str], _} = Pipeline.run("(import Reflection) (get-type \"hello\")")
+      assert {:ok, [:Int], _} = Pipeline.run("(import Reflection) (get-type 42)")
+      assert {:ok, [:Float], _} = Pipeline.run("(import Reflection) (get-type 3.14)")
+      assert {:ok, [:Str], _} = Pipeline.run("(import Reflection) (get-type \"hello\")")
 
-      assert {:ok, [_, {:Symbol, :status}], _} =
+      assert {:ok, [{:Symbol, :status}], _} =
                Pipeline.run("(import Reflection) (get-type :status)")
 
-      assert {:ok, [_, {:Tuple, [:Int, :Int]}], _} =
+      assert {:ok, [{:Tuple, [:Int, :Int]}], _} =
                Pipeline.run("(import Reflection) (get-type [1 2])")
 
-      assert {:ok, [_, _, {:List, :Int}], _} =
+      assert {:ok, [{:List, :Int}], _} =
                Pipeline.run("(import Reflection) (import List) (get-type (list 1 2 3))")
 
-      assert {:ok, [_, {:Map, %{a: :Int, b: :Str}}], _} =
+      assert {:ok, [{:Map, %{a: :Int, b: :Str}}], _} =
                Pipeline.run("(import Reflection) (get-type {:a 1 :b \"hi\"})")
     end
 
     test "dynamic <: evaluates at runtime" do
-      assert {:ok, [_, true], _} = Pipeline.run("(import Reflection) (<: (get-type 42) Int)")
+      assert {:ok, [true], _} = Pipeline.run("(import Reflection) (<: (get-type 42) Int)")
 
-      assert {:ok, [_, false], _} =
+      assert {:ok, [false], _} =
                Pipeline.run("(import Reflection) (<: (get-type \"hello\") Int)")
 
-      assert {:ok, [_, true], _} = Pipeline.run("(import Reflection) (<: (get-type 42) Num)")
+      assert {:ok, [true], _} = Pipeline.run("(import Reflection) (<: (get-type 42) Num)")
 
-      assert {:ok, [_, true], _} =
+      assert {:ok, [true], _} =
                Pipeline.run("(import Reflection) (<: (get-type 42) (get-type 100))")
 
-      assert {:ok, [_, false], _} =
+      assert {:ok, [false], _} =
                Pipeline.run("(import Reflection) (<: (get-type 42) (get-type \"hello\"))")
     end
 
     test "instance-of? macro with primitives and union types" do
-      assert {:ok, [_, true], _} = Pipeline.run("(import Reflection) (instance-of? 42 Int)")
+      assert {:ok, [true], _} = Pipeline.run("(import Reflection) (instance-of? 42 Int)")
 
-      assert {:ok, [_, false], _} =
+      assert {:ok, [false], _} =
                Pipeline.run("(import Reflection) (instance-of? \"hello\" Int)")
 
-      assert {:ok, [_, true], _} = Pipeline.run("(import Reflection) (instance-of? 42 Num)")
-      assert {:ok, [_, true], _} = Pipeline.run("(import Reflection) (instance-of? 3.14 Num)")
+      assert {:ok, [true], _} = Pipeline.run("(import Reflection) (instance-of? 42 Num)")
+      assert {:ok, [true], _} = Pipeline.run("(import Reflection) (instance-of? 3.14 Num)")
 
-      assert {:ok, [_, false], _} =
+      assert {:ok, [false], _} =
                Pipeline.run("(import Reflection) (instance-of? \"hello\" Num)")
     end
 
@@ -586,7 +591,7 @@ defmodule PipelineTest do
       (list (instance-of? p Plane) (instance-of? incomplete Plane))
       """
 
-      assert {:ok, [_, _, [true, false]], _} = Pipeline.run(code)
+      assert {:ok, [[true, false]], _} = Pipeline.run(code)
     end
 
     test "instance-of? with generic def-type" do
@@ -598,7 +603,7 @@ defmodule PipelineTest do
       (list (instance-of? b (Box Int)) (instance-of? b (Box Str)))
       """
 
-      assert {:ok, [_, _, [true, false]], _} = Pipeline.run(code)
+      assert {:ok, [[true, false]], _} = Pipeline.run(code)
     end
 
     test "instance-of? inside functions and conditionals" do
@@ -611,7 +616,7 @@ defmodule PipelineTest do
       (list (classify 10) (classify "hello") (classify :foo))
       """
 
-      assert {:ok, [_, _, [:is_int, :is_str, :other]], _} = Pipeline.run(code)
+      assert {:ok, [[:is_int, :is_str, :other]], _} = Pipeline.run(code)
     end
   end
 
@@ -642,7 +647,7 @@ defmodule PipelineTest do
           "(switch (change :#{key} 1) " <>
           "(case Int n (get-type n) n) (case Str s s))"
 
-      assert {:ok, [_, 0], _} = Pipeline.run(source)
+      assert {:ok, [0], _} = Pipeline.run(source)
       assert Process.get(key) == 1
     end
 
@@ -673,17 +678,16 @@ defmodule PipelineTest do
 
     test "assert estreita e produz a mensagem quando falha" do
       source = ~S| (import Extra) (def f (fn [x] (assert (is? x Int) "quero int") (+ x 1))) |
-      assert {:ok, results, _} = Pipeline.run(source <> " (f 1)")
-      assert Elixir.List.last(results) == 2
+      assert {:ok, [2], _} = Pipeline.run(source <> " (f 1)")
       assert {:error, "quero int"} = Pipeline.run(source <> ~S| (f "x") |)
     end
 
     test "get-type preserva a assinatura verificada e FFIs recebem a função Elixir" do
       source = "(import Reflection) (spec id (-> [Int] Int)) (def id (fn [x] x)) "
 
-      assert {:ok, [_, {:Fn, [:Int], :Int}], _} = Pipeline.run(source <> "(get-type id)")
+      assert {:ok, [{:Fn, [:Int], :Int}], _} = Pipeline.run(source <> "(get-type id)")
 
-      assert {:ok, [_, true], _} =
+      assert {:ok, [true], _} =
                Pipeline.run(
                  source <>
                    "(spec funcao? (-> [(-> [Int] Int)] Bool)) (def funcao? (_ffi :erlang :is_function 1)) (funcao? id)"
@@ -699,7 +703,7 @@ defmodule PipelineTest do
       (switch xs (case (List Str) s :str) (case (List Int) i :int))
       """
 
-      assert {:ok, [_, :str], _} = Pipeline.run(source)
+      assert {:ok, [:str], _} = Pipeline.run(source)
     end
   end
 
@@ -755,10 +759,10 @@ defmodule PipelineTest do
     end
 
     test "not defined via defn inside Extra works as expected" do
-      assert {:ok, [_, _, _, false], _} = Pipeline.run("(import Extra) (not :true)")
-      assert {:ok, [_, _, _, true], _} = Pipeline.run("(import Extra) (not :false)")
-      assert {:ok, [_, _, _, false], _} = Pipeline.run("(import Extra) (not 1)")
-      assert {:ok, [_, _, _, false], _} = Pipeline.run("(import Extra) (not \"hello\")")
+      assert {:ok, [false], _} = Pipeline.run("(import Extra) (not :true)")
+      assert {:ok, [true], _} = Pipeline.run("(import Extra) (not :false)")
+      assert {:ok, [false], _} = Pipeline.run("(import Extra) (not 1)")
+      assert {:ok, [false], _} = Pipeline.run("(import Extra) (not \"hello\")")
     end
   end
 
@@ -780,7 +784,7 @@ defmodule PipelineTest do
       )
       """
 
-      assert {:ok, [_, [true, false, true, false, true, true, false, true, true, false]], _} =
+      assert {:ok, [[true, false, true, false, true, true, false, true, true, false]], _} =
                Pipeline.run(code)
     end
 
@@ -794,7 +798,7 @@ defmodule PipelineTest do
       )
       """
 
-      assert {:ok, [_, [true, false, false]], _} = Pipeline.run(code)
+      assert {:ok, [[true, false, false]], _} = Pipeline.run(code)
     end
   end
 end

@@ -168,7 +168,8 @@ defmodule Pipeline do
 
           new_env = Env.mark_defined(new_env, module.name)
           new_env = if path, do: Env.mark_loaded(new_env, path), else: new_env
-          {:cont, {:ok, [result | acc], new_env}}
+          acc = if path == env.file, do: [result | acc], else: acc
+          {:cont, {:ok, acc, new_env}}
 
         {:error, _} = error ->
           {:halt, error}

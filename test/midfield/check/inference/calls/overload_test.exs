@@ -68,7 +68,7 @@ defmodule Midfield.Check.Inference.Calls.OverloadTest do
      (instance-of? (build "texto") (-> [] Str))]
     """
 
-    assert {:ok, [_, {true, true}], _} = Pipeline.run(source)
+    assert {:ok, [{true, true}], _} = Pipeline.run(source)
     assert {:ok, [module]} = Pipeline.expand(source, expansion: :typed)
     assert inspect(Backend.Compiler.abstract(module), limit: :infinity) =~ ":dispatch_overload"
   end

@@ -100,7 +100,7 @@ defmodule Midfield.Check.Inference.Calls.NarrowingTest do
   end
 
   test "is? testa tipos compostos e distingue nós da AST de valores literais" do
-    assert {:ok, results, _} =
+    assert {:ok, [{true, true, true, true, false}], _} =
              Pipeline.run("""
              (import Ast as ast)
              (import List)
@@ -110,8 +110,6 @@ defmodule Midfield.Check.Inference.Calls.NarrowingTest do
               (is? (fn [x] x) (-> [Int] Str))
               (is? (ast/int 3) Int)]
              """)
-
-    assert {true, true, true, true, false} = List.last(results)
 
     assert {:error, message} =
              Pipeline.run("(spec fingir (-> [Unknown Unknown] (Narrows 0 1)))")
