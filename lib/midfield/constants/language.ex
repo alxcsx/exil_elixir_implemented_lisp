@@ -1,8 +1,6 @@
 defmodule Midfield.Constants.Language do
   @moduledoc """
-  **Quais nomes reúne?** Palavras do compilador, formas especiais, tipos primitivos e operadores de tipo.
-
-  **Como se forma a lista reservada?** Ela combina esses grupos para a validação de declarações.
+  Reúne conjuntos de palavras reservadas, formas especiais, tipos primitivos e formas FFI.
   """
 
   alias Core.Type

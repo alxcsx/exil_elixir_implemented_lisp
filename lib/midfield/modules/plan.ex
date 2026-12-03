@@ -1,8 +1,7 @@
 defmodule Midfield.Modules.Plan do
   @moduledoc """
-  **O que recebe?** Formas do parser, ambiente e opções de descoberta.
-
-  **Como trata imports?** Resolve nomes e caminhos, carrega dependências e as posiciona antes dos módulos que as usam.
+  Monta o plano de compilação resolvendo módulos, arquivos e dependências externas.
+  Recebe formas do parser, ambiente e opções; devolve lista ordenada de unidades ou erro.
   """
 
   alias Core.{AST, Env}

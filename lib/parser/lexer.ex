@@ -1,8 +1,7 @@
 defmodule Parser.Lexer do
   @moduledoc """
-  **Como reconhece os tokens?** Separa delimitadores, strings, símbolos, números e identificadores.
-
-  **O que segue para a próxima fase?** Uma lista de tokens em ordem de leitura, cada um com linha de origem.
+  Converte texto Exil em tokens anotados com número de linha.
+  Recebe string de código; devolve `{:ok, tokens}` ou `{:error, motivo}`.
   """
   # esse formato guarda a linha pra o retorno de erros ser mais preciso. Esse formato especifico tambem é o usado em leex, yecc
 

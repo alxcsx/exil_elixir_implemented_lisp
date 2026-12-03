@@ -1,8 +1,7 @@
 defmodule Pipeline do
   @moduledoc """
-  **O que entra?** Texto ou caminho de fonte, opções de carregamento e, opcionalmente, um ambiente.
-
-  **O que sai?** Resultados e ambiente atualizado na execução. A inspeção devolve módulos expandidos.
+  Orquestra o pipeline completo: parse, módulos, macros, desugar, checagem e BEAM.
+  Recebe código ou arquivo e opções; devolve resultado de execução, expansão ou artefatos.
   """
 
   alias Core.Env

@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Inference.Forms.Def do
   @moduledoc """
-  **Como trata uma função recursiva inferida?** Prepara uma variável de inferência para a referência ao próprio nome e restringe o tipo após a checagem.
-
-  **O que fica no ambiente?** O vínculo final, com assinatura ou esquema quando aplicável e as dependências da definição.
+  Checa declarações `def`, inferência recursiva e sombreamento posicional no módulo.
+  Recebe nó `def` e ambiente; devolve nó anotado e ambiente atualizado.
   """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]

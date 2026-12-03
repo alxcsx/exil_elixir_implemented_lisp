@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Annotations.TypeInfo do
   @moduledoc """
-  **O que aceita?** Valores de tipo em execução (`type-of`, `get-type`) ou nós de sintaxe de tipo em expansão de macro.
-
-  **O que devolve?** A AST da sintaxe do tipo com aliases desdobrados um nível.
+  Implementa `Reflection/type-info`, desdobrando aliases de tipo um nível.
+  Recebe descritor em execução ou AST de tipo em macro; devolve AST da sintaxe do tipo.
   """
 
   alias Core.{AST, Env, Type}

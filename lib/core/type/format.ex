@@ -1,8 +1,7 @@
 defmodule Core.Type.Format do
   @moduledoc """
-  **O que recebe?** Um tipo já representado na forma interna.
-
-  **Como aparecem variáveis e aliases?** Variáveis inferidas ganham nomes curtos. Aliases recursivos mantêm o nome e os argumentos.
+  Renderiza descritores internos de tipo na sintaxe textual de Exil.
+  Recebe tipo canônico; devolve string legível para mensagens e REPL.
   """
 
   alias Core.Type

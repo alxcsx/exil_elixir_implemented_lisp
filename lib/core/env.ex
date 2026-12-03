@@ -1,8 +1,7 @@
 defmodule Core.Env do
   @moduledoc """
-  **O que guarda?** Variáveis, definições, macros, tipos e o registro de módulos.
-
-  **Como resolve um nome qualificado?** Consulta o alias do prefixo e busca o nome no módulo correspondente.
+  Armazena escopo de compilação: variáveis, definições, macros, aliases de tipo e imports.
+  Recebe e atualiza ambientes aninhados para resolução de nomes e módulos.
   """
 
   alias Core.AST.Identifier

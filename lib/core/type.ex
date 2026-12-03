@@ -1,8 +1,7 @@
 defmodule Core.Type do
   @moduledoc """
-  **O que representa?** Primitivos e estruturas como funções, uniões, mapas e tipos recursivos.
-
-  **Como os tipos são percorridos?** Operações sobre filhos imediatos permitem combinar, substituir e analisar componentes.
+  Define a representação canônica de tipos e operações `join`, `meet`, subtipagem e `of_value/1`.
+  Recebe descritores de tipo ou valores em execução; devolve tipos canônicos ou booleanos.
   """
 
   alias Core.AST
@@ -12,9 +11,7 @@ defmodule Core.Type do
 
   defmodule FunctionValue do
     @moduledoc """
-    **O que guarda?** Uma função executável acompanhada de uma assinatura.
-
-    **Quem a usa?** O backend a usa na aplicação, na fronteira externa e na reflexão de tipos.
+    Envolve uma função executável da BEAM acompanhada de sua assinatura de tipo.
     """
 
     defstruct [:callable, :signature]

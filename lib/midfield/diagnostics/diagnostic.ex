@@ -1,8 +1,7 @@
 defmodule Midfield.Diagnostics.Diagnostic do
   @moduledoc """
-  **O que recebe?** Uma mensagem e os metadados do nó, ou um ambiente com o caminho do arquivo.
-
-  **O que devolve?** `error/2` produz a tupla de erro. `with_file/2` acrescenta o caminho à mensagem.
+  Formata mensagens de erro com arquivo, linha e contexto de expansão ou corpo de macro.
+  Recebe mensagem e metadados ou ambiente; devolve `{:error, texto}`.
   """
 
   def with_file(message, %{file: nil}), do: message

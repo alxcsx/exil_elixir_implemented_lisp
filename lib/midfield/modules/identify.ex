@@ -1,8 +1,7 @@
 defmodule Midfield.Modules.Identify do
   @moduledoc """
-  **Como nomeia módulos aninhados?** Combina o prefixo do módulo pai com o nome declarado.
-
-  **Como deriva nomes de arquivos?** Valida segmentos e os converte para o formato usado no registro de módulos.
+  Separa módulos declarados (`def-module`) e formas soltas, qualificando nomes aninhados.
+  Recebe formas do parser e nome padrão; devolve módulos identificados.
   """
 
   alias Core.AST.{Identifier, List, Module}

@@ -1,8 +1,7 @@
 defmodule Midfield.Macros.Expander do
   @moduledoc """
-  **Como encontra uma macro?** Consulta o ambiente respeitando o escopo dos vínculos durante a expansão completa.
-
-  **O que acontece com o resultado?** Marca os nós gerados com a origem da chamada e continua a travessia.
+  Percorre a AST expandindo chamadas de macro em expressões e anotações de tipo.
+  Recebe AST, ambiente e modo de expansão; devolve AST expandida com metadados de origem.
   """
 
   alias Core.{AST, Env}

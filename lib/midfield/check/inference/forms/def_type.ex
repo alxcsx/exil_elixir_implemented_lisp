@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Inference.Forms.DefType do
   @moduledoc """
-  **Como introduz o tipo?** Cria a referência ao próprio alias, analisa o corpo e registra o tipo resultante.
-
-  **Onde fica a definição anterior?** No ambiente usado para checar o corpo da redefinição.
+  Checa `def-type` e registra aliases recursivos ou simples no ambiente.
+  Recebe nó `def-type` e ambiente; devolve nó e ambiente atualizado.
   """
 
   alias Core.AST.{Identifier, List}

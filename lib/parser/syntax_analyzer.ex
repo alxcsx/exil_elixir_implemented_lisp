@@ -1,8 +1,7 @@
 defmodule Parser.SyntaxAnalyzer do
   @moduledoc """
-  **Como lê formas compostas?** Consome formas até o delimitador correspondente e monta o nó da coleção.
-
-  **Onde um nome qualificado é separado?** Na construção do identificador, que recebe módulo e nome em campos próprios.
+  Constrói formas de `Core.AST` a partir da lista de tokens, validando delimitadores.
+  Recebe tokens; devolve `{:ok, formas_ast}` ou `{:error, motivo}`.
   """
 
   alias Core.AST

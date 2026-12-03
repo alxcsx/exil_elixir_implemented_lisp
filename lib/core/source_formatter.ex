@@ -1,8 +1,7 @@
 defmodule Core.SourceFormatter do
   @moduledoc """
-  **Quando é usado?** Na inspeção de macros e na exibição da expansão tipada.
-
-  **Como imprime nomes gerados?** Escolhe nomes que não colidem com os identificadores locais já presentes.
+  Formata nós de `Core.AST` de volta para texto Exil legível.
+  Recebe nós ou módulos de AST; devolve string formatada para inspeção de macros.
   """
 
   import Inspect.Algebra, except: [format: 2]

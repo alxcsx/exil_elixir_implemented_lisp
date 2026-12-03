@@ -1,8 +1,7 @@
 defmodule Midfield.Macros.Quote do
   @moduledoc """
-  **Como incorpora um valor?** `unquote` avalia a expressão e converte o resultado para AST.
-
-  **Como insere vários elementos?** `unquote-splicing` fornece um trecho de lista ou tupla para a coleção externa.
+  Traduz templates `quote`, `unquote` e `unquote-splicing` em construtores de `Core.AST`.
+  Recebe AST de template; devolve expressão Exil que constrói a AST resultante.
   """
 
   alias Core.AST

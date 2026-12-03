@@ -1,8 +1,6 @@
 defmodule Midfield.Constants.SourceFiles do
   @moduledoc """
-  **Que extensões distingue?** `.exl` para módulos e `.exls` para scripts.
-
-  **O que mais fornece?** O marcador `.exil`, o padrão de nomes de arquivo e o caminho do Prelude.
+  Define extensões e convenções para arquivos de módulo (`.exl`) e scripts (`.exls`).
   """
 
   @stdlib_dir Path.expand("../../stdlib", __DIR__)

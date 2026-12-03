@@ -1,8 +1,7 @@
 defmodule Midfield.Macros.MacroExpander do
   @moduledoc """
-  **Como trata um módulo?** Percorre as formas em ordem, prepara declarações e confere os corpos das macros.
-
-  **O que retorna?** AST expandida e ambiente, ou o erro que parou a expansão.
+  Coordena a expansão de módulos, tipando e executando corpos de macro na BEAM.
+  Recebe módulos planejados e ambiente; devolve módulos expandidos ou erro.
   """
 
   alias Core.{AST, Env, RuntimeEnv}

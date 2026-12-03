@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Inference.Calls.Overload do
   @moduledoc """
-  **Como escolhe uma assinatura?** Testa candidatas sem manter suas restrições e aplica a primeira compatível.
-
-  **E quando nenhuma aceita a união inteira?** Verifica quais assinaturas cobrem as combinações das alternativas dos argumentos.
+  Seleciona assinatura compatível em interseções de funções e checa cobertura de uniões.
+  Recebe membros da interseção e argumentos; devolve tipo de retorno ou erro.
   """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]

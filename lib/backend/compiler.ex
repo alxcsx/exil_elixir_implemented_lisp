@@ -1,8 +1,7 @@
 defmodule Backend.Compiler do
   @moduledoc """
-  **Como gera bytecode?** Pede as formas ao emissor e chama `:compile.forms`.
-
-  **Compilar sempre executa o programa?** A execução carrega o bytecode e inicializa o módulo. A exportação retorna o binário sem inicializar.
+  Compila AST tipada em bytecode BEAM via `Backend.Emitter` e `:compile.forms/2`.
+  Recebe módulos tipados e ambiente; executa `init/1`, retorna formas abstratas ou grava `.beam`.
   """
   alias Backend.{Beam, Emitter, Runtime}
   alias Core.{AST, Env, RuntimeEnv}

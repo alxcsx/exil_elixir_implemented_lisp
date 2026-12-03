@@ -1,16 +1,13 @@
 defmodule Core.AST do
   @moduledoc """
-  **O que representa?** Módulos, folhas e coleções da AST, com metadados por nó.
-
-  **Como macros usam esses nós?** Os construtores e conversores montam AST a partir de valores e trechos produzidos por templates.
+  Define os nós da AST de Exil, seus construtores, acessores e `gensym/0`.
+  Recebe valores Elixir ou nós AST; devolve structs de AST com metadados.
   """
 
   # Top Level Module
   defmodule Module do
     @moduledoc """
-    **O que representa?** Um módulo com nome, corpo e metadados.
-
-    **Quem o monta?** O planejamento agrupa as formas do arquivo em módulos. Uma macro pode retornar um módulo sem nome para inserir várias formas no módulo atual.
+    Representa um módulo Exil com nome, lista de formas no corpo e metadados.
     """
     defstruct([:name, :body, meta: %{}])
   end
@@ -18,18 +15,14 @@ defmodule Core.AST do
   # Literals & Estruturas
   defmodule Literal do
     @moduledoc """
-    **O que representa?** Um valor imediato identificado por um tipo de literal.
-
-    **Por que tem metadados?** Para manter a informação de origem usada por diagnósticos e emissão.
+    Representa um valor literal (`Int`, `Float`, `Str`, `Key`, `Type`) com metadados de origem.
     """
     defstruct([:value, :type, meta: %{}])
   end
 
   defmodule Identifier do
     @moduledoc """
-    **O que representa?** Um nome local com prefixo de módulo opcional.
-
-    **Como o nome é usado?** `key/1` o transforma em chave e `text/1` recompõe sua grafia.
+    Representa um identificador local ou qualificado (`modulo/nome`) com metadados.
     """
 
     defstruct [:module, :name, meta: %{}]
@@ -47,27 +40,21 @@ defmodule Core.AST do
 
   defmodule List do
     @moduledoc """
-    **O que representa?** Uma forma entre parênteses com seus elementos.
-
-    **Quem interpreta a cabeça?** A expansão e a checagem reconhecem a operação de acordo com o contexto.
+    Representa uma forma entre parênteses (`elements`) com metadados de origem.
     """
     defstruct([:elements, meta: %{}])
   end
 
   defmodule Map do
     @moduledoc """
-    **O que representa?** Uma forma com pares de nós de chave e de valor.
-
-    **A ordem é preservada na AST?** Os pares ficam em uma lista na ordem lida.
+    Representa um mapa literal com lista ordenada de pares chave-valor e metadados.
     """
     defstruct([:pairs, meta: %{}])
   end
 
   defmodule Tuple do
     @moduledoc """
-    **O que representa?** Uma sequência entre colchetes.
-
-    **Onde também é usada?** Em posições de sintaxe como parâmetros e vínculos locais.
+    Representa uma sequência entre colchetes (`elements`) usada em valores, parâmetros e `let`.
     """
     defstruct([:elements, meta: %{}])
   end

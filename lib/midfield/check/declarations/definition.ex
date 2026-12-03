@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Declarations.Definition do
   @moduledoc """
-  **Como checa uma sobrecarga?** Confere o corpo para cada assinatura e anota as variantes.
-
-  **O que anota para a FFI?** Registra o contrato declarado e o nome do vínculo no nó da forma externa.
+  Verifica o valor de `def` contra `spec`, sobrecargas `&` e contratos de FFI.
+  Recebe AST do valor, ambiente e assinatura; devolve AST anotada ou erro.
   """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]

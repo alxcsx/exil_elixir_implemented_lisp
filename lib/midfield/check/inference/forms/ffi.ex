@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Inference.Forms.Ffi do
   @moduledoc """
-  **O que recebe?** Uma forma `_ffi` ou `_unsafe_ffi` com módulo, função e aridade.
-
-  **O que devolve?** O nó válido, ou um diagnóstico de alvo externo inválido.
+  Checa formas `_ffi` e `_unsafe_ffi` em posição de expressão.
+  Recebe nó FFI e ambiente; devolve nó anotado com tipo padrão `Unknown` ou erro.
   """
 
   alias Core.AST.{Identifier, List}

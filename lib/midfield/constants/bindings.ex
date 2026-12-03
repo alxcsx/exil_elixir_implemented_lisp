@@ -1,8 +1,6 @@
 defmodule Midfield.Constants.Bindings do
   @moduledoc """
-  **Quando é usado?** Quando a checagem ainda não dispõe de um vínculo mais preciso.
-
-  **O que devolve?** Um mapa com tipo `Unknown` e aridade `:unknown`.
+  Fornece vínculos padrão usados quando a checagem ainda não dispõe de tipo específico.
   """
 
   @unknown_binding %{type: :Unknown, arity: :unknown}

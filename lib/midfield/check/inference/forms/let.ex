@@ -1,6 +1,7 @@
 defmodule Midfield.Check.Inference.Forms.Let do
   @moduledoc """
-  **Como entram os vínculos?** Cada valor é checado antes de vincular seu identificador ou padrão. As expressões seguintes podem consultar esses nomes.
+  Checa blocos `let`, seus valores e padrões locais em escopo aninhado.
+  Recebe nó `let` e ambiente; devolve nó anotado com o tipo da última expressão.
   """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]

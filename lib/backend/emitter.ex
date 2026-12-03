@@ -1,8 +1,7 @@
 defmodule Backend.Emitter do
   @moduledoc """
-  **Qual é a entrada?** Um módulo Exil com suas formas e anotações de tipo.
-
-  **Como representa a execução?** Emite `init/1`, expressões Erlang e chamadas auxiliares. Uma interseção tem despacho em execução quando as assinaturas geram corpos distintos.
+  Baixa módulos de AST tipada para Erlang Abstract Format preservando linhas.
+  Recebe módulo Exil, ambiente e estado de emissão; devolve formas Erlang.
   """
   alias Core.AST
   alias Core.AST.{Identifier, List, Literal, Tuple}

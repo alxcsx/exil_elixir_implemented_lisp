@@ -1,10 +1,7 @@
 defmodule Midfield.Check.Inference.Forms.TypeForms do
   @moduledoc """
-  **Como trata `type-of` e `<:`?** Converte anotações em descritores e resolve comparações estáticas quando possível.
-
-  **O que faz `as`?** Confere o tipo indicado e o registra como tipo estático da expressão.
-
-  **Por que trata `Type/prev` durante a checagem?** O vínculo resolvido precisa selecionar a definição imediatamente anterior à redefinição.
+  Checa `as`, `type-of`, `<:` e referências `Type/prev`.
+  Recebe nó de forma de tipo e ambiente; devolve nó anotado ou erro.
   """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]

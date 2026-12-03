@@ -1,8 +1,7 @@
 defmodule Parser do
   @moduledoc """
-  **O que entra?** Uma string com código Exil.
-
-  **O que sai?** Formas da AST com informação de linha, ou um erro de análise.
+  Encadeia `Parser.Lexer` e `Parser.SyntaxAnalyzer` sobre código-fonte Exil.
+  Recebe string de código; devolve `{:ok, formas_ast}` ou `{:error, motivo}`.
   """
 
   @doc "Recebe o código-fonte em string e devolve {:ok, forms} ou {:error, motivo}."

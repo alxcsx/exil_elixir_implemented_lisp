@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Inference.Bindings.Inference do
   @moduledoc """
-  **Quais nós trata?** Funções, escopos locais, condicionais, mapas e expressões de subtipagem.
-
-  **O que sai?** Um mapa de vínculo com informações utilizáveis pela checagem.
+  Generaliza variáveis de inferência livres em esquemas polimórficos `forall`.
+  Recebe AST checada e ambiente; devolve tipo/esquema generalizado preservando limites.
   """
 
   alias Core.{AST, Env, Type}

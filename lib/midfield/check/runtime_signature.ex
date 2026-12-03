@@ -1,8 +1,7 @@
 defmodule Midfield.Check.RuntimeSignature do
   @moduledoc """
-  **O que acrescenta?** O campo `:display_type` nas assinaturas declaradas ou inferidas presentes na AST.
-
-  **De onde vem o tipo?** `Infer.describe/2` materializa os limites, inclusive nas variantes de sobrecarga visitadas.
+  Registra `:display_type` nas assinaturas da AST com os limites resolvidos pela inferência.
+  Recebe AST checada; devolve AST enriquecida para exibição e fronteira em execução.
   """
 
   alias Core.{AST, Infer}

@@ -1,8 +1,7 @@
 defmodule Midfield.Desugar.Desugar do
   @moduledoc """
-  **O que muda em uma função variádica?** A barra sai da tupla de parâmetros e sua posição fica em `:variadic`.
-
-  **O que sai da passagem?** AST normalizada, ou um erro de parâmetros variádicos.
+  Normaliza parâmetros variádicos (`|`) em `fn`, gravando a posição fixa em `meta.variadic`.
+  Recebe AST expandida; devolve AST normalizada ou erro de sintaxe de parâmetros.
   """
 
   alias Core.AST

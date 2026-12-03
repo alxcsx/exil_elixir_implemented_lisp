@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Inference.Calls.Arguments do
   @moduledoc """
-  **O que é passado ao solver?** Pares entre os tipos observados e exigidos, incluindo os parâmetros variádicos.
-
-  **Como reporta conflitos?** Usa o nome da chamada e os tipos envolvidos, com o contexto do parâmetro quando disponível.
+  Confere aridade de chamadas, impõe restrições de argumentos e formata erros de `absurd`.
+  Recebe argumentos checados e assinatura esperada; devolve resultado anotado ou erro.
   """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]

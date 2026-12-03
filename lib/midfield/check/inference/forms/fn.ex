@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Inference.Forms.Fn do
   @moduledoc """
-  **Como inicia a inferência?** Cria variáveis para os parâmetros e os registra no escopo do corpo.
-
-  **O que anota?** A assinatura de parâmetros e resultado, incluindo a posição variádica quando houver.
+  Infere tipos de parâmetros e retorno de funções anônimas `fn`.
+  Recebe nó `fn` e ambiente; devolve nó anotado com `:inferred_signature`.
   """
 
   alias Core.AST.{Identifier, List, Tuple}

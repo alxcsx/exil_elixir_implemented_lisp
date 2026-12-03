@@ -1,8 +1,7 @@
 defmodule Midfield.Modules.Order do
   @moduledoc """
-  **Quais dependências entram no grafo?** Imports por nome que apontam para membros do conjunto recebido.
-
-  **O que acontece em um ciclo?** A travessia acusa a cadeia circular ao reencontrar um módulo ainda em processamento.
+  Ordena módulos de uma unidade segundo o grafo de imports e detecta ciclos.
+  Recebe mapa de módulos; devolve lista em ordem topológica ou erro.
   """
 
   alias Core.AST.{Identifier, List, Module}

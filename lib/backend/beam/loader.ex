@@ -1,8 +1,7 @@
 defmodule Backend.Beam.Loader do
   @moduledoc """
-  **O que entra?** O nome do módulo e o binário BEAM.
-
-  **O que sai?** `:ok` após o carregamento, ou `{:error, reason}` se a VM recusar o binário.
+  Carrega binários BEAM em memória na VM via `:code.load_binary/3`.
+  Recebe nome do módulo e bytecode; devolve `:ok` ou `{:error, motivo}`.
   """
 
   def load_bytecode(mod_name, bytecode) do

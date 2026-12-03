@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Inference.Bindings.LetPattern do
   @moduledoc """
-  **Como valida a desestruturação?** Exige que o tipo já garanta a forma do padrão.
-
-  **Que tipo recebe cada nome?** O tipo do campo ou da posição em todos os membros possíveis.
+  Valida e projeta padrões de tupla e mapa em vínculos de `let`.
+  Recebe padrão, tipo do valor e ambiente; devolve ambiente atualizado ou erro.
   """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]

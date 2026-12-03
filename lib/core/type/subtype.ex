@@ -1,8 +1,7 @@
 defmodule Core.Type.Subtype do
   @moduledoc """
-  **Como reconhece subtipagem?** Compara a estrutura e os membros, usando contravariância nos parâmetros de função.
-
-  **Como termina com tipos recursivos?** Registra os pares desdobrados durante a comparação.
+  Decide relações de subtipagem estrutural, coindutiva, de uniões, interseções e funções.
+  Recebe dois descritores de tipo; devolve booleano respeitando contravariância e limites.
   """
 
   alias Core.Type

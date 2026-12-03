@@ -1,8 +1,7 @@
 defmodule CLI do
   @moduledoc """
-  **O que entra?** A lista de argumentos do escript, com opções e arquivos ou uma expressão.
-
-  **O que sai?** Resultados, diagnósticos, código expandido ou artefatos BEAM, conforme o modo.
+  Interpreta argumentos de linha de comando e aciona o `Pipeline` ou o `REPL`.
+  Recebe `argv`; imprime resultados, expansões, Abstract Format ou grava `.beam`.
   """
 
   def main(args) do

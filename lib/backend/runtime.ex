@@ -1,8 +1,7 @@
 defmodule Backend.Runtime do
   @moduledoc """
-  **Quem usa este módulo?** O código emitido para a BEAM chama seus auxiliares de valores, aridade e despacho.
-
-  **Como verifica a FFI?** Com `_ffi`, verifica argumentos e retorno. A seleção de assinaturas usa o mesmo teste de argumentos das funções com corpos distintos.
+  Fornece suporte em execução para o código BEAM emitido pelo compilador.
+  Gerencia vínculos, chamadas, despacho de sobrecargas e checagens de fronteira FFI.
   """
   alias Core.AST.{Identifier, Literal}
   alias Core.RuntimeEnv

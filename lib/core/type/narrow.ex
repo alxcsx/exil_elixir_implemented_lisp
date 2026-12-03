@@ -1,8 +1,7 @@
 defmodule Core.Type.Narrow do
   @moduledoc """
-  **Como prepara um teste de função?** Mantém a aridade, com parâmetros `Never` e retorno `Unknown`.
-
-  **O que acontece no ramo falso?** A subtração retira alternativas inteiramente cobertas pelo padrão.
+  Calcula refinamento (`refine`), subtração (`subtract`) e padrões testáveis para `is?`.
+  Recebe tipo atual e tipo testado; devolve tipos estreitados ou erro de tipo não testável.
   """
 
   alias Core.Type

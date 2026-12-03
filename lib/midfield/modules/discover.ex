@@ -1,8 +1,7 @@
 defmodule Midfield.Modules.Discover do
   @moduledoc """
-  **Como encontra a raiz?** Usa a opção explícita, o marcador ancestral ou o diretório do arquivo.
-
-  **Como alimenta o registro?** Lê os arquivos `.exl` descobertos e registra nome, caminho e raiz no ambiente.
+  Localiza a raiz do projeto e indexa módulos disponíveis nos arquivos `.exl`.
+  Recebe caminho de entrada e opções; devolve registro de módulos ou erro.
   """
 
   alias Core.Env

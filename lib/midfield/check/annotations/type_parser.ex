@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Annotations.TypeParser do
   @moduledoc """
-  **O que recebe?** A AST da anotação, acompanhada do ambiente de tipos.
-
-  **Como resolve um nome?** Consulta primitivos ou vínculos no ambiente e expande aplicações de aliases.
+  Converte AST de anotações de tipo em descritores canônicos de `Core.Type`.
+  Recebe nó de tipo e ambiente; devolve `{:ok, tipo}` ou diagnóstico de erro.
   """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]

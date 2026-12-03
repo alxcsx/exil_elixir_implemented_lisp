@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Declarations.ForwardSignatures do
   @moduledoc """
-  **Por que varre as formas primeiro?** Para conferir usos de funções declaradas depois do ponto em que seus nomes aparecem.
-
-  **Que informação preserva?** A assinatura elegível da primeira definição futura que fornece o nome.
+  Pré-registra `spec`s do módulo antes da passagem principal para suportar recursão mútua.
+  Recebe lista de formas e ambiente; devolve ambiente com assinaturas antecipadas.
   """
 
   alias Core.AST.{Identifier, List}

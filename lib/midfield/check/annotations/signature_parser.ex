@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Annotations.SignatureParser do
   @moduledoc """
-  **Como interpreta `forall`?** Cria um escopo com parâmetros e verifica seus limites.
-
-  **Onde reconhece `Narrows`?** Somente na assinatura autorizada do Prelude embutido.
+  Interpreta assinaturas `spec` com `forall`, limites, interseções `&` e `Narrows`.
+  Recebe AST de assinatura e ambiente; devolve descritor de assinatura ou erro.
   """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]

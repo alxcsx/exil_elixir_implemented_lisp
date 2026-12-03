@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Inference.Forms.Literal do
   @moduledoc """
-  **O que verifica em uma coleção?** Percorre os elementos da tupla ou as chaves e valores do mapa.
-
-  **Como registra um identificador?** Anota o vínculo encontrado no ambiente e marca referências adiantadas quando necessário.
+  Checa literais, tuplas, mapas e referências a identificadores.
+  Recebe nó de expressão e ambiente; devolve nó anotado com tipo e vínculo.
   """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]

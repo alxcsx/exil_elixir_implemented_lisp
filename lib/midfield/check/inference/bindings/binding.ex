@@ -1,8 +1,7 @@
 defmodule Midfield.Check.Inference.Bindings.Binding do
   @moduledoc """
-  **Onde procura um tipo?** Nas anotações do nó, nos vínculos do ambiente ou na inferência da forma.
-
-  **Quando cria novas variáveis?** Ao instanciar um esquema generalizado ou os parâmetros de uma assinatura genérica.
+  Resolve vínculos de identificadores, instancia esquemas `forall` e consulta tipos de nós.
+  Recebe nó AST e ambiente; devolve mapa de vínculo com tipo e metadados.
   """
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]

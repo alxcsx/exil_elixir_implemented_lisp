@@ -1,8 +1,7 @@
 defmodule REPL do
   @moduledoc """
-  **Como lê uma expressão?** Acumula linhas até balancear os delimitadores, considerando comentários e strings.
-
-  **O que fica entre entradas?** As definições da última avaliação bem-sucedida ficam disponíveis na sessão.
+  Executa a sessão interativa lendo expressões balanceadas e reaproveitando o ambiente.
+  Recebe entrada padrão; avalia expressões e comandos `:expand` / `:expand-1`.
   """
 
   def start(opts \\ []) do
