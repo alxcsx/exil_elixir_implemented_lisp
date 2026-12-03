@@ -75,13 +75,13 @@ aridade maior que 1, aplica-se a regra conservadora: algum membro, sozinho, é s
 - Valores do contexto com tipo união exigem estreitamento (`if` + `is?`, `assert` ou
   `type-case`) para operações que não valem para todos os membros.
 
-### 3.4 Várias `spec` para o mesmo nome
+### 3.4 Sobrecarga com `spec-overload` e `&`
 
-Várias `spec` do mesmo nome, no mesmo módulo, formam uma **sobrecarga**:
+Uma `spec` repetida substitui a anterior. Para estender uma assinatura formando uma **sobrecarga**, usa-se `spec-overload` (ou `&` explícito):
 
 ```lisp
 (spec double (-> [Int] Int))
-(spec double (-> [Float] Float))
+(spec-overload double (-> [Float] Float))
 ;; equivale a (spec double (& (-> [Int] Int) (-> [Float] Float)))
 ```
 
@@ -90,7 +90,7 @@ Várias `spec` do mesmo nome, no mesmo módulo, formam uma **sobrecarga**:
   com domínios disjuntos, não poderia ser chamada.
 - A `fn` é verificada uma vez para cada assinatura, na ordem de declaração.
 - Aridades diferentes são erro. Assinaturas repetidas contam uma vez.
-- `spec` depois do `def` correspondente é erro.
+- `def`, `spec` e `def-type` no nível do módulo podem ser redefinidos (sombreamento posicional); dentro da nova definição, `(Type/prev nome)` (ou o alias `prev`) acessa a definição imediatamente anterior.
 
 ## 4. Genéricos
 

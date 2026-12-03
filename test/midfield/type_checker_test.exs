@@ -39,7 +39,7 @@ defmodule Midfield.TypeCheckerTest do
   test "retornos equivalentes de sobrecargas não viram Never" do
     assert_error(
       ~S|(spec f (-> [Int] (& {:a Int} {:b Str})))
-    (spec f (-> [Str] {:a Int :b Str}))
+    (spec-overload f (-> [Str] {:a Int :b Str}))
     (def f (fn [x] {:a 1 :b "hi"}))
     (/ (f (if :true 1 "a")) 2)|,
       "argumento de /"
@@ -47,10 +47,10 @@ defmodule Midfield.TypeCheckerTest do
   end
 
   test "sobrecargas cobrem uniões e validam aridades" do
-    source = "(spec f (-> [Int] Int)) (spec f (-> [Float] Float)) (def f (fn [x] x))"
+    source = "(spec f (-> [Int] Int)) (spec-overload f (-> [Float] Float)) (def f (fn [x] x))"
     checked!(source <> " (f (if :true 1 1.0))")
     assert_error(source <> " (f (if :true 1 \"x\"))", "argumentos incompatíveis")
-    assert_error("(spec f (-> [Int] Int)) (spec f (-> [Int Int] Int))", "mesma aridade")
+    assert_error("(spec f (-> [Int] Int)) (spec-overload f (-> [Int Int] Int))", "mesma aridade")
   end
 
   test "variável sem solução contravariante é rejeitada" do
@@ -179,10 +179,11 @@ defmodule Midfield.TypeCheckerTest do
       assert_error("future\n(def future 1)", "identificador não declarado: future na linha 1")
     end
 
-    test "def disponibiliza o nome para expressões seguintes, mas não aceita duplicação" do
+    test "def disponibiliza o nome para expressões seguintes e permite sombreamento posicional" do
       env = checked!("(def value 1) value")
       assert %{type: :Int} = Env.get_var(env, :value)
-      assert_error("(def value 1) (def value 2)", "declaração duplicada de value")
+      env = checked!("(def value 1) (def value \"ok\") value")
+      assert %{type: :Str} = Env.get_var(env, :value)
     end
 
     test "formas especiais e tipos primitivos não podem ser declarados pelo programa" do
@@ -423,7 +424,7 @@ defmodule Midfield.TypeCheckerTest do
       env = checked!(signature <> " (def x 1) " <> definition)
       assert %{arity: 1, signature: %{args: [:Int], result: :Int}} = Env.get_var(env, :identity)
       assert_error(signature <> " identity " <> definition, "usado antes da definição")
-      assert_error(definition <> " " <> signature, "spec de identity deve vir antes")
+      checked!(definition <> " " <> signature)
       checked!(signature <> " " <> signature <> " " <> definition)
     end
 
@@ -665,7 +666,7 @@ defmodule Midfield.TypeCheckerTest do
     test "sobrecarga cobre combinação de argumentos em união e rejeita combinação descoberta" do
       covered = """
       (spec f (-> [Int] Int))
-      (spec f (-> [Str] Str))
+      (spec-overload f (-> [Str] Str))
       (def f (fn [x] x))
       (spec g (-> [(U Int Str)] (U Int Str)))
       (def g (fn [x] (f x)))
@@ -675,7 +676,7 @@ defmodule Midfield.TypeCheckerTest do
 
       uncovered = """
       (spec f (-> [Int] Int))
-      (spec f (-> [Str] Str))
+      (spec-overload f (-> [Str] Str))
       (def f (fn [x] x))
       (spec g (-> [(U Int Bool)] (U Int Bool)))
       (def g (fn [x] (f x)))
@@ -687,7 +688,7 @@ defmodule Midfield.TypeCheckerTest do
     test "sobrecarga com membros polimórficos limitados resolve e rejeita via Core.Infer" do
       source = """
       (spec f (forall [(A Int)] (-> [A] A)))
-      (spec f (forall [(B Str)] (-> [B] B)))
+      (spec-overload f (forall [(B Str)] (-> [B] B)))
       (def f (fn [x] x))
       [(f 1) (f "ok")]
       """
@@ -696,7 +697,7 @@ defmodule Midfield.TypeCheckerTest do
 
       bad = """
       (spec f (forall [(A Int)] (-> [A] A)))
-      (spec f (forall [(B Str)] (-> [B] B)))
+      (spec-overload f (forall [(B Str)] (-> [B] B)))
       (def f (fn [x] x))
       (f :nao)
       """
@@ -707,13 +708,92 @@ defmodule Midfield.TypeCheckerTest do
     test "sobrecarga estática com múltiplos candidatos escolhe o primeiro sem cast gradual" do
       source = """
       (spec f (-> [Int] Int))
-      (spec f (-> [Num] Num))
+      (spec-overload f (-> [Num] Num))
       (def f (fn [x] x))
       (spec g (-> [Int] Int))
       (def g (fn [x] (f x)))
       """
 
       assert {:ok, _module, _env} = check(source)
+    end
+
+    test "sombreamento posicional com Type/prev e prev em def, def-type e spec" do
+      assert {:ok, [3], _} =
+               Pipeline.run("""
+               (def x 1)
+               (def x (+ (Type/prev x) 2))
+               x
+               """)
+
+      assert {:ok, [10], _} =
+               Pipeline.run("""
+               (def f (fn [n] (+ n 1)))
+               (def f (fn [n] (+ ((prev f) n) 5)))
+               (f 4)
+               """)
+
+      assert {:ok, [%{value: 42}], _} =
+               Pipeline.run("""
+               (def-type Box Int)
+               (def-type Box {:value (Type/prev Box)})
+               (spec id-box (-> [Box] Box))
+               (def id-box (fn [b] b))
+               (id-box {:value 42})
+               """)
+
+      assert_error("(def x (+ (Type/prev x) 1))", "sem definição anterior para x")
+      assert_error("(def-type A (Type/prev A))", "sem definição anterior para A")
+    end
+
+    test "prev pode ser sombreado por vínculos do usuário enquanto Type/prev sempre funciona" do
+      assert {:ok, [11], _} =
+               Pipeline.run("""
+               (def x 10)
+               (def x (let [prev (fn [n] (+ n 1))] (prev (Type/prev x))))
+               x
+               """)
+    end
+
+    test "spec repetida substitui e def-type autorreferente rejeita recursão" do
+      assert {:ok, ["ok"], _} =
+               Pipeline.run("""
+               (spec f (-> [Int] Int))
+               (spec f (-> [Str] Str))
+               (def f (fn [x] x))
+               (f "ok")
+               """)
+
+      assert_error(
+        """
+        (def-type Box Int)
+        (def-type Box {:next Box})
+        """,
+        "tipo recursivo ainda não suportado"
+      )
+    end
+
+    test "referências adiantadas usam a spec vigente no primeiro def posterior" do
+      assert {:ok, _module, _env} =
+               check("""
+               (spec call-g (-> [Int] Int))
+               (def call-g (fn [n] (g n)))
+               (spec g (-> [Int] Int))
+               (def g (fn [n] (+ n 1)))
+               (spec g (-> [Str] Str))
+               (def g (fn [s] s))
+               """)
+
+      assert_error(
+        """
+        (spec call-g (-> [Str] Str))
+        (def call-g (fn [s] (g s)))
+        (spec g (-> [Int] Int))
+        (def g (fn [n] (+ n 1)))
+        (spec g (-> [Str] Str))
+        (def g (fn [s] s))
+        """,
+        "argumento de g tem tipo Str, esperado Int"
+      )
     end
   end
 end

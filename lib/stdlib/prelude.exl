@@ -71,4 +71,10 @@
 
   (def-macro instance-of? [val target-type]
     (quote (<: (type-of (unquote val)) (unquote target-type))))
+
+  (def-macro prev [name]
+    (quote (Type/prev (unquote name))))
+
+  (def-macro spec-overload [name type]
+    (quote (spec (unquote name) (& (Type/prev (unquote name)) (unquote type)))))
 )

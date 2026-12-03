@@ -1,6 +1,6 @@
-;; Specs repetidas formam uma interseção de contratos.
+;; spec-overload estende a spec anterior com uma interseção de contratos.
 (spec identity (-> [Int] Int))
-(spec identity (-> [Str] Str))
+(spec-overload identity (-> [Str] Str))
 (def identity (fn [x] x))
 ;; A mesma sobrecarga também pode ser escrita explicitamente com &.
 (spec other (& (-> [Int] Int) (-> [Str] Str)))

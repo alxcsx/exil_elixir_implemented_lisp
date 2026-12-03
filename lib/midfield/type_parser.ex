@@ -22,52 +22,88 @@ defmodule Midfield.TypeParser do
       name.name in TypeChecker.reserved_names() ->
         TypeChecker.error("identificador reservado #{name.name}", name.meta)
 
-      Env.lookup(env, :defs, {env.current_module, name.name}) ->
-        TypeChecker.error("spec de #{name.name} deve vir antes do def", name.meta)
-
       true ->
-        declared_type =
-          case type do
-            %List{elements: [%Identifier{name: op} | _]} when op in [:->, :forall] ->
-              parse_signature(type, env)
+        prev = Env.get_module_type(env, {:spec, name.name}) || prev_def_spec(env, name.name)
 
-            _ ->
-              parse_type(type, env)
-          end
+        spec_env =
+          if prev,
+            do: %{env | prev_bindings: Map.put(env.prev_bindings, {:spec, name.name}, prev)},
+            else: env
 
-        with {:ok, parsed_type} <- declared_type do
-          case combine_specs(Env.get_module_type(env, {:spec, name.name}), parsed_type) do
-            {:ok, combined} ->
-              {:ok, name.name, combined}
-
-            :error ->
-              TypeChecker.error(
-                "specs de #{name.name} exigem funções com a mesma aridade",
-                name.meta
-              )
-          end
+        with {:ok, parsed_type} <- parse_spec_type(type, spec_env, name) do
+          {:ok, name.name, parsed_type}
         end
     end
   end
 
   def read_spec(%List{meta: meta}, _env), do: TypeChecker.error("spec inválida", meta)
 
-  defp combine_specs(nil, type), do: {:ok, type}
-  defp combine_specs(type, type), do: {:ok, type}
+  defp prev_def_spec(env, name) do
+    case Env.lookup(env, :defs, {env.current_module, name}) || Env.get_var(env, name) do
+      %{signature: signature} -> signature
+      %{type: type} -> type
+      _ -> nil
+    end
+  end
 
-  defp combine_specs(previous, next) do
-    members = spec_members(previous) ++ spec_members(next)
+  defp parse_spec_type(
+         %List{elements: [%Identifier{name: :&} | requirements], meta: meta},
+         env,
+         name
+       ) do
+    if requirements == [] do
+      TypeChecker.error("interseção de tipos precisa de requisitos", meta)
+    else
+      with {:ok, parsed} <- parse_spec_members(requirements, env) do
+        members = Enum.flat_map(parsed, &spec_members/1)
 
-    case members do
-      [first | _] ->
-        arity = spec_arity(first)
+        if Enum.any?(members, &is_integer(spec_arity(&1))) do
+          [first | _] = members
+          arity = spec_arity(first)
 
-        if is_integer(arity) and Enum.all?(members, &(spec_arity(&1) == arity)),
-          do: {:ok, {:Intersection, Enum.uniq(members)}},
-          else: :error
+          if is_integer(arity) and Enum.all?(members, &(spec_arity(&1) == arity)),
+            do: {:ok, {:Intersection, Enum.uniq(members)}},
+            else:
+              TypeChecker.error(
+                "specs de #{name.name} exigem funções com a mesma aridade",
+                name.meta
+              )
+        else
+          {:ok, {:Intersection, Enum.uniq(members)}}
+        end
+      end
+    end
+  end
 
-      _ ->
-        :error
+  defp parse_spec_type(
+         %List{elements: [%Identifier{name: op} | _]} = type,
+         env,
+         _name
+       )
+       when op in [:forall, :->],
+       do: parse_signature(type, env)
+
+  defp parse_spec_type(type, env, _name), do: parse_type(type, env)
+
+  defp parse_spec_members(members, env) do
+    Enum.reduce_while(members, {:ok, []}, fn member, {:ok, acc} ->
+      result =
+        case member do
+          %List{elements: [%Identifier{name: op} | _]} when op in [:forall, :->] ->
+            parse_signature(member, env)
+
+          _ ->
+            parse_type(member, env)
+        end
+
+      case result do
+        {:ok, parsed} -> {:cont, {:ok, [parsed | acc]}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, reversed} -> {:ok, Enum.reverse(reversed)}
+      error -> error
     end
   end
 
@@ -205,8 +241,50 @@ defmodule Midfield.TypeParser do
   def parse_type(%Identifier{name: name, meta: meta}, env) do
     case Env.get_type(env, name) do
       nil -> TypeChecker.error("tipo não declarado: #{name}", meta)
+      {:self_type, _} -> TypeChecker.error("tipo recursivo ainda não suportado", meta)
       %{params: _} -> TypeChecker.error("tipo genérico #{name} exige argumentos", meta)
       type -> {:ok, type}
+    end
+  end
+
+  def parse_type(
+        %List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: target}], meta: meta},
+        env
+      ) do
+    case Map.fetch(env.prev_bindings, {:type, target}) do
+      {:ok, %{params: _}} ->
+        TypeChecker.error("tipo genérico #{target} exige argumentos", meta)
+
+      {:ok, type} ->
+        {:ok, type}
+
+      :error ->
+        case Map.fetch(env.prev_bindings, {:spec, target}) do
+          {:ok, type} -> {:ok, type}
+          :error -> TypeChecker.error("sem definição anterior para #{target}", meta)
+        end
+    end
+  end
+
+  def parse_type(%List{elements: [%Identifier{name: :"Type/prev"} | _], meta: meta}, _env),
+    do: TypeChecker.error("Type/prev espera um identificador", meta)
+
+  def parse_type(
+        %List{
+          elements: [
+            %List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: target}]}
+            | arguments
+          ],
+          meta: meta
+        },
+        env
+      ) do
+    case Map.fetch(env.prev_bindings, {:type, target}) do
+      {:ok, alias_type} ->
+        apply_type_alias(target, alias_type, arguments, env, meta)
+
+      :error ->
+        TypeChecker.error("sem definição anterior para #{target}", meta)
     end
   end
 
@@ -238,30 +316,11 @@ defmodule Midfield.TypeParser do
 
   def parse_type(%List{elements: [%Identifier{name: name} | arguments], meta: meta}, env) do
     case Env.get_type(env, name) do
-      %{params: parameters, body: body} = alias_type ->
-        if length(arguments) == length(parameters) do
-          with {:ok, types} <- parse_types(arguments, env) do
-            with :ok <-
-                   check_alias_bounds(
-                     parameters,
-                     types,
-                     Map.get(alias_type, :bounds, %{}),
-                     env,
-                     meta
-                   ) do
-              substitutions = parameters |> Enum.zip(types) |> Map.new()
-              {:ok, Type.substitute(body, substitutions)}
-            end
-          end
-        else
-          TypeChecker.error("tipo #{name} espera #{length(parameters)} argumento(s)", meta)
-        end
+      {:self_type, _} ->
+        TypeChecker.error("tipo recursivo ainda não suportado", meta)
 
-      nil ->
-        TypeChecker.error("tipo não declarado: #{name}", meta)
-
-      _ ->
-        TypeChecker.error("tipo #{name} não aceita argumentos", meta)
+      alias_type ->
+        apply_type_alias(name, alias_type, arguments, env, meta)
     end
   end
 
@@ -296,6 +355,37 @@ defmodule Midfield.TypeParser do
     meta = if is_struct(type) or is_map(type), do: Map.get(type, :meta, %{}), else: %{}
     TypeChecker.error("tipo desconhecido ou ainda não suportado", meta)
   end
+
+  defp apply_type_alias(
+         name,
+         %{params: parameters, body: body} = alias_type,
+         arguments,
+         env,
+         meta
+       ) do
+    if length(arguments) == length(parameters) do
+      with {:ok, types} <- parse_types(arguments, env),
+           :ok <-
+             check_alias_bounds(
+               parameters,
+               types,
+               Map.get(alias_type, :bounds, %{}),
+               env,
+               meta
+             ) do
+        substitutions = parameters |> Enum.zip(types) |> Map.new()
+        {:ok, Type.substitute(body, substitutions)}
+      end
+    else
+      TypeChecker.error("tipo #{name} espera #{length(parameters)} argumento(s)", meta)
+    end
+  end
+
+  defp apply_type_alias(name, nil, _arguments, _env, meta),
+    do: TypeChecker.error("tipo não declarado: #{name}", meta)
+
+  defp apply_type_alias(name, _other, _arguments, _env, meta),
+    do: TypeChecker.error("tipo #{name} não aceita argumentos", meta)
 
   defp check_alias_bounds(parameters, types, bounds, env, meta) do
     parameters
@@ -336,9 +426,6 @@ defmodule Midfield.TypeParser do
       Env.has_var?(env, name) ->
         TypeChecker.error("nome de tipo coincide com variável: #{name}", meta)
 
-      Map.has_key?(env.types, {env.current_module, name}) ->
-        TypeChecker.error("tipo já declarado: #{name}", meta)
-
       true ->
         :ok
     end
@@ -357,7 +444,13 @@ defmodule Midfield.TypeParser do
           :ok
       end
     else
-      check_type_name(parameter, env)
+      with :ok <- check_type_name(parameter, env) do
+        if Map.has_key?(env.types, {env.current_module, name}) do
+          TypeChecker.error("tipo já declarado: #{name}", meta)
+        else
+          :ok
+        end
+      end
     end
   end
 

@@ -158,6 +158,17 @@ defmodule Backend.Emitter do
     {runtime(if(form == :_ffi, do: :ffi, else: :unsafe_ffi), args, line(meta)), next}
   end
 
+  defp expression(
+         %List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: name}], meta: meta},
+         env,
+         _locals,
+         next
+       ) do
+    annotation = line(meta)
+    lookup = Map.take(meta, [:line, :forward_definition])
+    {runtime(:read, [env, literal(name), literal(lookup)], annotation), next}
+  end
+
   defp expression(%List{elements: [head | args], meta: meta}, env, locals, next) do
     annotation = line(meta)
     {[callee | args], next} = expressions([head | args], env, locals, next)

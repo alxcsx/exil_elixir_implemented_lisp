@@ -213,12 +213,28 @@ defmodule Midfield.Binding do
     end
   end
 
+  def binding_for(
+        %List{elements: [%Identifier{name: :"Type/prev"}, _], meta: %{checked_binding: binding}},
+        _env
+      ),
+      do: binding
+
+  def binding_for(
+        %List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: name}]},
+        env
+      ),
+      do: Map.get(env.prev_bindings, {:var, name}, @unknown_binding)
+
   def binding_for(%Identifier{meta: %{checked_binding: binding}}, _env), do: binding
 
   def binding_for(%Identifier{name: name}, env) do
-    case forward_binding(env, name) || Env.get_var(env, name) do
-      %{type: _, arity: _} = binding -> binding
-      _ -> @unknown_binding
+    if env.defining == name and is_nil(Env.lookup(env, :vars, name)) do
+      @unknown_binding
+    else
+      case forward_binding(env, name) || Env.get_var(env, name) do
+        %{type: _, arity: _} = binding -> binding
+        _ -> @unknown_binding
+      end
     end
   end
 

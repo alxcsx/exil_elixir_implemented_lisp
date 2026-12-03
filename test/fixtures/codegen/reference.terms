@@ -58,7 +58,7 @@
 {<<"samples/errors/never_absurd.exl">>,
  {error,<<"{ROOT}/samples/errors/never_absurd.exl: argumento de absurd: esperado Never; tipos restantes: Int na linha 2">>}}.
 {<<"samples/errors/overload_arity.exl">>,
- {error,<<"specs de f exigem funções com a mesma aridade na linha 3"/utf8>>}}.
+ {error,<<"specs de f exigem funções com a mesma aridade na linha 3 (na expansão de spec-overload)"/utf8>>}}.
 {<<"samples/errors/removed_any.exl">>,
  {error,<<"Any foi removido; use Unknown ou Dynamic na linha 2">>}}.
 {<<"samples/errors/structural_type_mismatch.exl">>,

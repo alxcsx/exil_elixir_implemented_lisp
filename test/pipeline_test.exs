@@ -264,7 +264,7 @@ defmodule PipelineTest do
 
     assert {:ok, [{1, "x"}], _} = Pipeline.run(~S|
     (spec id (forall [(A Int)] (-> [A] A)))
-    (spec id (forall [(B Str)] (-> [B] B)))
+    (spec-overload id (forall [(B Str)] (-> [B] B)))
     (def id (fn [x] x))
     [(id 1) (id "x")]|)
   end

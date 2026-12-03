@@ -183,7 +183,7 @@ Compiler Error: ".../samples/errors/forward_function_before_definition.exl: even
 
 ### Chamabilidade e sobrecarga
 
-- Múltiplas `spec` para o mesmo nome no mesmo módulo combinam-se como interseção (`&`), exigindo mesma aridade e declaração antes do `def`.
+- `spec` repetida substitui a anterior; `spec-overload` estende a assinatura anterior via `&` e `(Type/prev nome)`, exigindo mesma aridade.
 - Para aridade 1, `(& (-> [Int] Int) (-> [Float] Float)) <: (-> [Num] Num)` é verdadeiro e aceita argumentos `(U Int Float)`. Já `(U (-> [Int] Int) (-> [Float] Float)) <: (-> [Num] Num)` é falso.
 - Parâmetro sem anotação usado com tipos concretos incompatíveis gera erro citando as duas linhas.
 
@@ -191,7 +191,7 @@ Exemplo executável ([`samples/overload.exl`](../samples/overload.exl)):
 
 ```lisp
 (spec identity (-> [Int] Int))
-(spec identity (-> [Str] Str))
+(spec-overload identity (-> [Str] Str))
 (def identity (fn [x] x))
 
 (spec other (& (-> [Int] Int) (-> [Str] Str)))

@@ -237,12 +237,58 @@ defmodule Midfield.MacroExpander do
     {nil, new_env}
   end
 
+  def expand(
+        %List{
+          elements: [%Identifier{name: :fn} = head, %Tuple{elements: params} = params_node | body]
+        } =
+          node,
+        env,
+        _depth
+      ) do
+    fn_env =
+      Enum.reduce(params, Env.new(env), fn
+        %Identifier{name: name}, acc -> Env.put_var(acc, name, true)
+        _, acc -> acc
+      end)
+
+    {expanded_body, _} = expand_list(body, fn_env)
+    {%List{node | elements: [head, params_node | expanded_body]}, env}
+  end
+
+  def expand(
+        %List{elements: [%Identifier{name: :let} = head, %Tuple{elements: bindings} = tup | body]} =
+          node,
+        env,
+        _depth
+      )
+      when rem(length(bindings), 2) == 0 do
+    {expanded_pairs, let_env} =
+      bindings
+      |> Enum.chunk_every(2)
+      |> Enum.map_reduce(Env.new(env), fn [key, val], acc_env ->
+        {expanded_val, next_env} = expand(val, acc_env, 0)
+
+        next_env =
+          case key do
+            %Identifier{name: name} -> Env.put_var(next_env, name, true)
+            _ -> next_env
+          end
+
+        {[key, expanded_val], next_env}
+      end)
+
+    {expanded_body, _} = expand_list(body, let_env)
+    flat_bindings = Elixir.List.flatten(expanded_pairs)
+    {%List{node | elements: [head, %Tuple{tup | elements: flat_bindings} | expanded_body]}, env}
+  end
+
   def expand(%List{elements: [%Identifier{name: fn_name} = head | args]} = node, env, depth) do
     if depth > @max_expansion_depth do
       raise "limite de expansão de macro excedido na linha #{node.meta[:line]} (possível recursão infinita)"
     end
 
-    if Env.has_macro?(env, fn_name) do
+    if not Env.has_var?(env, fn_name) and not Env.has_type?(env, fn_name) and
+         Env.has_macro?(env, fn_name) do
       node |> macroexpand(env, depth) |> expand(env, depth + 1)
     else
       {expanded_args, new_env} = expand_list(args, env)

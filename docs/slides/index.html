@@ -667,9 +667,9 @@
     <div class="split">
       <div style="display:flex;flex-direction:column;gap:1.6vh;">
         <pre class="code" data-lang="exil">(spec id (-&gt; [Int] Int))
-(spec id (-&gt; [Float] Float))
+(spec-overload id (-&gt; [Float] Float))
 (def id (fn [x] x))</pre>
-        <p class="note">Múltiplas <code>spec</code> com o mesmo nome formam uma interseção <code>(&amp; ...)</code>. O corpo é verificado para cada assinatura.</p>
+        <p class="note"><code>spec-overload</code> estende a <code>spec</code> anterior com <code>(&amp; (Type/prev ...) ...)</code>. O corpo é verificado para cada assinatura.</p>
       </div>
       <svg class="diagram" viewBox="0 0 430 250" aria-label="Interseção de setas versus união de setas">
         <rect x="8" y="8" width="414" height="108" rx="8" fill="rgba(75,39,95,0.06)" stroke="#4B275F" stroke-width="2"/>

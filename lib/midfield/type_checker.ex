@@ -19,7 +19,8 @@ defmodule Midfield.TypeChecker do
     :spec,
     :"def-type",
     :_ffi,
-    :_unsafe_ffi
+    :_unsafe_ffi,
+    :"Type/prev"
   ]
   @primitive_types Type.primitive_types()
   @type_operators [:U, :&]
@@ -133,9 +134,21 @@ defmodule Midfield.TypeChecker do
         env,
         :module
       ) do
-    with :ok <- TypeParser.check_type_name(name, env),
-         {:ok, parsed_type} <- TypeParser.parse_type_definition(type, env) do
-      {:ok, nil, Env.put_type(env, name.name, parsed_type)}
+    with :ok <- TypeParser.check_type_name(name, env) do
+      prev_type = Env.get_type(env, name.name)
+      type_env = Env.put_type(env, name.name, {:self_type, name.name})
+
+      type_env =
+        if prev_type,
+          do: %{
+            type_env
+            | prev_bindings: Map.put(type_env.prev_bindings, {:type, name.name}, prev_type)
+          },
+          else: type_env
+
+      with {:ok, parsed_type} <- TypeParser.parse_type_definition(type, type_env) do
+        {:ok, nil, Env.put_type(env, name.name, parsed_type)}
+      end
     end
   end
 
@@ -151,14 +164,12 @@ defmodule Midfield.TypeChecker do
       name.name in @reserved_names ->
         error("identificador reservado #{name.name}", name.meta)
 
-      Map.has_key?(env.defs, {env.current_module, name.name}) ->
-        error("declaração duplicada de #{name.name}", name.meta)
-
       Env.has_type?(env, name.name) ->
         error("nome de variável coincide com tipo: #{name.name}", name.meta)
 
       true ->
         signature = Env.get_module_type(env, {:spec, name.name})
+        prev_binding = Env.get_var(env, name.name)
 
         binding =
           Binding.binding_for(value, env)
@@ -171,11 +182,24 @@ defmodule Midfield.TypeChecker do
             else: nil
 
         value_env =
-          if recursive_type do
-            Env.new(env) |> Env.put_def(name.name, %{type: recursive_type, arity: :unknown})
-          else
-            if is_nil(signature), do: env, else: Env.new(env) |> Env.put_def(name.name, binding)
+          cond do
+            recursive_type ->
+              Env.new(env) |> Env.put_def(name.name, %{type: recursive_type, arity: :unknown})
+
+            not is_nil(signature) ->
+              Env.new(env) |> Env.put_def(name.name, binding)
+
+            true ->
+              %{Env.new(env) | defining: name.name}
           end
+
+        value_env =
+          if prev_binding,
+            do: %{
+              value_env
+              | prev_bindings: Map.put(value_env.prev_bindings, {:var, name.name}, prev_binding)
+            },
+            else: value_env
 
         with {:ok, rewritten_value, _} <-
                DeclarationChecker.check_definition_value(
@@ -221,8 +245,13 @@ defmodule Midfield.TypeChecker do
 
           checked_meta = Map.put(checked_meta, :declared_signature, signature)
 
+          next_env =
+            env
+            |> Env.delete_type({:spec, name.name})
+            |> Env.put_def(name.name, final_binding)
+
           {:ok, %List{node | elements: [head, name, rewritten_value], meta: checked_meta},
-           Env.put_def(env, name.name, final_binding)}
+           next_env}
         end
     end
   end
@@ -394,6 +423,26 @@ defmodule Midfield.TypeChecker do
     error("<: espera exatamente 2 argumentos", meta)
   end
 
+  def check(
+        %List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: name}], meta: meta} =
+          node,
+        env,
+        _scope
+      ) do
+    case Map.fetch(env.prev_bindings, {:var, name}) do
+      {:ok, binding} ->
+        instantiated = Binding.instantiate_binding(binding)
+        {:ok, %{node | meta: Map.put(meta, :checked_binding, instantiated)}, env}
+
+      :error ->
+        error("sem definição anterior para #{name}", meta)
+    end
+  end
+
+  def check(%List{elements: [%Identifier{name: :"Type/prev"} | _], meta: meta}, _env, _scope) do
+    error("Type/prev espera um identificador", meta)
+  end
+
   def check(%List{elements: [%Identifier{name: name} | _]} = node, _env, _scope)
       when name in @special_forms,
       do: error("forma especial inválida: #{name}", node.meta)
@@ -458,6 +507,9 @@ defmodule Midfield.TypeChecker do
           |> Map.put(:forward_definition, {env.current_module, name})
 
         {:ok, %{node | meta: new_meta}, env}
+
+      env.defining == name and is_nil(Env.lookup(env, :vars, name)) ->
+        error("identificador não declarado: #{name}", meta)
 
       Binding.pending_local_spec?(env, name) ->
         error("identificador usado antes da definição: #{name}", meta)

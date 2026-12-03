@@ -8,36 +8,40 @@ defmodule Midfield.DeclarationChecker do
   alias Midfield.{Binding, Gradual, TypeChecker, TypeParser}
 
   def collect_forward_signatures(forms, env) do
-    names =
-      for %List{
-            elements: [
-              %Identifier{name: :def},
-              %Identifier{name: name},
-              %List{elements: [%Identifier{name: :fn} | _]}
-            ]
-          } <- forms,
-          do: name
-
-    declarations =
-      Enum.reduce(forms, env, fn
-        %List{elements: [%Identifier{name: name} | _]} = form, current
+    {signatures, _} =
+      Enum.reduce(forms, {%{}, env}, fn
+        %List{elements: [%Identifier{name: name} | _]} = form, {sigs, current}
         when name in [:spec, :"def-type"] ->
           case prepare_declaration(form, current) do
-            {:ok, _, next} -> next
-            _ -> current
+            {:ok, _, next} -> {sigs, next}
+            _ -> {sigs, current}
           end
 
-        _, current ->
-          current
-      end)
+        %List{elements: [%Identifier{name: :def}, %Identifier{name: name}, value]},
+        {sigs, current} ->
+          sigs =
+            if not Map.has_key?(sigs, name) and
+                 match?(%List{elements: [%Identifier{name: :fn} | _]}, value) do
+              signature = Env.get_module_type(current, {:spec, name})
 
-    signatures =
-      for name <- names,
-          signature = Env.get_module_type(declarations, {:spec, name}),
-          signature != nil,
-          Enum.all?(TypeParser.spec_members(signature), &is_integer(TypeParser.spec_arity(&1))),
-          into: %{},
-          do: {name, signature}
+              if signature != nil and
+                   Enum.all?(
+                     TypeParser.spec_members(signature),
+                     &is_integer(TypeParser.spec_arity(&1))
+                   ) do
+                Map.put(sigs, name, signature)
+              else
+                sigs
+              end
+            else
+              sigs
+            end
+
+          {sigs, Env.delete_type(current, {:spec, name})}
+
+        _, acc ->
+          acc
+      end)
 
     %{env | forward_signatures: signatures}
   end

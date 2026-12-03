@@ -11,6 +11,8 @@ defmodule Core.Env do
             defs: %{},
             types: %{},
             type_bounds: %{},
+            prev_bindings: %{},
+            defining: nil,
             forward_signatures: %{},
             allow_forward_functions: false,
             macros: %{},
@@ -31,6 +33,8 @@ defmodule Core.Env do
       current_module: parent.current_module,
       file: parent.file,
       imports: parent.imports,
+      prev_bindings: parent.prev_bindings,
+      defining: parent.defining,
       forward_signatures: parent.forward_signatures,
       allow_forward_functions: parent.allow_forward_functions,
       aliases: parent.aliases,
@@ -68,6 +72,9 @@ defmodule Core.Env do
   def has_type?(env, name), do: not is_nil(resolve(env, :types, name))
   def put_macro(env, name, val), do: put_module_level(env, :macros, name, val)
   def put_type(env, name, val), do: put_module_level(env, :types, name, val)
+
+  def delete_type(env, name),
+    do: %{env | types: Map.delete(env.types, {env.current_module, name})}
 
   def put_type_bound(env, name, bound),
     do: %{env | type_bounds: Map.put(env.type_bounds, name, bound)}
