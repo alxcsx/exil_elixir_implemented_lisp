@@ -1,4 +1,16 @@
 (def-module Ast
+  ;; Comparação bruta preserva o nó literal, inclusive no campo da marca.
+  (spec ast-raw-map? (-> [Unknown] Bool))
+  (def ast-raw-map? (_unsafe_ffi :erlang :is_map 1))
+  (spec ast-raw-field (-> [Symbol Unknown Unknown] Unknown))
+  (def ast-raw-field (_unsafe_ffi :maps :get 3))
+  (spec ast-raw-equal? (-> [Unknown Symbol] Bool))
+  (def ast-raw-equal? (_unsafe_ffi :erlang :=:= 2))
+
+  (spec ast-node-kind? (-> [Unknown Symbol] Bool))
+  (defn ast-node-kind? [node kind]
+    (if (ast-raw-map? node) (ast-raw-equal? (ast-raw-field :__struct__ node :nil) kind) :false))
+
   ;; Definições de tipos do AST
   (def-type LiteralType (U :Int :Float :Str :Key :Type))
   (def-type Node Unknown)
@@ -41,22 +53,22 @@
 
   ;; Predicados de nós da AST
   (spec id? (-> [Unknown] Bool))
-  (def id? (_ffi :Elixir.Core.AST :identifier? 1))
+  (defn id? [node] (ast-node-kind? node :Elixir.Core.AST.Identifier))
 
   (spec literal? (-> [Unknown] Bool))
-  (def literal? (_ffi :Elixir.Core.AST :literal? 1))
+  (defn literal? [node] (ast-node-kind? node :Elixir.Core.AST.Literal))
 
   (spec lst? (-> [Unknown] Bool))
-  (def lst? (_ffi :Elixir.Core.AST :list? 1))
+  (defn lst? [node] (ast-node-kind? node :Elixir.Core.AST.List))
 
   (spec tuple? (-> [Unknown] Bool))
-  (def tuple? (_ffi :Elixir.Core.AST :tuple? 1))
+  (defn tuple? [node] (ast-node-kind? node :Elixir.Core.AST.Tuple))
 
   (spec map? (-> [Unknown] Bool))
-  (def map? (_ffi :Elixir.Core.AST :map? 1))
+  (defn map? [node] (ast-node-kind? node :Elixir.Core.AST.Map))
 
   (spec module? (-> [Unknown] Bool))
-  (def module? (_ffi :Elixir.Core.AST :module? 1))
+  (defn module? [node] (ast-node-kind? node :Elixir.Core.AST.Module))
 
   ;; Acessores de propriedades
   (spec name (-> [Node] Unknown))

@@ -29,7 +29,7 @@ Importe `Ast` para usar seus construtores e acessores ou use `quote` com `unquot
 | Arquivo | Módulo | Função |
 | --- | --- | --- |
 | [`prelude.exl`](prelude.exl) | `Prelude` | Define operações e macros apoiadas no núcleo e na FFI. |
-| [`ast.exl`](ast.exl) | `Ast` | Expõe construtores, predicados e acessores de nós por meio de `Core.AST`. |
+| [`ast.exl`](ast.exl) | `Ast` | Usa `Core.AST` para construir e consultar nós. Os predicados são escritos em Exil. |
 
 ## Exemplo
 

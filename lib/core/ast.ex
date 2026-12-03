@@ -149,26 +149,6 @@ defmodule Core.AST do
   defp to_elements(elements) when is_list(elements), do: elements
   defp to_elements(elements), do: [elements]
 
-  # -- Predicados de tipo de nó
-
-  def identifier?(%Identifier{}), do: true
-  def identifier?(_), do: false
-
-  def literal?(%Literal{}), do: true
-  def literal?(_), do: false
-
-  def list?(%List{}), do: true
-  def list?(_), do: false
-
-  def tuple?(%Tuple{}), do: true
-  def tuple?(_), do: false
-
-  def map?(%Map{}), do: true
-  def map?(_), do: false
-
-  def module?(%Module{}), do: true
-  def module?(_), do: false
-
   # -- Acessores de propriedades
 
   def node_name(%Identifier{} = node), do: Identifier.module_name(node)

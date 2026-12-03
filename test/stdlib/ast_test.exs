@@ -68,6 +68,21 @@ defmodule Stdlib.AstTest do
       assert {true, true, true} = List.last(results)
     end
 
+    test "predicados leem a marca do nó sem desembrulhar literais" do
+      code = """
+      (import Ast as ast)
+      [(ast/module? (ast/module :Demo (list (ast/int 1))))
+       (ast/module? (ast/id :Demo))
+       (ast/literal? (ast/int 42))
+       (ast/literal? 42)
+       (ast/id? {:__struct__ (ast/key :Elixir.Core.AST.Identifier)})
+       (ast/map? {:value 1})]
+      """
+
+      assert {:ok, results, _} = Pipeline.run(code)
+      assert {true, false, true, false, false, false} = List.last(results)
+    end
+
     test "type checker enforces specs on Ast functions" do
       bad_arg = """
       (import Ast as ast)
