@@ -7,7 +7,7 @@ defmodule Midfield.Check.Inference.Forms.TypeForms do
 
   import Midfield.Diagnostics.Diagnostic, only: [error: 2]
 
-  alias Core.{AST, Env, Type}
+  alias Core.{AST, Env, Infer, Type}
   alias Core.AST.{Identifier, List}
   alias Midfield.Check.Annotations.TypeParser
   alias Midfield.Check.Inference.Bindings.Binding
@@ -25,6 +25,34 @@ defmodule Midfield.Check.Inference.Forms.TypeForms do
       {:ok, %AST.Literal{type: :Type, value: parsed, meta: meta}, env}
     end
   end
+
+  def check_as(
+        %List{elements: [head, value, annotation], meta: meta} = node,
+        env
+      ) do
+    with {:ok, expected} <- TypeParser.parse_type(annotation, env),
+         {:ok, rewritten, next_env} <- TypeChecker.check(value, env, :expression) do
+      actual = Binding.binding_for(rewritten, next_env).type
+
+      case Infer.constrain(actual, expected) do
+        :ok ->
+          {:ok,
+           %{
+             node
+             | elements: [head, rewritten, annotation],
+               meta: Map.put(meta, :result_type, expected)
+           }, next_env}
+
+        {:error, _} ->
+          error(
+            "as exige #{Type.format(expected)}, recebeu #{Type.format(Infer.describe(actual))}",
+            meta
+          )
+      end
+    end
+  end
+
+  def check_as(%List{meta: meta}, _env), do: error("as espera uma expressão e um tipo", meta)
 
   def check_subtype(
         %List{elements: [%Identifier{module: nil, name: :"<:"}, type1, type2], meta: meta},

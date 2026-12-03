@@ -90,6 +90,11 @@ defmodule Core.AST do
     end
   end
 
+  @doc "Cria um identificador único para a expansão de macros."
+  def gensym do
+    %Identifier{name: :"#gensym #{System.unique_integer([:positive, :monotonic])}"}
+  end
+
   def literal(value, type, meta \\ %{}), do: %Literal{value: value, type: type, meta: meta}
   def int(val, meta \\ %{}), do: %Literal{value: val, type: :Int, meta: meta}
   def float(val, meta \\ %{}), do: %Literal{value: val, type: :Float, meta: meta}

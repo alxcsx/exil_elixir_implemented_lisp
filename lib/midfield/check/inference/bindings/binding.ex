@@ -9,6 +9,7 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
 
   alias Core.{AST, Env, Infer, Type}
   alias Core.AST.{Identifier, List, Tuple}
+  alias Midfield.Check.Annotations.TypeParser
   alias Midfield.Check.Inference.Bindings.{Ffi, Inference}
   alias Midfield.Constants.{Bindings, Language}
 
@@ -117,6 +118,16 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
 
   def binding_for(%List{elements: [%Identifier{module: nil, name: :"<:"}, type1, type2]}, env),
     do: Inference.subtype_binding(type1, type2, env)
+
+  def binding_for(
+        %List{elements: [%Identifier{module: nil, name: :as}, _, annotation]},
+        env
+      ) do
+    case TypeParser.parse_type(annotation, env) do
+      {:ok, type} -> %{type: type, arity: arity_for_type(type)}
+      {:error, _} -> Bindings.unknown_binding()
+    end
+  end
 
   def binding_for(%List{meta: %{checked_binding: binding}}, _env), do: binding
 

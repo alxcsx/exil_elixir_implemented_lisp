@@ -195,6 +195,14 @@ defmodule Backend.Emitter do
     {runtime(:read, [env, literal(nil), literal(name), literal(lookup)], annotation), next}
   end
 
+  defp expression(
+         %List{elements: [%Identifier{module: nil, name: :as}, value, _]},
+         env,
+         locals,
+         next
+       ),
+       do: expression(value, env, locals, next)
+
   defp expression(%List{elements: [head | args], meta: meta}, env, locals, next) do
     annotation = line(meta)
     {[callee | args], next} = expressions([head | args], env, locals, next)

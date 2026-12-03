@@ -16,6 +16,7 @@ defmodule Midfield.Constants.Language do
                    :let,
                    :if,
                    :"type-of",
+                   :as,
                    :spec,
                    :"def-type"
                  ] ++ @ffi_forms

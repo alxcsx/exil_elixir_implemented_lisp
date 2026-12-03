@@ -57,6 +57,9 @@
   (def-macro assert [cond msg]
     (quote (if (unquote cond) :true (panic (unquote msg)))))
 
+  (spec gensym (-> [] Unknown))
+  (def gensym (_ffi :Elixir.Core.AST :gensym 0))
+
   (spec expand-type-case (-> [Unknown Unknown] Unknown))
   (def expand-type-case (_ffi :Elixir.Midfield.Macros.TypeCase :expand 2))
 
