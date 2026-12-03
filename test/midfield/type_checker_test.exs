@@ -661,5 +661,59 @@ defmodule Midfield.TypeCheckerTest do
       assert {:ok, _module, env} = check(source)
       assert is_map(env.vars)
     end
+
+    test "sobrecarga cobre combinação de argumentos em união e rejeita combinação descoberta" do
+      covered = """
+      (spec f (-> [Int] Int))
+      (spec f (-> [Str] Str))
+      (def f (fn [x] x))
+      (spec g (-> [(U Int Str)] (U Int Str)))
+      (def g (fn [x] (f x)))
+      """
+
+      assert {:ok, _module, _env} = check(covered)
+
+      uncovered = """
+      (spec f (-> [Int] Int))
+      (spec f (-> [Str] Str))
+      (def f (fn [x] x))
+      (spec g (-> [(U Int Bool)] (U Int Bool)))
+      (def g (fn [x] (f x)))
+      """
+
+      assert_error(uncovered, "argumentos incompatíveis com a sobrecarga")
+    end
+
+    test "sobrecarga com membros polimórficos limitados resolve e rejeita via Core.Infer" do
+      source = """
+      (spec f (forall [(A Int)] (-> [A] A)))
+      (spec f (forall [(B Str)] (-> [B] B)))
+      (def f (fn [x] x))
+      [(f 1) (f "ok")]
+      """
+
+      assert {:ok, _module, _env} = check(source)
+
+      bad = """
+      (spec f (forall [(A Int)] (-> [A] A)))
+      (spec f (forall [(B Str)] (-> [B] B)))
+      (def f (fn [x] x))
+      (f :nao)
+      """
+
+      assert_error(bad, "argumentos incompatíveis com a sobrecarga")
+    end
+
+    test "sobrecarga estática com múltiplos candidatos escolhe o primeiro sem cast gradual" do
+      source = """
+      (spec f (-> [Int] Int))
+      (spec f (-> [Num] Num))
+      (def f (fn [x] x))
+      (spec g (-> [Int] Int))
+      (def g (fn [x] (f x)))
+      """
+
+      assert {:ok, _module, _env} = check(source)
+    end
   end
 end

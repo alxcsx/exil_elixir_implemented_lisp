@@ -96,8 +96,6 @@ defmodule Core.Type do
 
   defp format_type({:display_variable, name}), do: name
   defp format_type({:type_var, name}) when is_atom(name), do: Atom.to_string(name)
-  defp format_type({:type_var, {:inferred, _, _}}), do: "tipo inferido"
-  defp format_type({:type_var, {:call_result, _}}), do: "tipo inferido"
   defp format_type({:type_var, _}), do: "T"
   defp format_type({:Symbol, value}), do: ":#{value}"
   defp format_type({:List, type}), do: "(List #{format_type(type)})"

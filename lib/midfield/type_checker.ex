@@ -284,7 +284,6 @@ defmodule Midfield.TypeChecker do
     bindings = Enum.map(parameter_types, &%{type: &1, arity: :unknown})
 
     with {:ok, fn_env} <- bind_param_types(params_tuple.elements, bindings, Env.new(env)),
-         fn_env = %{fn_env | infer_types: true, infer_parameters: nil},
          {:ok, rewritten_body, _} <- check_sequence(body, fn_env, :local),
          {:ok, signature} <- infer_fn_signature(params_tuple.elements, rewritten_body, fn_env) do
       signature =
@@ -925,73 +924,35 @@ defmodule Midfield.TypeChecker do
 
     if valid do
       with {:ok, [checked_head | checked_args], _} <- check_call_arguments(head, args, env) do
-        matches =
-          Enum.filter(members, fn %{args: parameters} = signature ->
-            match?(
-              {:ok, _, _},
-              infer_type_variables_with_bounds(
-                checked_args,
-                parameters,
-                env,
-                Map.get(signature, :bounds, %{}),
-                false,
-                nil
-              )
-            )
-          end)
-
-        combinations = argument_combinations(Enum.map(checked_args, &binding_for(&1, env).type))
-
-        covered =
-          Enum.map(combinations, fn types ->
-            Enum.find(members, fn %{args: parameters} = signature ->
-              Enum.zip(types, parameters)
-              |> Enum.all?(fn {actual, expected} ->
-                bounded_subtype?(
-                  actual,
-                  substitute_inferred(expected, Map.get(signature, :bounds, %{})),
-                  env
-                )
-              end)
-            end)
-          end)
+        candidates = overload_candidates(checked_args, members, env, meta)
 
         gradual =
           Enum.any?(checked_args, &Gradual.gradual?(binding_for(&1, env).type)) or
             Enum.any?(members, fn %{args: params} -> Enum.any?(params, &Gradual.gradual?/1) end)
 
-        if gradual do
-          check_gradual_overload(node, head, checked_head, checked_args, members, env, meta)
-        else
-          if matches != [] or Enum.all?(covered, & &1) do
-            selected = if matches != [], do: [hd(matches)], else: Enum.uniq(covered)
+        case candidates do
+          [{signature, pairs, _}] ->
+            :ok = constrain_arguments(pairs, meta)
+            narrowed_args = narrow_call_arguments(checked_args, signature.args, signature, env, %{})
+            checked_call(node, checked_head, narrowed_args, signature.result, env)
 
-            result =
-              Type.union(
-                Enum.map(selected, fn %{args: parameters, result: result} = signature ->
-                  case infer_type_variables_with_bounds(
-                         checked_args,
-                         parameters,
-                         env,
-                         Map.get(signature, :bounds, %{}),
-                         false,
-                         nil
-                       ) do
-                    {:ok, substitutions, _} -> substitute_inferred(result, substitutions)
-                    _ -> substitute_inferred(result, Map.get(signature, :bounds, %{}))
-                  end
-                end)
-              )
+          [_ | _] when gradual ->
+            signatures = Enum.map(candidates, &elem(&1, 2))
+            result = Type.union(Enum.map(signatures, &elem(&1, 2)))
+            checked_call(node, Gradual.narrow_overload(checked_head, signatures), checked_args, result, env)
 
-            {:ok,
-             %List{
-               node
-               | elements: [checked_head | checked_args],
-                 meta: Map.put(meta, :result_type, result)
-             }, env}
-          else
+          [{signature, pairs, _} | _] ->
+            :ok = constrain_arguments(pairs, meta)
+            checked_call(node, checked_head, checked_args, signature.result, env)
+
+          [] when gradual ->
             error("argumentos incompatíveis com a sobrecarga", meta)
-          end
+
+          [] ->
+            case covered_overload_result(checked_args, members, env, meta) do
+              {:ok, result} -> checked_call(node, checked_head, checked_args, result, env)
+              :error -> error("argumentos incompatíveis com a sobrecarga", meta)
+            end
         end
       end
     else
@@ -999,40 +960,52 @@ defmodule Midfield.TypeChecker do
     end
   end
 
-  defp check_gradual_overload(node, _head, checked_head, args, members, env, meta) do
-    candidates =
-      Enum.flat_map(members, fn member ->
-        binding = %{type: {:Fn, member.args, member.result}, signature: member}
-        %{signature: signature} = instantiate_binding(binding)
-        pairs = solver_pairs(args, signature.args, signature, env, binding)
+  defp overload_candidates(args, members, env, meta) do
+    Enum.flat_map(members, fn member ->
+      binding = %{type: {:Fn, member.args, member.result}, signature: member}
+      %{signature: signature} = instantiate_binding(binding)
+      pairs = solver_pairs(args, signature.args, signature, env, binding)
 
-        Infer.probe(fn ->
-          case constrain_arguments(pairs, meta) do
-            :ok ->
-              parameter_types = Enum.map(signature.args, &Gradual.runtime_parameter/1)
-              result = Infer.runtime_type(signature.result)
-              [{signature, pairs, {:Fn, parameter_types, result}}]
+      Infer.probe(fn ->
+        case constrain_arguments(pairs, meta) do
+          :ok ->
+            parameter_types = Enum.map(signature.args, &Gradual.runtime_parameter/1)
+            result = Infer.runtime_type(signature.result)
+            [{signature, pairs, {:Fn, parameter_types, result}}]
 
-            {:error, _} ->
-              []
-          end
+          {:error, _} ->
+            []
+        end
+      end)
+    end)
+  end
+
+  defp covered_overload_result(checked_args, members, env, meta) do
+    combinations =
+      checked_args
+      |> Enum.map(&Infer.coalesce(binding_for(&1, env).type))
+      |> argument_combinations()
+
+    results =
+      Enum.map(combinations, fn types ->
+        Enum.find_value(members, fn member ->
+          binding = %{type: {:Fn, member.args, member.result}, signature: member}
+          %{signature: signature} = instantiate_binding(binding)
+          pairs = Enum.zip(types, signature.args)
+
+          Infer.probe(fn ->
+            case constrain_arguments(pairs, meta) do
+              :ok -> {:ok, Infer.coalesce(signature.result)}
+              {:error, _} -> nil
+            end
+          end)
         end)
       end)
 
-    case candidates do
-      [] ->
-        error("argumentos incompatíveis com a sobrecarga", meta)
-
-      [{signature, pairs, _}] ->
-        :ok = constrain_arguments(pairs, meta)
-        result = signature.result
-        args = narrow_call_arguments(args, signature.args, signature, env, %{})
-        checked_call(node, checked_head, args, result, env)
-
-      [_ | _] ->
-        signatures = Enum.map(candidates, &elem(&1, 2))
-        result = Type.union(Enum.map(signatures, &elem(&1, 2)))
-        checked_call(node, Gradual.narrow_overload(checked_head, signatures), args, result, env)
+    if Enum.all?(results, &match?({:ok, _}, &1)) do
+      {:ok, Type.union(Enum.map(results, fn {:ok, result} -> result end))}
+    else
+      :error
     end
   end
 
@@ -1478,32 +1451,6 @@ defmodule Midfield.TypeChecker do
     end
   end
 
-  defp binding_for(%List{elements: [%Identifier{name: name} | args]}, env) do
-    binding = Env.get_var(env, name)
-
-    case function_signature(binding) do
-      %{args: parameters, result: type} = signature ->
-        case infer_type_variables(
-               args,
-               parameters,
-               env,
-               Map.get(signature, :bounds, %{}),
-               Map.get(binding, :ffi_unwrap, false),
-               Map.get(signature, :variadic_fixed)
-             ) do
-          {:ok, substitutions} ->
-            result_type = Type.substitute(type, substitutions)
-            %{type: result_type, arity: arity_for_type(result_type)}
-
-          {:error, _} ->
-            @unknown_binding
-        end
-
-      _ ->
-        @unknown_binding
-    end
-  end
-
   defp binding_for(_value, _env), do: @unknown_binding
 
   defp arity_for_type({:Fn, arguments, _result}), do: length(arguments)
@@ -1515,8 +1462,6 @@ defmodule Midfield.TypeChecker do
     do: %{args: arguments, result: result}
 
   defp function_signature(_binding), do: nil
-
-  defp list_element_type([]), do: :Unknown
 
   defp list_element_type(types) do
     alternatives =
@@ -1543,7 +1488,7 @@ defmodule Midfield.TypeChecker do
   defp binding_with_signature(binding, %{args: arguments, result: result} = signature) do
     %{
       binding
-      | type: substitute_inferred({:Fn, arguments, result}, Map.get(signature, :bounds, %{})),
+      | type: Type.substitute({:Fn, arguments, result}, Map.get(signature, :bounds, %{})),
         arity: length(arguments)
     }
     |> Map.delete(:scheme)
@@ -2115,332 +2060,8 @@ defmodule Midfield.TypeChecker do
   defp call_name(%Identifier{name: name}), do: name
   defp call_name(_head), do: "função"
 
-  defp infer_type_variables(arguments, expected_types, env, bounds, unwrap?, variadic_fixed) do
-    case infer_type_variables_with_bounds(
-           arguments,
-           expected_types,
-           env,
-           bounds,
-           unwrap?,
-           variadic_fixed
-         ) do
-      {:ok, substitutions, _limits} -> {:ok, substitutions}
-      error -> error
-    end
-  end
-
-  defp infer_type_variables_with_bounds(
-         arguments,
-         expected_types,
-         env,
-         bounds,
-         unwrap?,
-         variadic_fixed
-       ) do
-    pairs =
-      case variadic_fixed do
-        nil ->
-          Enum.zip(arguments, expected_types)
-
-        fixed_count ->
-          {fixed, rest} = Enum.split(arguments, fixed_count)
-          fixed_pairs = Enum.zip(fixed, Enum.take(expected_types, fixed_count))
-
-          if rest == [] do
-            fixed_pairs
-          else
-            element_types =
-              Enum.map(rest, fn argument ->
-                argument |> binding_for(env) |> Map.fetch!(:type) |> unwrap_ffi_argument(unwrap?)
-              end)
-
-            rest_type = {:List, list_element_type(element_types)}
-            fixed_pairs ++ [{{:variadic_rest, rest_type}, Enum.at(expected_types, fixed_count)}]
-          end
-      end
-
-    pairs
-    |> Enum.reduce_while({:ok, %{}, %{}}, fn {argument, expected}, {:ok, substitutions, limits} ->
-      actual =
-        case argument do
-          {:variadic_rest, type} -> type
-          node -> node |> binding_for(env) |> Map.fetch!(:type) |> unwrap_ffi_argument(unwrap?)
-        end
-
-      case match_with_inference(actual, expected, substitutions, limits, bounds, env) do
-        {:ok, next, next_limits} -> {:cont, {:ok, next, next_limits}}
-        {:error, _} -> {:halt, {:error, {actual, expected}}}
-      end
-    end)
-  end
-
   defp unwrap_ffi_argument({:AstLiteral, type}, true), do: type
   defp unwrap_ffi_argument(type, _), do: type
-
-  defp match_with_inference(
-         actual,
-         {:type_var, name} = expected,
-         substitutions,
-         limits,
-         bounds,
-         env
-       ) do
-    if Env.infer_types?(env) and inferred_var?(actual) do
-      {:type_var, inferred} = actual
-      upper = Map.get(bounds, name)
-
-      with {:ok, limits} <- add_inferred_bound(limits, inferred, upper) do
-        case Map.fetch(substitutions, name) do
-          :error ->
-            {:ok, Map.put(substitutions, name, actual), limits}
-
-          {:ok, chosen} ->
-            chosen = substitute_inferred(chosen, substitutions)
-
-            cond do
-              chosen == actual ->
-                {:ok, substitutions, limits}
-
-              inferred_var?(chosen) ->
-                {:ok, Map.put(substitutions, inferred, chosen), limits}
-
-              not is_nil(upper) and bounded_subtype?(chosen, upper, env) ->
-                {:ok, Map.put(substitutions, name, upper), limits}
-
-              true ->
-                {:ok, Map.put(substitutions, inferred, chosen), limits}
-            end
-        end
-      end
-    else
-      case Map.fetch(substitutions, name) do
-        {:ok, chosen} ->
-          if inferred_var?(chosen) and not is_nil(Map.get(bounds, name)) do
-            {:type_var, inferred} = chosen
-            upper = Map.fetch!(bounds, name)
-
-            if bounded_subtype?(actual, upper, env) do
-              with {:ok, limits} <- add_inferred_bound(limits, inferred, upper) do
-                {:ok, Map.put(substitutions, name, upper), limits}
-              end
-            else
-              {:error, {actual, expected}}
-            end
-          else
-            case match_type(actual, expected, substitutions, bounds, env) do
-              {:ok, next} -> {:ok, next, limits}
-              error -> error
-            end
-          end
-
-        _ ->
-          case match_type(actual, expected, substitutions, bounds, env) do
-            {:ok, next} -> {:ok, next, limits}
-            error -> error
-          end
-      end
-    end
-  end
-
-  defp match_with_inference({:List, a}, {:List, b}, substitutions, limits, bounds, env),
-    do: match_with_inference(a, b, substitutions, limits, bounds, env)
-
-  defp match_with_inference(
-         {:Tuple, actual},
-         {:Tuple, expected},
-         substitutions,
-         limits,
-         bounds,
-         env
-       )
-       when length(actual) == length(expected) do
-    Enum.zip(actual, expected)
-    |> Enum.reduce_while({:ok, substitutions, limits}, fn {a, b}, {:ok, subs, lim} ->
-      case match_with_inference(a, b, subs, lim, bounds, env) do
-        {:ok, _, _} = ok -> {:cont, ok}
-        error -> {:halt, error}
-      end
-    end)
-  end
-
-  defp match_with_inference({:Map, actual}, {:Map, expected}, substitutions, limits, bounds, env) do
-    Enum.reduce_while(expected, {:ok, substitutions, limits}, fn {key, required},
-                                                                 {:ok, subs, lim} ->
-      case Map.fetch(actual, key) do
-        {:ok, field} ->
-          case match_with_inference(field, required, subs, lim, bounds, env) do
-            {:ok, _, _} = ok -> {:cont, ok}
-            error -> {:halt, error}
-          end
-
-        :error ->
-          {:halt, {:error, {{:Map, actual}, {:Map, expected}}}}
-      end
-    end)
-  end
-
-  defp match_with_inference(actual, expected, substitutions, limits, bounds, env) do
-    if Env.infer_types?(env) and inferred_var?(actual) and expected != :Unknown do
-      {:type_var, name} = actual
-      variables = type_variables(expected) |> Enum.uniq()
-
-      fresh =
-        Map.new(variables, fn var ->
-          {var, {:type_var, {:inferred, System.unique_integer([:positive]), 0}}}
-        end)
-
-      limits =
-        Enum.reduce(variables, limits, fn var, acc ->
-          case Map.get(bounds, var) do
-            nil ->
-              acc
-
-            upper ->
-              {:type_var, fresh_name} = Map.fetch!(fresh, var)
-              Map.put(acc, fresh_name, substitute_inferred(upper, fresh))
-          end
-        end)
-
-      {:ok, Map.put(substitutions, name, substitute_inferred(expected, fresh)), limits}
-    else
-      case match_type(actual, expected, substitutions, bounds, env) do
-        {:ok, next} -> {:ok, next, limits}
-        error -> error
-      end
-    end
-  end
-
-  defp type_variables({:type_var, name}), do: [name]
-  defp type_variables({:Map, fields}), do: Enum.flat_map(Map.values(fields), &type_variables/1)
-  defp type_variables({:Fn, args, result}), do: Enum.flat_map(args ++ [result], &type_variables/1)
-
-  defp type_variables({tag, values}) when tag in [:Tuple, :Union, :Intersection],
-    do: Enum.flat_map(values, &type_variables/1)
-
-  defp type_variables({:List, value}), do: type_variables(value)
-  defp type_variables(_), do: []
-
-  defp inferred_var?({:type_var, {:inferred, _, _}}), do: true
-  defp inferred_var?(_), do: false
-
-  defp add_inferred_bound(limits, _name, nil), do: {:ok, limits}
-
-  defp add_inferred_bound(limits, name, upper) do
-    case Map.fetch(limits, name) do
-      :error ->
-        {:ok, Map.put(limits, name, upper)}
-
-      {:ok, old} when old == upper ->
-        {:ok, limits}
-
-      {:ok, old} ->
-        cond do
-          Type.subtype?(old, upper) -> {:ok, limits}
-          Type.subtype?(upper, old) -> {:ok, Map.put(limits, name, upper)}
-          true -> {:error, {old, upper}}
-        end
-    end
-  end
-
-  defp substitute_inferred(type, substitutions),
-    do: substitute_inferred(type, substitutions, MapSet.new())
-
-  defp substitute_inferred({:type_var, name} = type, substitutions, seen) do
-    if MapSet.member?(seen, name) do
-      type
-    else
-      case Map.fetch(substitutions, name) do
-        {:ok, next} -> substitute_inferred(next, substitutions, MapSet.put(seen, name))
-        :error -> type
-      end
-    end
-  end
-
-  defp substitute_inferred({:List, member}, substitutions, seen),
-    do: {:List, substitute_inferred(member, substitutions, seen)}
-
-  defp substitute_inferred({:Tuple, members}, substitutions, seen),
-    do: {:Tuple, Enum.map(members, &substitute_inferred(&1, substitutions, seen))}
-
-  defp substitute_inferred({:Fn, arguments, result}, substitutions, seen),
-    do:
-      {:Fn, Enum.map(arguments, &substitute_inferred(&1, substitutions, seen)),
-       substitute_inferred(result, substitutions, seen)}
-
-  defp substitute_inferred({:Union, members}, substitutions, seen),
-    do: {:Union, Enum.map(members, &substitute_inferred(&1, substitutions, seen))}
-
-  defp substitute_inferred({:Map, fields}, substitutions, seen),
-    do:
-      {:Map,
-       Map.new(fields, fn {key, value} ->
-         {key, substitute_inferred(value, substitutions, seen)}
-       end)}
-
-  defp substitute_inferred({:Intersection, members}, substitutions, seen),
-    do: {:Intersection, Enum.map(members, &substitute_inferred(&1, substitutions, seen))}
-
-  defp substitute_inferred(type, _substitutions, _seen), do: type
-
-  defp match_type(actual, {:type_var, name} = expected, substitutions, bounds, env) do
-    upper = Map.get(bounds, name)
-
-    case Map.fetch(substitutions, name) do
-      {:ok, bound} ->
-        cond do
-          bounded_subtype?(actual, bound, env) ->
-            {:ok, substitutions}
-
-          not is_nil(upper) and bounded_subtype?(bound, upper, env) and
-              bounded_subtype?(actual, upper, env) ->
-            {:ok, Map.put(substitutions, name, upper)}
-
-          true ->
-            {:error, {actual, expected}}
-        end
-
-      :error ->
-        if is_nil(upper) or bounded_subtype?(actual, upper, env),
-          do: {:ok, Map.put(substitutions, name, actual)},
-          else: {:error, {actual, expected}}
-    end
-  end
-
-  defp match_type({:List, actual}, {:List, expected}, substitutions, bounds, env),
-    do: match_type(actual, expected, substitutions, bounds, env)
-
-  defp match_type({:Tuple, actual}, {:Tuple, expected}, substitutions, bounds, env)
-       when length(actual) == length(expected) do
-    actual
-    |> Enum.zip(expected)
-    |> Enum.reduce_while({:ok, substitutions}, fn {element, required}, {:ok, current} ->
-      case match_type(element, required, current, bounds, env) do
-        {:ok, next} -> {:cont, {:ok, next}}
-        {:error, _} = error -> {:halt, error}
-      end
-    end)
-  end
-
-  defp match_type({:Map, actual}, {:Map, expected}, substitutions, bounds, env) do
-    Enum.reduce_while(expected, {:ok, substitutions}, fn {key, required}, {:ok, current} ->
-      case Map.fetch(actual, key) do
-        {:ok, field_type} ->
-          case match_type(field_type, required, current, bounds, env) do
-            {:ok, next} -> {:cont, {:ok, next}}
-            {:error, _} = error -> {:halt, error}
-          end
-
-        :error ->
-          {:halt, {:error, {{:Map, actual}, {:Map, expected}}}}
-      end
-    end)
-  end
-
-  defp match_type(actual, expected, substitutions, _bounds, env) do
-    if bounded_subtype?(actual, expected, env),
-      do: {:ok, substitutions},
-      else: {:error, {actual, expected}}
-  end
 
   defp bounded_subtype?({:type_var, name} = actual, expected, env) do
     actual == expected or

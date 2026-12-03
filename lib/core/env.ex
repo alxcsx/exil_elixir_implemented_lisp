@@ -11,8 +11,6 @@ defmodule Core.Env do
             defs: %{},
             types: %{},
             type_bounds: %{},
-            infer_types: nil,
-            infer_parameters: nil,
             forward_signatures: %{},
             allow_forward_functions: false,
             macros: %{},
@@ -75,10 +73,6 @@ defmodule Core.Env do
     do: %{env | type_bounds: Map.put(env.type_bounds, name, bound)}
 
   def get_type_bound(env, name), do: lookup(env, :type_bounds, name)
-
-  def infer_types?(nil), do: false
-  def infer_types?(%{infer_types: nil, parent: parent}), do: infer_types?(parent)
-  def infer_types?(%{infer_types: value}), do: value
 
   # -- Imports e Aliases
 
