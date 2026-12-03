@@ -77,7 +77,4 @@
 
   (def-macro prev [name]
     (quote (Type/prev (unquote name))))
-
-  (def-macro spec-overload [name type]
-    (quote (spec (unquote name) (& (Type/prev (unquote name)) (unquote type)))))
 )

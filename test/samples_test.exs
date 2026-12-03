@@ -29,7 +29,7 @@ defmodule SamplesTest do
     "macro_error.exl" => "problema da macro na linha 3 (na expansão de fail)",
     "never_absurd.exl" => "argumento de absurd: esperado Never; tipos restantes: Int",
     "conflicting_parameter.exl" => "chamadas incompatíveis do parâmetro g",
-    "overload_arity.exl" => "specs de f exigem funções com a mesma aridade",
+    "overload_arity.exl" => "ramos de def-overload devem ter a mesma aridade",
     "structural_type_mismatch.exl" => "esperado {:id Int :name Str}",
     "incomplete_type_case.exl" => "tipos restantes: Str",
     "unbound_identifier.exl" => "identificador não declarado: missing_variable",

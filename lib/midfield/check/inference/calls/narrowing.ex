@@ -61,27 +61,29 @@ defmodule Midfield.Check.Inference.Calls.Narrowing do
     remaining = Type.subtract(domain, pattern)
     else_type = if remaining == domain, do: binding.type, else: remaining
 
-    {Env.new(env)
-     |> Env.put_var(name, %{type: then_type, arity: Binding.arity_for_type(then_type)}),
-     Env.new(env)
-     |> Env.put_var(name, %{type: else_type, arity: Binding.arity_for_type(else_type)})}
+    {branch(env, name, then_type), branch(env, name, else_type)}
   end
 
-  def branch_envs(_, env), do: {Env.new(env), Env.new(env)}
+  def branch_envs(_, env), do: {{Env.new(env), true}, {Env.new(env), true}}
+
+  defp branch(env, name, type) do
+    scoped = Env.put_var(Env.new(env), name, %{type: type, arity: Binding.arity_for_type(type)})
+    {scoped, type != :Never}
+  end
 
   def continuation_env(
         %List{elements: [%Identifier{module: nil, name: :if}, condition, yes, no]},
         env
       ) do
-    {yes_env, no_env} = branch_envs(condition, env)
+    {{yes_env, yes_reachable?}, {no_env, no_reachable?}} = branch_envs(condition, env)
 
     case condition do
       %List{meta: %{narrows: {name, _}}} ->
         cond do
-          Binding.binding_for(no, no_env).type == :Never ->
+          not no_reachable? or Binding.binding_for(no, no_env).type == :Never ->
             Env.put_var(env, name, Env.get_var(yes_env, name))
 
-          Binding.binding_for(yes, yes_env).type == :Never ->
+          not yes_reachable? or Binding.binding_for(yes, yes_env).type == :Never ->
             Env.put_var(env, name, Env.get_var(no_env, name))
 
           true ->

@@ -101,6 +101,9 @@ defmodule Midfield.Check.TypeChecker do
   def check(%List{elements: [head | args], meta: meta} = node, env, _scope),
     do: Call.check(node, head, args, env, meta)
 
+  def check(%AST.Module{meta: meta}, _env, _scope),
+    do: error("sequência de formas de macro só é permitida no topo do módulo", meta)
+
   def check(node, env, _scope), do: Literal.check(node, env)
 
   def check_sequence(forms, env, scope) do

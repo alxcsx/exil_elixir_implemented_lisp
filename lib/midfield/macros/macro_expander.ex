@@ -10,8 +10,11 @@ defmodule Midfield.Macros.MacroExpander do
   alias Core.RuntimeEnv.DeferredDefinition
   alias Midfield.Check.{DefinitionReadiness, TypeChecker}
   alias Midfield.Check.Declarations.ForwardSignatures
+  alias Midfield.Constants.Limits
   alias Midfield.Desugar.Desugar
   alias Midfield.Macros.{Expander, Quote}
+
+  @max_expansion_depth Limits.max_expansion_depth()
 
   def run(%AST.Module{body: trees} = root, env) do
     try do
@@ -19,7 +22,7 @@ defmodule Midfield.Macros.MacroExpander do
 
       {expanded_trees, expansion_env} =
         Backend.Runtime.with_expansion_cache(fn ->
-          Enum.map_reduce(trees, forward_env, &expand_module_form/2)
+          Enum.flat_map_reduce(trees, forward_env, &expand_module_form/2)
         end)
 
       final_env = %{
@@ -30,7 +33,7 @@ defmodule Midfield.Macros.MacroExpander do
           runtime_env: env.runtime_env
       }
 
-      {:ok, %AST.Module{root | body: Enum.reject(expanded_trees, &is_nil/1)}, final_env}
+      {:ok, %AST.Module{root | body: expanded_trees}, final_env}
     rescue
       e in RuntimeError -> {:error, e.message}
     end
@@ -52,7 +55,7 @@ defmodule Midfield.Macros.MacroExpander do
     try do
       {forms, prepared_env} =
         Backend.Runtime.with_expansion_cache(fn ->
-          Enum.map_reduce(module.body, initial, fn form, current ->
+          Enum.flat_map_reduce(module.body, initial, fn form, current ->
             case mode do
               :once -> inspect_step(form, current)
               :full -> expand_module_form(form, current, :inspection)
@@ -61,7 +64,7 @@ defmodule Midfield.Macros.MacroExpander do
           end)
         end)
 
-      expanded = %{module | body: Enum.reject(forms, &is_nil/1)}
+      expanded = %{module | body: forms}
 
       case mode do
         :typed ->
@@ -84,26 +87,48 @@ defmodule Midfield.Macros.MacroExpander do
     once = Expander.macroexpand_1(form, env)
 
     case once do
+      %AST.Module{name: nil, body: forms} ->
+        Enum.flat_map_reduce(forms, env, &prepare_inspected_form/2)
+
+      _ ->
+        prepare_inspected_form(once, env)
+    end
+  end
+
+  defp prepare_inspected_form(form, env) do
+    case form do
       %List{elements: [%Identifier{module: nil, name: name} | _]}
       when name in [:"def-macro", :import] ->
-        expand_module_form(once, env, :inspection)
+        expand_module_form(form, env, :inspection)
 
       %List{elements: [%Identifier{module: nil, name: name} | _]}
       when name in [:def, :spec, :"def-type"] ->
-        prepare_expanded_form(once, env, :inspection)
+        {prepared, next_env} = prepare_expanded_form(form, env, :inspection)
+        {Elixir.List.wrap(prepared), next_env}
 
       _ ->
-        {once, env}
+        {Elixir.List.wrap(form), env}
     end
   end
 
   # As macros veem as declarações anteriores no mesmo ambiente de tipos.
   # Um def só é avaliado durante a expansão se o corpo da macro o consultar.
 
-  defp expand_module_form(form, env, mode \\ :check) do
+  defp expand_module_form(form, env, mode \\ :check, depth \\ 0) do
     {expanded, next_env} = Expander.expand(form, env)
     next_env = check_new_macros(env, next_env)
-    prepare_expanded_form(expanded, next_env, mode)
+
+    case expanded do
+      %AST.Module{name: nil, meta: meta} when depth >= @max_expansion_depth ->
+        raise "limite de expansão de macro excedido na linha #{Quote.line_of(meta)} (possível recursão infinita)"
+
+      %AST.Module{name: nil, body: forms} ->
+        Enum.flat_map_reduce(forms, next_env, &expand_module_form(&1, &2, mode, depth + 1))
+
+      _ ->
+        {prepared, next_env} = prepare_expanded_form(expanded, next_env, mode)
+        {Elixir.List.wrap(prepared), next_env}
+    end
   end
 
   defp prepare_expanded_form(expanded, next_env, mode) do

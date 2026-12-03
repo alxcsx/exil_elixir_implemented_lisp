@@ -1,7 +1,9 @@
-;; spec-overload estende a spec anterior com uma interseção de contratos.
-(spec identity (-> [Int] Int))
-(spec-overload identity (-> [Str] Str))
-(def identity (fn [x] x))
+(import Extra)
+
+(def-overload identity
+  ((-> [Int] Int) [number] number)
+  ((-> [Str] Str) [text] text))
+
 ;; A mesma sobrecarga também pode ser escrita explicitamente com &.
 (spec other (& (-> [Int] Int) (-> [Str] Str)))
 (def other (fn [x] x))

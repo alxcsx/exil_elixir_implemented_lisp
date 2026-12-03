@@ -1,3 +1,4 @@
-;; Erro esperado: specs sobrecarregadas devem ter a mesma aridade.
-(spec f (-> [Int] Int))
-(spec-overload f (-> [Int Int] Int))
+(import Extra)
+(def-overload f
+  ((-> [Int] Int) [x] x)
+  ((-> [Int Int] Int) [x y] (+ x y)))

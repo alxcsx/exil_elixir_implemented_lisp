@@ -70,20 +70,25 @@ aridade maior que 1, aplica-se a regra conservadora: algum membro, sozinho, é s
   variável de inferência do parâmetro.
 - Um uso posterior com tipos concretos incompatíveis é **erro**, citando as duas linhas.
 - Sobrecarga não é inferida. Ela só existe se declarada no contexto com `spec` e `&`
-  (ou múltiplas `spec`); uma `fn` com essa `spec` é verificada uma vez para cada membro.
+  ou com a macro `def-overload`. Uma `fn` com essa `spec` é verificada uma vez para cada membro.
 - Valores do contexto com tipo união exigem estreitamento (`if` + `is?`, `assert` ou
   `type-case`) para operações que não valem para todos os membros.
 
-### 3.4 Sobrecarga com `spec-overload` e `&`
+### 3.4 Sobrecarga com `def-overload` e `&`
 
-Uma `spec` repetida substitui a anterior. Para estender uma assinatura formando uma **sobrecarga**, usa-se `spec-overload` (ou `&` explícito):
+Importe `Extra` para declarar uma função com uma assinatura e um corpo por cláusula.
 
 ```lisp
-(spec double (-> [Int] Int))
-(spec-overload double (-> [Float] Float))
-;; equivale a (spec double (& (-> [Int] Int) (-> [Float] Float)))
+(import Extra)
+(def-overload describe
+  ((-> [Int] Int) [number] (+ number 1))
+  ((-> [Str] Str) [text] text))
 ```
 
+- A macro gera uma `spec` com `&` e uma única `def` com `fn`. Ela testa a tupla dos argumentos com `is?` na ordem das cláusulas e termina em `absurd`.
+- As cláusulas têm a mesma aridade e podem dar nomes distintos aos parâmetros. Os tipos dos argumentos devem ser testáveis por `is?`.
+- Quando o estreitamento deixa o valor testado com tipo `Never`, aquele ramo não contribui para o tipo do `if`. O verificador ainda checa o ramo e resolve seus nomes.
+- Uma `spec` repetida substitui a anterior. Use `&` diretamente para declarar a interseção e escrever o corpo à mão.
 - A combinação é a interseção (`&`): a função cumpre **todas** as assinaturas e quem
   chama pode usar qualquer uma. Uma união (`U`) significaria "cumpre alguma delas" e,
   com domínios disjuntos, não poderia ser chamada.

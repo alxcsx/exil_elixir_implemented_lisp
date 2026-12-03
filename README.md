@@ -29,6 +29,10 @@ O [guia](docs/sistema-de-tipos.md) traz exemplos e a [especificação](docs/espe
 [Macros de tipo](samples/type_macros.exl) monta anotações em `def-type` e `spec`.
 [Tipos recursivos](samples/recursive_types.exl) usa testes de tipo e padrões para extrair campos.
 
+**Como escrevo uma função sobrecarregada?**
+
+Importe `Extra` e use `def-overload` para declarar uma assinatura e um corpo por cláusula. Use uma `spec` com `&` quando quiser escrever a função diretamente. [Exemplo de sobrecarga](samples/overload.exl)
+
 **Como verifico as mudanças?**
 
 Rode `mix test`. A suíte inclui programas aceitos e rejeitados e compara o resultado do backend com as referências de teste.

@@ -12,8 +12,7 @@ defmodule Midfield.Check.Inference.Calls.OverloadTest do
 
   test "retornos equivalentes de sobrecargas não viram Never" do
     assert_error(
-      ~S|(spec f (-> [Int] (& {:a Int} {:b Str})))
-    (spec-overload f (-> [Str] {:a Int :b Str}))
+      ~S|(spec f (& (-> [Int] (& {:a Int} {:b Str})) (-> [Str] {:a Int :b Str})))
     (def f (fn [x] {:a 1 :b "hi"}))
     (/ (f (if :true 1 "a")) 2)|,
       "argumento de /"
@@ -21,10 +20,10 @@ defmodule Midfield.Check.Inference.Calls.OverloadTest do
   end
 
   test "sobrecargas cobrem uniões e validam aridades" do
-    source = "(spec f (-> [Int] Int)) (spec-overload f (-> [Float] Float)) (def f (fn [x] x))"
+    source = "(spec f (& (-> [Int] Int) (-> [Float] Float))) (def f (fn [x] x))"
     checked!(source <> " (f (if :true 1 1.0))")
     assert_error(source <> " (f (if :true 1 \"x\"))", "argumentos incompatíveis")
-    assert_error("(spec f (-> [Int] Int)) (spec-overload f (-> [Int Int] Int))", "mesma aridade")
+    assert_error("(spec f (& (-> [Int] Int) (-> [Int Int] Int)))", "mesma aridade")
   end
 
   test "variável sem solução contravariante é rejeitada" do
@@ -76,8 +75,7 @@ defmodule Midfield.Check.Inference.Calls.OverloadTest do
   describe "cobertura e seleção de sobrecargas" do
     test "sobrecarga cobre combinação de argumentos em união e rejeita combinação descoberta" do
       covered = """
-      (spec f (-> [Int] Int))
-      (spec-overload f (-> [Str] Str))
+      (spec f (& (-> [Int] Int) (-> [Str] Str)))
       (def f (fn [x] x))
       (spec g (-> [(U Int Str)] (U Int Str)))
       (def g (fn [x] (f x)))
@@ -86,8 +84,7 @@ defmodule Midfield.Check.Inference.Calls.OverloadTest do
       assert {:ok, _module, _env} = check(covered)
 
       uncovered = """
-      (spec f (-> [Int] Int))
-      (spec-overload f (-> [Str] Str))
+      (spec f (& (-> [Int] Int) (-> [Str] Str)))
       (def f (fn [x] x))
       (spec g (-> [(U Int Bool)] (U Int Bool)))
       (def g (fn [x] (f x)))
@@ -98,8 +95,7 @@ defmodule Midfield.Check.Inference.Calls.OverloadTest do
 
     test "sobrecarga com membros polimórficos limitados resolve e rejeita via Core.Infer" do
       source = """
-      (spec f (forall [(A Int)] (-> [A] A)))
-      (spec-overload f (forall [(B Str)] (-> [B] B)))
+      (spec f (& (forall [(A Int)] (-> [A] A)) (forall [(B Str)] (-> [B] B))))
       (def f (fn [x] x))
       [(f 1) (f "ok")]
       """
@@ -107,8 +103,7 @@ defmodule Midfield.Check.Inference.Calls.OverloadTest do
       assert {:ok, _module, _env} = check(source)
 
       bad = """
-      (spec f (forall [(A Int)] (-> [A] A)))
-      (spec-overload f (forall [(B Str)] (-> [B] B)))
+      (spec f (& (forall [(A Int)] (-> [A] A)) (forall [(B Str)] (-> [B] B))))
       (def f (fn [x] x))
       (f :nao)
       """
@@ -118,8 +113,7 @@ defmodule Midfield.Check.Inference.Calls.OverloadTest do
 
     test "sobrecarga estática com múltiplos candidatos escolhe o primeiro" do
       source = """
-      (spec f (-> [Int] Int))
-      (spec-overload f (-> [Num] Num))
+      (spec f (& (-> [Int] Int) (-> [Num] Num)))
       (def f (fn [x] x))
       (spec g (-> [Int] Int))
       (def g (fn [x] (f x)))

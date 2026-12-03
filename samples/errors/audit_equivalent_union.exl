@@ -1,4 +1,3 @@
-(spec f (-> [Int] (& {:a Int} {:b Str})))
-(spec-overload f (-> [Str] {:a Int :b Str}))
+(spec f (& (-> [Int] (& {:a Int} {:b Str})) (-> [Str] {:a Int :b Str})))
 (def f (fn [x] {:a 1 :b "hi"}))
 (/ (f (if :true 1 "a")) 2)

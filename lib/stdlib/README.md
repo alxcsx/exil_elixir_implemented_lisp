@@ -1,6 +1,6 @@
 # Biblioteca padrão
 
-A biblioteca padrão fornece operadores, macros do Prelude e ferramentas para montar AST em Exil.
+A biblioteca padrão fornece operadores, macros do Prelude, ferramentas para montar AST e macros opcionais de `Extra`.
 
 ```mermaid
 graph LR
@@ -28,12 +28,17 @@ Importe `Ast` para usar seus construtores e acessores ou use `quote` com `unquot
 
 `(gensym)` devolve um identificador único, que a macro pode inserir onde precisa vincular ou consultar o valor.
 
+**Como uso `def-overload`?**
+
+`(import Extra)` disponibiliza `def-overload` e `Extra/def-overload`. Cada cláusula declara sua assinatura, seus parâmetros e seu corpo. [Exemplo de sobrecarga](../../samples/overload.exl)
+
 ## Arquivos
 
 | Arquivo | Módulo | Função |
 | --- | --- | --- |
 | [`prelude.exl`](prelude.exl) | `Prelude` | Define operações e macros apoiadas no núcleo e na FFI. |
 | [`ast.exl`](ast.exl) | `Ast` | Usa `Core.AST` para construir e consultar nós. Os predicados são escritos em Exil. |
+| [`extra.exl`](extra.exl) | `Extra` | Define `def-overload` com testes de tipo e vínculos locais por cláusula. |
 
 ## Exemplo
 

@@ -10,7 +10,7 @@
 {<<"samples/errors/arity_mismatch.exl">>,
  {error,<<"{ROOT}/samples/errors/arity_mismatch.exl: add espera 2 argumento(s), recebeu 3 na linha 11">>}}.
 {<<"samples/errors/audit_equivalent_union.exl">>,
- {error,<<"{ROOT}/samples/errors/audit_equivalent_union.exl: argumento de / tem tipo (& {:a Int} {:b Str}), esperado Int na linha 4">>}}.
+ {error,<<"{ROOT}/samples/errors/audit_equivalent_union.exl: argumento de / tem tipo (& {:a Int} {:b Str}), esperado Int na linha 3">>}}.
 {<<"samples/errors/audit_function_union.exl">>,
  {error,<<"{ROOT}/samples/errors/audit_function_union.exl: argumento de f tem tipo Str, esperado (U Int Float) para o parâmetro x (argumentos incompatíveis com um membro da união) na linha 3"/utf8>>}}.
 {<<"samples/errors/audit_generic_bound.exl">>,
@@ -58,7 +58,7 @@
 {<<"samples/errors/never_absurd.exl">>,
  {error,<<"{ROOT}/samples/errors/never_absurd.exl: argumento de absurd: esperado Never; tipos restantes: Int na linha 2">>}}.
 {<<"samples/errors/overload_arity.exl">>,
- {error,<<"specs de f exigem funções com a mesma aridade na linha 3 (na expansão de spec-overload)"/utf8>>}}.
+ {error,<<"ramos de def-overload devem ter a mesma aridade na linha 2 (na expansão de def-overload)"/utf8>>}}.
 {<<"samples/errors/structural_type_mismatch.exl">>,
  {error,<<"{ROOT}/samples/errors/structural_type_mismatch.exl: argumento de greet tem tipo {:id Int}, esperado {:id Int :name Str} na linha 13">>}}.
 {<<"samples/errors/unbound_identifier.exl">>,
@@ -88,7 +88,10 @@
       {15,16,21}]}}.
 {<<"samples/narrowing.exl">>,{ok,[{5,7,3}]}}.
 {<<"samples/never_and_recursion.exl">>,{ok,[{120,2}]}}.
-{<<"samples/overload.exl">>,{ok,[{42,<<"oi">>,7,<<"exil">>}]}}.
+{<<"samples/overload.exl">>,
+ {ok,[{function,<<"(-> [Unknown] Unknown)">>},
+      {function,<<"(-> [Unknown Int Unknown] [Unknown Unknown])">>},
+      {42,<<"oi">>,7,<<"exil">>}]}}.
 {<<"samples/parity.exl">>,
  {ok,[{function,<<"(-> [(U Int Float)] (U :true :false))">>},
       {function,<<"(-> [(U Int Float)] (U :true :false))">>},

@@ -82,7 +82,8 @@ defmodule Core.Type.Narrow do
 
   defp refine({:Rec, _, _} = type, pattern, seen) do
     if MapSet.member?(seen, {type, pattern}) do
-      if Subtype.overlap?(type, pattern), do: Type.meet(type, pattern), else: :Never
+      # Um par recursivo revisitado ainda pode ter valores em comum.
+      Type.meet(type, pattern)
     else
       refine(Type.unfold(type), pattern, MapSet.put(seen, {type, pattern}))
     end
@@ -90,7 +91,7 @@ defmodule Core.Type.Narrow do
 
   defp refine(type, {:Rec, _, _} = pattern, seen) do
     if MapSet.member?(seen, {type, pattern}) do
-      if Subtype.overlap?(type, pattern), do: Type.meet(type, pattern), else: :Never
+      Type.meet(type, pattern)
     else
       refine(type, Type.unfold(pattern), MapSet.put(seen, {type, pattern}))
     end

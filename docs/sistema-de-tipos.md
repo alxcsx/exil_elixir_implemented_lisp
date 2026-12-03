@@ -158,7 +158,7 @@ Compiler Error: ".../samples/errors/forward_function_before_definition.exl: even
 
 ### Chamabilidade e sobrecarga
 
-- Uma `spec` repetida substitui a anterior. `spec-overload` estende a assinatura anterior com `&` e `(Type/prev nome)` e exige a mesma aridade.
+- Uma `spec` repetida substitui a anterior. `def-overload`, do módulo `Extra`, gera uma `spec` com `&` e um corpo que testa os tipos dos argumentos. As cláusulas têm a mesma aridade.
 - `Type/prev` resolve o nome `prev` no módulo embutido `Type`. Um alias pode referir-se ao mesmo vínculo, como `Earlier/prev` após `(import Type as Earlier)`. A macro `prev` do Prelude pode ser sombreada por um vínculo local.
 - Para aridade 1, `(& (-> [Int] Int) (-> [Float] Float)) <: (-> [Num] Num)` é verdadeiro e aceita argumentos `(U Int Float)`. Já `(U (-> [Int] Int) (-> [Float] Float)) <: (-> [Num] Num)` é falso.
 - Parâmetro sem anotação usado com tipos concretos incompatíveis gera erro citando as duas linhas.
@@ -166,9 +166,11 @@ Compiler Error: ".../samples/errors/forward_function_before_definition.exl: even
 Exemplo executável ([`samples/overload.exl`](../samples/overload.exl)):
 
 ```lisp
-(spec identity (-> [Int] Int))
-(spec-overload identity (-> [Str] Str))
-(def identity (fn [x] x))
+(import Extra)
+
+(def-overload identity
+  ((-> [Int] Int) [number] number)
+  ((-> [Str] Str) [text] text))
 
 (spec other (& (-> [Int] Int) (-> [Str] Str)))
 (def other (fn [x] x))
@@ -184,7 +186,7 @@ Erros reais:
 Compiler Error: ".../samples/errors/conflicting_parameter.exl: chamadas incompatíveis do parâmetro g: [Int] na linha 2 e [Str] na linha 2"
 
 ;; samples/errors/overload_arity.exl
-Compiler Error: "specs de f exigem funções com a mesma aridade na linha 3"
+Compiler Error: "ramos de def-overload devem ter a mesma aridade na linha 2 (na expansão de def-overload)"
 ```
 
 ### Genéricos limitados (`forall`)

@@ -271,6 +271,13 @@ defmodule Midfield.Macros.Expander do
         meta: macro_meta(node.meta, meta, name)
     }
 
+  defp stamp_macro(%AST.Module{name: nil, body: forms} = node, meta, name),
+    do: %{
+      node
+      | body: Enum.map(forms, &stamp_macro(&1, meta, name)),
+        meta: macro_meta(node.meta, meta, name)
+    }
+
   defp stamp_macro(%module{} = node, meta, name) when module in [Identifier, Literal],
     do: %{node | meta: macro_meta(node.meta, meta, name)}
 

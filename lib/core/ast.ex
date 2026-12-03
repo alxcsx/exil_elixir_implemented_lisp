@@ -10,7 +10,7 @@ defmodule Core.AST do
     @moduledoc """
     **O que representa?** Um módulo com nome, corpo e metadados.
 
-    **Quem o monta?** O planejamento agrupa as formas do arquivo em módulos.
+    **Quem o monta?** O planejamento agrupa as formas do arquivo em módulos. Uma macro pode retornar um módulo sem nome para inserir várias formas no módulo atual.
     """
     defstruct([:name, :body, meta: %{}])
   end
