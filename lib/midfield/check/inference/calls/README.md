@@ -15,7 +15,7 @@ flowchart TD
 
 **Por que a união exige mais do que uma sobrecarga?**
 
-Em uma união, qualquer membro pode ser a função em execução, então todos devem aceitar os argumentos. A sobrecarga pode escolher uma assinatura que os aceite.
+Em uma união, qualquer membro pode ser a função em execução, então todos devem aceitar os argumentos. Na interseção, o verificador tenta as assinaturas em ordem até encontrar uma que os aceite.
 
 **Como um predicado estreita o tipo?**
 

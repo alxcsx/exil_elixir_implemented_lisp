@@ -2,7 +2,7 @@ defmodule Backend.Runtime do
   @moduledoc """
   **Quem usa este módulo?** O código emitido para a BEAM chama seus auxiliares de valores, aridade e despacho.
 
-  **Como verifica a FFI?** Com `_ffi`, usa a assinatura disponível para conferir argumentos e retorno e adaptar funções.
+  **Como verifica a FFI?** Com `_ffi`, verifica argumentos e retorno. A seleção de assinaturas usa o mesmo teste de argumentos das funções com corpos distintos.
   """
   alias Core.AST.{Identifier, Literal}
   alias Core.RuntimeEnv
@@ -90,8 +90,7 @@ defmodule Backend.Runtime do
   def dispatch_overload(variants, args) do
     {_, callable} =
       Enum.find(variants, hd(variants), fn {signature, _} ->
-        params = Enum.map(signature.args, &boundary_type(&1, signature))
-        runtime_arguments?(args, params)
+        accepts_arguments?(signature, args)
       end)
 
     apply_callee(callable, args, %{})
@@ -137,10 +136,7 @@ defmodule Backend.Runtime do
       args = Enum.map(args, &external_argument(&1, mod))
 
       selected =
-        Enum.find(signatures, fn sig ->
-          Enum.zip(args, sig.args)
-          |> Enum.all?(fn {value, type} -> runtime_test?(value, boundary_type(type, sig)) end)
-        end) || hd(signatures)
+        Enum.find(signatures, hd(signatures), &accepts_arguments?(&1, args))
 
       converted =
         Enum.zip(args, selected.args)
@@ -202,9 +198,11 @@ defmodule Backend.Runtime do
     Type.substitute(type, substitutions)
   end
 
-  defp runtime_arguments?(args, params) do
-    length(args) == length(params) and
-      Enum.all?(Enum.zip(args, params), fn {arg, expected} -> runtime_test?(arg, expected) end)
+  defp accepts_arguments?(signature, args) do
+    length(args) == length(signature.args) and
+      Enum.all?(Enum.zip(args, signature.args), fn {arg, type} ->
+        runtime_test?(arg, boundary_type(type, signature))
+      end)
   end
 
   defp boundary_error(value, type, name),
@@ -376,9 +374,6 @@ defmodule Backend.Runtime do
     do: runtime_test?(value, Type.unfold(pattern))
 
   def runtime_test?(value, pattern), do: Type.subtype?(Type.of_value(value), pattern)
-
-  def signature_from_type({:Fn, args, result}), do: %{args: args, result: result}
-  def signature_from_type(_), do: nil
 
   def wrap_callable(%FunctionValue{} = value, _signature), do: value
 

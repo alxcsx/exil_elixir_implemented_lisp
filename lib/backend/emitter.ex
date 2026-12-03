@@ -201,9 +201,12 @@ defmodule Backend.Emitter do
     arguments = [callee, list(args, annotation), literal(Map.take(meta, [:line]))]
 
     call =
-      case Backend.Runtime.signature_from_type(meta[:result_type]) do
-        nil -> runtime(:apply_callee, arguments, annotation)
-        signature -> runtime(:invoke, arguments ++ [literal(signature)], annotation)
+      case meta[:result_type] do
+        {:Fn, params, result} ->
+          runtime(:invoke, arguments ++ [literal(%{args: params, result: result})], annotation)
+
+        _ ->
+          runtime(:apply_callee, arguments, annotation)
       end
 
     {call, next}

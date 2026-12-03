@@ -8,6 +8,8 @@ defmodule Midfield.Macros.Quote do
   alias Core.AST
   alias Core.AST.{Identifier, List, Literal, Tuple}
 
+  @constructors %{Int: :int, Float: :float, Str: :str, Key: :key, Type: :type_literal}
+
   def expand_macro_body(%List{elements: [%Identifier{module: nil, name: :quote}, template]}, env) do
     compile_quote(template, env)
   end
@@ -87,25 +89,8 @@ defmodule Midfield.Macros.Quote do
     macro_ffi(:identifier, [%Literal{type: :Key, value: name}])
   end
 
-  def compile_quote(%Literal{type: :Int, value: val}, _env) do
-    macro_ffi(:int, [%Literal{type: :Int, value: val}])
-  end
-
-  def compile_quote(%Literal{type: :Float, value: val}, _env) do
-    macro_ffi(:float, [%Literal{type: :Float, value: val}])
-  end
-
-  def compile_quote(%Literal{type: :Str, value: val}, _env) do
-    macro_ffi(:str, [%Literal{type: :Str, value: val}])
-  end
-
-  def compile_quote(%Literal{type: :Key, value: val}, _env) do
-    macro_ffi(:key, [%Literal{type: :Key, value: val}])
-  end
-
-  def compile_quote(%Literal{type: :Type, value: val}, _env) do
-    macro_ffi(:type_literal, [%Literal{type: :Key, value: val}])
-  end
+  def compile_quote(%Literal{type: type} = literal, _env) when is_map_key(@constructors, type),
+    do: macro_ffi(Map.fetch!(@constructors, type), [%{literal | meta: %{}}])
 
   def compile_quote(leaf, _env) do
     macro_ffi(:to_ast, [leaf])

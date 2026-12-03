@@ -29,54 +29,33 @@ defmodule Midfield.Check.Inference.Calls.Overload do
     if valid do
       with {:ok, [checked_head | checked_args], _} <-
              Arguments.check_call_arguments(head, args, env) do
-        candidates = overload_candidates(checked_args, members, env, meta)
+        case matching_member(checked_args, members, env, meta) do
+          {signature, pairs} ->
+            :ok = Arguments.constrain_arguments(pairs, meta)
+            Arguments.checked_call(node, checked_head, checked_args, signature.result, env)
 
-        resolve_overload(
-          node,
-          checked_head,
-          checked_args,
-          members,
-          candidates,
-          env,
-          meta
-        )
+          nil ->
+            case covered_overload_result(checked_args, members, env, meta) do
+              {:ok, result} ->
+                Arguments.checked_call(node, checked_head, checked_args, result, env)
+
+              :error ->
+                error("argumentos incompatíveis com a sobrecarga", meta)
+            end
+        end
       end
     else
       error("valor não pode ser chamado: membros ou aridades incompatíveis", meta)
     end
   end
 
-  defp resolve_overload(node, checked_head, checked_args, members, candidates, env, meta) do
-    case candidates do
-      [{signature, pairs} | _] ->
-        :ok = Arguments.constrain_arguments(pairs, meta)
-        Arguments.checked_call(node, checked_head, checked_args, signature.result, env)
-
-      [] ->
-        case covered_overload_result(checked_args, members, env, meta) do
-          {:ok, result} ->
-            Arguments.checked_call(node, checked_head, checked_args, result, env)
-
-          :error ->
-            error("argumentos incompatíveis com a sobrecarga", meta)
-        end
-    end
-  end
-
-  defp overload_candidates(args, members, env, meta) do
-    Enum.flat_map(members, fn member ->
-      binding = %{type: {:Fn, member.args, member.result}, signature: member}
-      %{signature: signature} = Binding.instantiate_binding(binding)
+  defp matching_member(args, members, env, meta) do
+    Enum.find_value(members, fn member ->
+      %{signature: signature} = binding = instantiate(member)
       pairs = Arguments.solver_pairs(args, signature.args, signature, env, binding)
 
       Infer.probe(fn ->
-        case Arguments.constrain_arguments(pairs, meta) do
-          :ok ->
-            [{signature, pairs}]
-
-          {:error, _} ->
-            []
-        end
+        if Arguments.constrain_arguments(pairs, meta) == :ok, do: {signature, pairs}
       end)
     end)
   end
@@ -90,8 +69,7 @@ defmodule Midfield.Check.Inference.Calls.Overload do
     results =
       Enum.map(combinations, fn types ->
         Enum.find_value(members, fn member ->
-          binding = %{type: {:Fn, member.args, member.result}, signature: member}
-          %{signature: signature} = Binding.instantiate_binding(binding)
+          %{signature: signature} = instantiate(member)
           pairs = Enum.zip(types, signature.args)
 
           Infer.probe(fn ->
@@ -109,6 +87,9 @@ defmodule Midfield.Check.Inference.Calls.Overload do
       :error
     end
   end
+
+  defp instantiate(member),
+    do: Binding.instantiate_binding(%{type: {:Fn, member.args, member.result}, signature: member})
 
   defp argument_combinations([]), do: [[]]
 
