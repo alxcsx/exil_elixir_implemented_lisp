@@ -41,6 +41,7 @@ Importe `Ast` para usar seus construtores e acessores ou use `quote` com `unquot
 | [`extra.exl`](extra.exl) | `Extra` | Define `def-overload`, `assert`, `not` e `**`. |
 | [`list.exl`](list.exl) | `List` | Define `list`, `length`, `head`, `tail` e `append`. |
 | [`reflection.exl`](reflection.exl) | `Reflection` | Define `get-type` e `instance-of?` para reflexão em execução. |
+| [`switch.exl`](switch.exl) | `Switch` | Implementa a expansão de `switch` usando `List` e `Ast`, sem poluir o `Prelude`. |
 
 ## Exemplo
 

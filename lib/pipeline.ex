@@ -10,8 +10,8 @@ defmodule Pipeline do
 
   def base_env do
     base_compile_env = %{Env.new() | runtime_env: %Core.RuntimeEnv{}}
-    {:ok, _, env} = run_file(SourceFiles.prelude_file(), env: base_compile_env, std: nil)
-    env
+    {:ok, _, env} = run_file(SourceFiles.prelude_file(), env: base_compile_env)
+    %{env | imports: [], aliases: %{}}
   end
 
   def run(source), do: run(source, [])

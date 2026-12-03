@@ -268,6 +268,9 @@ defmodule PipelineTest do
   test "importar módulos externos não adiciona valores ao resultado" do
     assert {:ok, [42], _} =
              Pipeline.run("(import Extra) (import List) (import Reflection) 42")
+
+    assert {:error, msg} = Pipeline.run("Switch/expand")
+    assert msg =~ "identificador não declarado: Switch/expand"
   end
 
   test "runs a file with loose expressions end to end" do

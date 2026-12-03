@@ -12,4 +12,7 @@
 
   (spec append (-> [Unknown Unknown] Unknown))
   (def append (_ffi :erlang :++ 2))
+
+  (spec tuple-to-list (-> [Unknown] Unknown))
+  (def tuple-to-list (_ffi :erlang :tuple_to_list 1))
 )
