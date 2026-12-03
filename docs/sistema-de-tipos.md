@@ -158,7 +158,8 @@ Compiler Error: ".../samples/errors/forward_function_before_definition.exl: even
 
 ### Chamabilidade e sobrecarga
 
-- `spec` repetida substitui a anterior; `spec-overload` estende a assinatura anterior via `&` e `(Type/prev nome)`, exigindo mesma aridade.
+- Uma `spec` repetida substitui a anterior. `spec-overload` estende a assinatura anterior com `&` e `(Type/prev nome)` e exige a mesma aridade.
+- `Type/prev` resolve o nome `prev` no módulo embutido `Type`. Um alias pode referir-se ao mesmo vínculo, como `Earlier/prev` após `(import Type as Earlier)`. A macro `prev` do Prelude pode ser sombreada por um vínculo local.
 - Para aridade 1, `(& (-> [Int] Int) (-> [Float] Float)) <: (-> [Num] Num)` é verdadeiro e aceita argumentos `(U Int Float)`. Já `(U (-> [Int] Int) (-> [Float] Float)) <: (-> [Num] Num)` é falso.
 - Parâmetro sem anotação usado com tipos concretos incompatíveis gera erro citando as duas linhas.
 

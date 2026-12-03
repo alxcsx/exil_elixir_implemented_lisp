@@ -9,7 +9,7 @@ defmodule Parser.SyntaxAnalyzer do
   """
 
   alias Core.AST
-  alias Core.AST.{Literal, Identifier, Tuple}
+  alias Core.AST.{Literal, Tuple}
 
   @doc "Recebe os tokens do Lexer, devolve {:ok, %AST.Module{}}."
   def run(tokens) do
@@ -84,9 +84,9 @@ defmodule Parser.SyntaxAnalyzer do
     {%Literal{type: :Key, value: value, meta: %{line: line}}, rest}
   end
 
-  # O Lexer entrega o nome como string; aqui vira átomo.
+  # Separa o módulo e o nome uma vez, na entrada da AST.
   defp parse_form([{:identifier, line, name} | rest]) do
-    {%Identifier{name: String.to_atom(name), meta: %{line: line}}, rest}
+    {AST.identifier(name, %{line: line}), rest}
   end
 
   defp parse_form([]) do

@@ -26,7 +26,7 @@ defmodule Midfield.Desugar.Desugar do
 
   def desugar!(
         %List{
-          elements: [%Identifier{name: :fn} = head, %Tuple{} = params | body],
+          elements: [%Identifier{module: nil, name: :fn} = head, %Tuple{} = params | body],
           meta: meta
         } = node
       ) do
@@ -54,7 +54,7 @@ defmodule Midfield.Desugar.Desugar do
       [] ->
         tuple
 
-      [%Identifier{name: :|}, rest] ->
+      [%Identifier{module: nil, name: :|}, rest] ->
         %Tuple{tuple | elements: fixed ++ [rest], meta: Map.put(tmeta, :variadic, length(fixed))}
 
       _ ->
@@ -62,7 +62,7 @@ defmodule Midfield.Desugar.Desugar do
     end
   end
 
-  defp not_pipe?(%Identifier{name: :|}), do: false
+  defp not_pipe?(%Identifier{module: nil, name: :|}), do: false
 
   defp not_pipe?(_), do: true
 

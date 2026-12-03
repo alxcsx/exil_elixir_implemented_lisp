@@ -22,7 +22,7 @@ defmodule Midfield.Check.Inference.Bindings.Ffi do
 
   def ffi_target(%List{
         elements: [
-          %Identifier{name: name},
+          %Identifier{module: nil, name: name},
           %AST.Literal{type: :Key, value: mod},
           %AST.Literal{type: :Key, value: fun},
           %AST.Literal{type: :Int, value: arity}
@@ -56,7 +56,7 @@ defmodule Midfield.Check.Inference.Bindings.Ffi do
 
       {:ok, module, _, _} when module not in [Core.AST, Midfield.Macros.TypeCase] ->
         case value do
-          %List{elements: [%Identifier{name: :_ffi} | _]} ->
+          %List{elements: [%Identifier{module: nil, name: :_ffi} | _]} ->
             Map.put(binding, :ffi_unwrap, true)
 
           _ ->

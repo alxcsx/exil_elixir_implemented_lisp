@@ -55,7 +55,7 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
     end)
   end
 
-  def bind_name(%Identifier{name: name, meta: meta}, env, binding) do
+  def bind_name(%Identifier{module: nil, name: name, meta: meta}, env, binding) do
     cond do
       name in Language.reserved_names() ->
         error("identificador reservado #{name}", meta)
@@ -71,46 +71,59 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
     end
   end
 
+  def bind_name(%Identifier{meta: meta}, _env, _binding),
+    do: error("vínculo local exige um nome sem módulo", meta)
+
   def binding_for(%List{meta: %{result_type: type}}, _env),
     do: %{type: type, arity: arity_for_type(type)}
 
   def binding_for(
-        %List{elements: [%Identifier{name: :fn} | _], meta: %{inferred_signature: signature}},
+        %List{
+          elements: [%Identifier{module: nil, name: :fn} | _],
+          meta: %{inferred_signature: signature}
+        },
         _env
       ),
       do: fn_signature_binding(signature)
 
-  def binding_for(%List{elements: [%Identifier{name: :fn}, %Tuple{} = tup | body]}, env),
-    do: Inference.fn_binding(tup, body, env)
+  def binding_for(
+        %List{elements: [%Identifier{module: nil, name: :fn}, %Tuple{} = tup | body]},
+        env
+      ),
+      do: Inference.fn_binding(tup, body, env)
 
   def binding_for(
-        %List{elements: [%Identifier{name: :let}, %Tuple{elements: bindings} | body]},
+        %List{
+          elements: [%Identifier{module: nil, name: :let}, %Tuple{elements: bindings} | body]
+        },
         env
       ),
       do: Inference.let_binding(bindings, body, env)
 
-  def binding_for(%List{elements: [%Identifier{name: :if}, _condition, yes, no], meta: meta}, env)
+  def binding_for(
+        %List{elements: [%Identifier{module: nil, name: :if}, _condition, yes, no], meta: meta},
+        env
+      )
       when not is_map_key(meta, :result_type),
       do: Inference.if_binding(yes, no, env)
 
-  def binding_for(%List{elements: [%Identifier{name: name} | _]} = node, _env)
+  def binding_for(%List{elements: [%Identifier{module: nil, name: name} | _]} = node, _env)
       when name in @ffi_forms,
       do: Ffi.ffi_binding(node)
 
-  def binding_for(
-        %List{elements: [%Identifier{name: :"Type/prev"}, _], meta: %{checked_binding: binding}},
-        _env
-      ),
-      do: binding
-
-  def binding_for(
-        %List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: name}]},
-        env
-      ),
-      do: Map.get(env.prev_bindings, {:var, name}, Bindings.unknown_binding())
-
-  def binding_for(%List{elements: [%Identifier{name: :"<:"}, type1, type2]}, env),
+  def binding_for(%List{elements: [%Identifier{module: nil, name: :"<:"}, type1, type2]}, env),
     do: Inference.subtype_binding(type1, type2, env)
+
+  def binding_for(%List{meta: %{checked_binding: binding}}, _env), do: binding
+
+  def binding_for(
+        %List{elements: [%Identifier{} = head, %Identifier{module: nil, name: name}]},
+        env
+      ) do
+    if Env.get_var(env, head) == :previous,
+      do: Map.get(env.prev_bindings, {:var, name}, Bindings.unknown_binding()),
+      else: Bindings.unknown_binding()
+  end
 
   def binding_for(%AST.Literal{type: :Key, value: value}, _env),
     do: %{type: {:Symbol, value}, arity: :unknown}
@@ -129,7 +142,7 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
 
   def binding_for(%Identifier{meta: %{checked_binding: binding}}, _env), do: binding
 
-  def binding_for(%Identifier{name: name}, env), do: identifier_binding(name, env)
+  def binding_for(%Identifier{} = identifier, env), do: identifier_binding(identifier, env)
 
   def binding_for(_value, _env), do: Bindings.unknown_binding()
 
@@ -142,11 +155,12 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
     end
   end
 
-  defp identifier_binding(name, env) do
-    if env.defining == name and is_nil(Env.lookup(env, :vars, name)) do
+  defp identifier_binding(%Identifier{module: module, name: name} = identifier, env) do
+    if is_nil(module) and env.defining == name and is_nil(Env.lookup(env, :vars, name)) do
       Bindings.unknown_binding()
     else
-      case forward_binding(env, name) || Env.get_var(env, name) do
+      case forward_binding(env, identifier) || Env.get_var(env, identifier) do
+        :previous -> %{type: :Unknown, arity: :unknown, intrinsic: :previous}
         %{type: _, arity: _} = binding -> binding
         _ -> Bindings.unknown_binding()
       end
@@ -254,11 +268,11 @@ defmodule Midfield.Check.Inference.Bindings.Binding do
 
   def call_binding(%Identifier{meta: %{checked_binding: binding}}, _env), do: binding
 
-  def call_binding(%Identifier{name: name}, env), do: Env.get_var(env, name)
+  def call_binding(%Identifier{} = identifier, env), do: Env.get_var(env, identifier)
 
   def call_binding(expr, env), do: binding_for(expr, env)
 
-  def forward_binding(%{allow_forward_functions: true} = env, name) do
+  def forward_binding(%{allow_forward_functions: true} = env, %Identifier{module: nil, name: name}) do
     signature = Map.get(env.forward_signatures, name)
 
     if not is_nil(signature) and is_nil(Env.lookup(env, :vars, name)) and

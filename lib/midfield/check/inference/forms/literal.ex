@@ -34,11 +34,12 @@ defmodule Midfield.Check.Inference.Forms.Literal do
     end
   end
 
-  def check(%Identifier{name: name, meta: meta} = node, env) do
-    forward = Binding.forward_binding(env, name)
+  def check(%Identifier{module: module, name: name, meta: meta} = node, env) do
+    forward = Binding.forward_binding(env, node)
+    binding = Env.get_var(env, node)
 
     cond do
-      name in @special_forms ->
+      is_nil(module) and name in @special_forms ->
         error("identificador não declarado: #{name}", meta)
 
       forward ->
@@ -51,17 +52,16 @@ defmodule Midfield.Check.Inference.Forms.Literal do
 
         {:ok, %{node | meta: new_meta}, env}
 
-      env.defining == name and is_nil(Env.lookup(env, :vars, name)) ->
+      is_nil(module) and env.defining == name and is_nil(Env.lookup(env, :vars, name)) ->
         error("identificador não declarado: #{name}", meta)
 
-      Binding.pending_local_spec?(env, name) ->
+      is_nil(module) and Binding.pending_local_spec?(env, name) ->
         error("identificador usado antes da definição: #{name}", meta)
 
-      not Env.has_var?(env, name) ->
-        error("identificador não declarado: #{name}", meta)
+      binding in [nil, :previous] ->
+        error("identificador não declarado: #{Identifier.text(node)}", meta)
 
       true ->
-        binding = Env.get_var(env, name)
         instantiated = Binding.instantiate_binding(binding)
         {:ok, %{node | meta: Map.put(meta, :checked_binding, instantiated)}, env}
     end

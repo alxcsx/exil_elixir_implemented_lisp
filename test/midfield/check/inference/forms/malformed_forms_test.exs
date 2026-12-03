@@ -7,6 +7,6 @@ defmodule Midfield.Check.Inference.Forms.MalformedFormsTest do
     assert message =~ "identificador não declarado: import"
 
     assert {:error, message} = Pipeline.run("(spec x ((Type/prev 1) Int)) 1")
-    assert message =~ "tipo desconhecido"
+    assert message =~ "Type/prev espera um identificador"
   end
 end

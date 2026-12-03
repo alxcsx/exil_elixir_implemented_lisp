@@ -11,7 +11,12 @@ defmodule Midfield.Check.Inference.Forms.Let do
   alias Midfield.Check.TypeChecker
 
   def check(
-        %List{elements: [%Identifier{name: :let} = head, %Tuple{elements: []} = tup | body]} =
+        %List{
+          elements: [
+            %Identifier{module: nil, name: :let} = head,
+            %Tuple{elements: []} = tup | body
+          ]
+        } =
           node,
         env
       ) do
@@ -23,7 +28,7 @@ defmodule Midfield.Check.Inference.Forms.Let do
   def check(
         %List{
           elements: [
-            %Identifier{name: :let} = head,
+            %Identifier{module: nil, name: :let} = head,
             %Tuple{elements: bindings} = tup | body
           ],
           meta: meta

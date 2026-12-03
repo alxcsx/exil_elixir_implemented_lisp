@@ -7,16 +7,20 @@ defmodule Midfield.Check.Inference.Calls.Call do
   alias Core.{Infer, Type}
   alias Midfield.Check.Inference.Bindings.Binding
   alias Midfield.Check.Inference.Calls.{Arguments, Narrowing, Overload, Union}
+  alias Midfield.Check.Inference.Forms.TypeForms
 
   def check(node, head, args, env, meta) do
-    case Binding.binding_for(head, env).type do
-      {:Union, members} ->
+    case Binding.binding_for(head, env) do
+      %{intrinsic: :previous} ->
+        TypeForms.check_prev(node, env)
+
+      %{type: {:Union, members}} ->
         Union.check(node, head, args, members, env, meta)
 
-      {:Intersection, members} ->
+      %{type: {:Intersection, members}} ->
         Overload.check(node, head, args, members, env, meta)
 
-      {:infer, _} ->
+      %{type: {:infer, _}} ->
         check_solver_call(node, head, args, env, meta)
 
       _ ->

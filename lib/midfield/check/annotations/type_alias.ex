@@ -10,7 +10,7 @@ defmodule Midfield.Check.Annotations.TypeAlias do
 
   def parse_type_definition(
         %List{
-          elements: [%Identifier{name: :forall}, %Tuple{elements: parameters}, body],
+          elements: [%Identifier{module: nil, name: :forall}, %Tuple{elements: parameters}, body],
           meta: meta
         },
         env
@@ -161,7 +161,7 @@ defmodule Midfield.Check.Annotations.TypeAlias do
     end
   end
 
-  def check_type_name(%Identifier{name: name, meta: meta}, env) do
+  def check_type_name(%Identifier{module: nil, name: name, meta: meta}, env) do
     cond do
       name in Language.reserved_names() ->
         error("nome de tipo reservado: #{name}", meta)
@@ -173,4 +173,7 @@ defmodule Midfield.Check.Annotations.TypeAlias do
         :ok
     end
   end
+
+  def check_type_name(%Identifier{meta: meta}, _env),
+    do: error("declaração de tipo exige um nome sem módulo", meta)
 end

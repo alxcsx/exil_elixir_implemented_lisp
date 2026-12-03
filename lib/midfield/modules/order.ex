@@ -56,8 +56,10 @@ defmodule Midfield.Modules.Order do
     |> Enum.filter(&Map.has_key?(by_name, &1))
   end
 
-  defp imports_in(%List{elements: [%Identifier{name: :import}, %Identifier{name: mod} | _]}),
-    do: [mod]
+  defp imports_in(%List{
+         elements: [%Identifier{module: nil, name: :import}, %Identifier{} = target | _]
+       }),
+       do: [Identifier.module_name(target)]
 
   defp imports_in(_form), do: []
 end

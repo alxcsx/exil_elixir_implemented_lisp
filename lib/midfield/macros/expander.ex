@@ -15,36 +15,48 @@ defmodule Midfield.Macros.Expander do
   def expand(ast, env), do: expand(ast, env, 0)
 
   def expand(
-        %List{elements: [%Identifier{name: :"def-macro"} | _]} = node,
+        %List{elements: [%Identifier{module: nil, name: :"def-macro"} | _]} = node,
         env,
         _depth
       ),
       do: Definition.expand_def_macro(node, env)
 
-  def expand(%List{elements: [%Identifier{name: :quote}, template]}, env, _depth) do
+  def expand(%List{elements: [%Identifier{module: nil, name: :quote}, template]}, env, _depth) do
     compiled = Quote.compile_quote(template, env)
     expand(compiled, env, 0)
   end
 
-  def expand(%List{elements: [%Identifier{name: :quote} | args], meta: meta}, _env, _depth) do
+  def expand(
+        %List{elements: [%Identifier{module: nil, name: :quote} | args], meta: meta},
+        _env,
+        _depth
+      ) do
     raise "quote espera exatamente 1 argumento na linha #{Quote.line_of(meta)}, recebeu #{length(args)}"
   end
 
-  def expand(%List{elements: [%Identifier{name: :unquote} | _]} = node, _env, _depth),
-    do: raise("unquote só pode ser usado dentro de quote na linha #{Quote.line_of(node.meta)}")
+  def expand(
+        %List{elements: [%Identifier{module: nil, name: :unquote} | _]} = node,
+        _env,
+        _depth
+      ),
+      do: raise("unquote só pode ser usado dentro de quote na linha #{Quote.line_of(node.meta)}")
 
-  def expand(%List{elements: [%Identifier{name: :"unquote-splicing"} | _]} = node, _env, _depth),
-    do:
-      raise(
-        "unquote-splicing só pode ser usado dentro de quote na linha #{Quote.line_of(node.meta)}"
-      )
+  def expand(
+        %List{elements: [%Identifier{module: nil, name: :"unquote-splicing"} | _]} = node,
+        _env,
+        _depth
+      ),
+      do:
+        raise(
+          "unquote-splicing só pode ser usado dentro de quote na linha #{Quote.line_of(node.meta)}"
+        )
 
-  def expand(%List{elements: [%Identifier{name: :import} | _]} = node, env, depth),
+  def expand(%List{elements: [%Identifier{module: nil, name: :import} | _]} = node, env, depth),
     do: expand_import(node, env, depth)
 
   def expand(
         %List{
-          elements: [%Identifier{name: :fn}, %Tuple{} | _]
+          elements: [%Identifier{module: nil, name: :fn}, %Tuple{} | _]
         } = node,
         env,
         _depth
@@ -52,7 +64,8 @@ defmodule Midfield.Macros.Expander do
       do: expand_fn(node, env)
 
   def expand(
-        %List{elements: [%Identifier{name: :let}, %Tuple{elements: bindings} | _]} = node,
+        %List{elements: [%Identifier{module: nil, name: :let}, %Tuple{elements: bindings} | _]} =
+          node,
         env,
         _depth
       )
@@ -86,16 +99,21 @@ defmodule Midfield.Macros.Expander do
   def expand(ast, env, _depth), do: {ast, env}
 
   defp expand_import(
-         %List{elements: [%Identifier{name: :import}, %Identifier{name: mod}]},
+         %List{elements: [%Identifier{module: nil, name: :import}, %Identifier{} = target]},
          env,
          _
        ) do
-    new_env = Env.import_module(env, mod)
+    new_env = Env.import_module(env, Identifier.module_name(target))
     {nil, new_env}
   end
 
   defp expand_import(
-         %List{elements: [%Identifier{name: :import}, %Literal{type: :Str, value: path} | _]},
+         %List{
+           elements: [
+             %Identifier{module: nil, name: :import},
+             %Literal{type: :Str, value: path} | _
+           ]
+         },
          _env,
          _depth
        ) do
@@ -105,16 +123,18 @@ defmodule Midfield.Macros.Expander do
   defp expand_import(
          %List{
            elements: [
-             %Identifier{name: :import},
-             %Identifier{name: mod},
-             %Identifier{name: :as},
-             %Identifier{name: alias_name}
+             %Identifier{module: nil, name: :import},
+             %Identifier{} = target,
+             %Identifier{module: nil, name: :as},
+             %Identifier{} = alias_name
            ]
          },
          env,
          _depth
        ) do
-    new_env = Env.alias_module(env, alias_name, mod)
+    new_env =
+      Env.alias_module(env, Identifier.module_name(alias_name), Identifier.module_name(target))
+
     {nil, new_env}
   end
 
@@ -123,7 +143,7 @@ defmodule Midfield.Macros.Expander do
   defp expand_fn(
          %List{
            elements: [
-             %Identifier{name: :fn} = head,
+             %Identifier{module: nil, name: :fn} = head,
              %Tuple{elements: params} = params_node | body
            ]
          } = node,
@@ -131,7 +151,7 @@ defmodule Midfield.Macros.Expander do
        ) do
     fn_env =
       Enum.reduce(params, Env.new(env), fn
-        %Identifier{name: name}, acc -> Env.put_var(acc, name, true)
+        %Identifier{module: nil, name: name}, acc -> Env.put_var(acc, name, true)
         _, acc -> acc
       end)
 
@@ -141,7 +161,10 @@ defmodule Midfield.Macros.Expander do
 
   defp expand_let(
          %List{
-           elements: [%Identifier{name: :let} = head, %Tuple{elements: bindings} = tup | body]
+           elements: [
+             %Identifier{module: nil, name: :let} = head,
+             %Tuple{elements: bindings} = tup | body
+           ]
          } =
            node,
          env
@@ -154,7 +177,7 @@ defmodule Midfield.Macros.Expander do
 
         next_env =
           case key do
-            %Identifier{name: name} -> Env.put_var(next_env, name, true)
+            %Identifier{module: nil, name: name} -> Env.put_var(next_env, name, true)
             _ -> next_env
           end
 
@@ -166,13 +189,13 @@ defmodule Midfield.Macros.Expander do
     {%List{node | elements: [head, %Tuple{tup | elements: flat_bindings} | expanded_body]}, env}
   end
 
-  defp expand_call(%List{elements: [%Identifier{name: fn_name} = head | args]} = node, env, depth) do
+  defp expand_call(%List{elements: [%Identifier{} = head | args]} = node, env, depth) do
     if depth > Limits.max_expansion_depth() do
       raise "limite de expansão de macro excedido na linha #{node.meta[:line]} (possível recursão infinita)"
     end
 
-    if not Env.has_var?(env, fn_name) and not Env.has_type?(env, fn_name) and
-         Env.has_macro?(env, fn_name) do
+    if not Env.has_var?(env, head) and not Env.has_type?(env, head) and
+         Env.has_macro?(env, head) do
       node |> macroexpand(env, depth) |> expand(env, depth + 1)
     else
       {expanded_args, new_env} = expand_list(args, env)
@@ -180,9 +203,9 @@ defmodule Midfield.Macros.Expander do
     end
   end
 
-  def macroexpand_1(%List{elements: [%Identifier{name: fn_name} | args]} = node, env) do
-    if Env.has_macro?(env, fn_name) do
-      expand_macro_call(fn_name, args, env, node.meta)
+  def macroexpand_1(%List{elements: [%Identifier{} = head | args]} = node, env) do
+    if Env.has_macro?(env, head) do
+      expand_macro_call(head, args, env, node.meta)
     else
       node
     end
@@ -192,8 +215,8 @@ defmodule Midfield.Macros.Expander do
 
   def macroexpand(ast, env), do: macroexpand(ast, env, 0)
 
-  defp macroexpand(%List{elements: [%Identifier{name: fn_name} | _]} = node, env, depth) do
-    if Env.has_macro?(env, fn_name) do
+  defp macroexpand(%List{elements: [%Identifier{} = head | _]} = node, env, depth) do
+    if Env.has_macro?(env, head) do
       if depth > Limits.max_expansion_depth() do
         raise "limite de expansão de macro excedido na linha #{node.meta[:line]} (possível recursão infinita)"
       end
@@ -206,13 +229,13 @@ defmodule Midfield.Macros.Expander do
 
   defp macroexpand(ast, _env, _depth), do: ast
 
-  defp expand_macro_call(name, args, env, meta) do
+  defp expand_macro_call(head, args, env, meta) do
     try do
-      result = MacroExpander.apply_macro(name, args, env)
-      stamp_macro(result, meta, name)
+      result = MacroExpander.apply_macro(head, args, env)
+      stamp_macro(result, meta, Identifier.text(head))
     rescue
       e ->
-        raise "#{Exception.message(e)} na linha #{Quote.line_of(meta)} (na expansão de #{name})"
+        raise "#{Exception.message(e)} na linha #{Quote.line_of(meta)} (na expansão de #{Identifier.text(head)})"
     end
   end
 

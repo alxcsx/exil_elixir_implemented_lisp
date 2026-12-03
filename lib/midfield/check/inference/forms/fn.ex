@@ -7,7 +7,9 @@ defmodule Midfield.Check.Inference.Forms.Fn do
   alias Midfield.Check.TypeChecker
 
   def check(
-        %List{elements: [%Identifier{name: :fn} = head, %Tuple{} = params_tuple | body]} = node,
+        %List{
+          elements: [%Identifier{module: nil, name: :fn} = head, %Tuple{} = params_tuple | body]
+        } = node,
         env
       ) do
     parameter_types =

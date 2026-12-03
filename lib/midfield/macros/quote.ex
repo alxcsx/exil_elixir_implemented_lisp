@@ -4,11 +4,11 @@ defmodule Midfield.Macros.Quote do
   alias Core.AST
   alias Core.AST.{Identifier, List, Literal, Tuple}
 
-  def expand_macro_body(%List{elements: [%Identifier{name: :quote}, template]}, env) do
+  def expand_macro_body(%List{elements: [%Identifier{module: nil, name: :quote}, template]}, env) do
     compile_quote(template, env)
   end
 
-  def expand_macro_body(%List{elements: [%Identifier{name: :quote} | args]}, _env) do
+  def expand_macro_body(%List{elements: [%Identifier{module: nil, name: :quote} | args]}, _env) do
     raise "quote espera exatamente 1 argumento, recebeu #{length(args)}"
   end
 
@@ -38,16 +38,19 @@ defmodule Midfield.Macros.Quote do
 
   def expand_macro_body(other, _env), do: other
 
-  def compile_quote(%List{elements: [%Identifier{name: :unquote}, expr]}, env) do
+  def compile_quote(%List{elements: [%Identifier{module: nil, name: :unquote}, expr]}, env) do
     macro_ffi(:to_ast, [expand_macro_body(expr, env)])
   end
 
-  def compile_quote(%List{elements: [%Identifier{name: :unquote} | _], meta: meta}, _env) do
+  def compile_quote(
+        %List{elements: [%Identifier{module: nil, name: :unquote} | _], meta: meta},
+        _env
+      ) do
     raise "unquote deve receber exatamente um parâmetro na linha #{line_of(meta)}"
   end
 
   def compile_quote(
-        %List{elements: [%Identifier{name: :"unquote-splicing"} | _], meta: meta},
+        %List{elements: [%Identifier{module: nil, name: :"unquote-splicing"} | _], meta: meta},
         _env
       ) do
     raise "unquote-splicing inválido na linha #{line_of(meta)}"
@@ -70,6 +73,10 @@ defmodule Midfield.Macros.Quote do
       end)
 
     macro_ffi(:build_map, [make_list(compiled_pairs), make_meta_node(meta)])
+  end
+
+  def compile_quote(%Identifier{module: module, name: name}, _env) when not is_nil(module) do
+    macro_ffi(:identifier, [%Tuple{elements: [AST.key(module), AST.key(name)]}])
   end
 
   def compile_quote(%Identifier{name: name}, _env) do
@@ -101,14 +108,14 @@ defmodule Midfield.Macros.Quote do
   end
 
   defp compile_quote_element(
-         %List{elements: [%Identifier{name: :"unquote-splicing"}, expr], meta: meta},
+         %List{elements: [%Identifier{module: nil, name: :"unquote-splicing"}, expr], meta: meta},
          env
        ) do
     macro_ffi(:splice_items, [expand_macro_body(expr, env), make_meta_node(meta)])
   end
 
   defp compile_quote_element(
-         %List{elements: [%Identifier{name: :"unquote-splicing"} | _], meta: meta},
+         %List{elements: [%Identifier{module: nil, name: :"unquote-splicing"} | _], meta: meta},
          _env
        ) do
     raise "unquote-splicing inválido na linha #{line_of(meta)}"

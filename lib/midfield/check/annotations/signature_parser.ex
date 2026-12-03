@@ -11,7 +11,12 @@ defmodule Midfield.Check.Annotations.SignatureParser do
   @prelude_file SourceFiles.prelude_file()
   @type_operators Language.type_operators()
 
-  def read_spec(%List{elements: [%Identifier{name: :spec}, %Identifier{} = name, type]}, env) do
+  def read_spec(
+        %List{
+          elements: [%Identifier{module: nil, name: :spec}, %Identifier{module: nil} = name, type]
+        },
+        env
+      ) do
     cond do
       name.name in Language.reserved_names() ->
         error("identificador reservado #{name.name}", name.meta)
@@ -41,7 +46,7 @@ defmodule Midfield.Check.Annotations.SignatureParser do
   end
 
   defp parse_spec_type(
-         %List{elements: [%Identifier{name: :&} | requirements], meta: meta},
+         %List{elements: [%Identifier{module: nil, name: :&} | requirements], meta: meta},
          env,
          name
        ) do
@@ -116,7 +121,13 @@ defmodule Midfield.Check.Annotations.SignatureParser do
   def spec_members(type), do: [type]
 
   defp parse_signature(
-         %List{elements: [%Identifier{name: :forall}, %Tuple{elements: variables}, signature]},
+         %List{
+           elements: [
+             %Identifier{module: nil, name: :forall},
+             %Tuple{elements: variables},
+             signature
+           ]
+         },
          env
        ) do
     with {:ok, type_env, names} <- bind_forall_parameters(variables, Env.new(env)),
@@ -130,7 +141,13 @@ defmodule Midfield.Check.Annotations.SignatureParser do
   end
 
   defp parse_signature(
-         %List{elements: [%Identifier{name: :forall}, %Identifier{} = variable, signature]},
+         %List{
+           elements: [
+             %Identifier{module: nil, name: :forall},
+             %Identifier{module: nil} = variable,
+             signature
+           ]
+         },
          env
        ) do
     with :ok <- check_type_parameter(variable, env),
@@ -146,11 +163,11 @@ defmodule Midfield.Check.Annotations.SignatureParser do
   defp parse_signature(
          %List{
            elements: [
-             %Identifier{name: :->},
+             %Identifier{module: nil, name: :->},
              %Tuple{elements: args},
              %List{
                elements: [
-                 %Identifier{name: :Narrows},
+                 %Identifier{module: nil, name: :Narrows},
                  %AST.Literal{type: :Int, value: value},
                  %AST.Literal{type: :Int, value: type}
                ],
@@ -172,7 +189,7 @@ defmodule Midfield.Check.Annotations.SignatureParser do
   end
 
   defp parse_signature(
-         %List{elements: [%Identifier{name: :->}, %Tuple{elements: args}, result]},
+         %List{elements: [%Identifier{module: nil, name: :->}, %Tuple{elements: args}, result]},
          env
        ) do
     with {:ok, argument_types} <- TypeParser.parse_types(args, env),
@@ -184,8 +201,8 @@ defmodule Midfield.Check.Annotations.SignatureParser do
   defp parse_signature(type, _env),
     do: error("assinatura de função inválida", type.meta)
 
-  defp check_type_parameter(%Identifier{name: name, meta: meta} = parameter, env) do
-    if name in @type_operators do
+  defp check_type_parameter(%Identifier{module: module, name: name, meta: meta} = parameter, env) do
+    if is_nil(module) and name in @type_operators do
       cond do
         Env.has_var?(env, name) ->
           error("nome de tipo coincide com variável: #{name}", meta)
@@ -209,7 +226,7 @@ defmodule Midfield.Check.Annotations.SignatureParser do
 
   def bind_forall_parameters(parameters, env) do
     Enum.reduce_while(parameters, {:ok, env, []}, fn
-      %Identifier{name: name} = parameter, {:ok, current_env, names} ->
+      %Identifier{module: nil, name: name} = parameter, {:ok, current_env, names} ->
         case check_type_parameter(parameter, current_env) do
           :ok ->
             {:cont, {:ok, Env.put_type(current_env, name, {:type_var, name}), [name | names]}}
@@ -218,7 +235,8 @@ defmodule Midfield.Check.Annotations.SignatureParser do
             {:halt, error}
         end
 
-      %List{elements: [%Identifier{name: name} = parameter, bound]}, {:ok, current_env, names} ->
+      %List{elements: [%Identifier{module: nil, name: name} = parameter, bound]},
+      {:ok, current_env, names} ->
         with :ok <- check_type_parameter(parameter, current_env),
              {:ok, parsed_bound} <- TypeParser.parse_type(bound, current_env) do
           next_env =

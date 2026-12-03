@@ -34,6 +34,7 @@ A assinatura permite checar a chamada e indica que ela produz `Int`.
 | `:variadic` | `Desugar.Desugar` | Índice do parâmetro rest na tupla normalizada de `fn` |
 | `:result_type` | `Call`, `Arguments`, `If`, `TypeForms` | Tipo do resultado de uma chamada, condicional ou teste de subtipo |
 | `:checked_binding` | `Literal`, `TypeForms` | Vínculo resolvido para identificador ou `Type/prev` |
+| `:previous_definition` | `TypeForms` | Nome local cujo valor anterior o backend deve ler |
 | `:forward_definition` | `Literal` | Chave `{module, name}` da referência adiantada |
 | `:function_signature` | `Def` | Assinatura final de função em `def` |
 | `:inferred_signature` | `Fn`, `Definition` | Assinatura de função inferida ou verificada |

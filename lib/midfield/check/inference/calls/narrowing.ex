@@ -13,8 +13,8 @@ defmodule Midfield.Check.Inference.Calls.Narrowing do
         with {:ok, pattern} <- testable_type(type, node.meta) do
           node =
             case Enum.at(args, value_index) do
-              %Identifier{name: name} ->
-                %{node | meta: Map.put(node.meta, :narrows, {name, pattern})}
+              %Identifier{} = identifier ->
+                %{node | meta: Map.put(node.meta, :narrows, {%{identifier | meta: %{}}, pattern})}
 
               _ ->
                 node
@@ -51,7 +51,7 @@ defmodule Midfield.Check.Inference.Calls.Narrowing do
   end
 
   def branch_envs(%List{meta: %{narrows: {name, pattern}}}, env) do
-    binding = Binding.binding_for(%Identifier{name: name}, env)
+    binding = Binding.binding_for(name, env)
     domain = Infer.coalesce(binding.type, :negative)
     then_type = Type.refine(domain, pattern)
     remaining = Type.subtract(domain, pattern)
@@ -66,7 +66,7 @@ defmodule Midfield.Check.Inference.Calls.Narrowing do
   def branch_envs(_, env), do: {Env.new(env), Env.new(env)}
 
   def continuation_env(
-        %List{elements: [%Identifier{name: :if}, condition, yes, no]},
+        %List{elements: [%Identifier{module: nil, name: :if}, condition, yes, no]},
         env
       ) do
     {yes_env, no_env} = branch_envs(condition, env)

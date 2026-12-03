@@ -7,6 +7,8 @@ defmodule Core.Env do
   `file` é o arquivo da fonte atual, usado em diagnósticos.
   """
 
+  alias Core.AST.Identifier
+
   defstruct vars: %{},
             defs: %{},
             types: %{},
@@ -42,17 +44,28 @@ defmodule Core.Env do
     }
   end
 
-  def new(), do: %Core.Env{}
+  def new() do
+    previous = %{{:Type, :prev} => :previous}
+    %Core.Env{defs: previous, types: previous, defined: MapSet.new([:Type])}
+  end
 
   # -- Variáveis
 
   def get_var(nil, _key), do: nil
+
+  def get_var(env, %Identifier{module: nil, name: name}), do: get_var(env, name)
+
+  def get_var(env, %Identifier{} = identifier),
+    do: lookup(env, :vars, Identifier.key(identifier)) || resolve(env, :defs, identifier)
 
   def get_var(env, key) when is_atom(key) do
     lookup(env, :vars, key) || resolve(env, :defs, key)
   end
 
   def get_var(env, key), do: lookup(env, :vars, key)
+
+  def put_var(env, %Identifier{} = identifier, val),
+    do: put_var(env, Identifier.key(identifier), val)
 
   def put_var(env, key, val), do: %{env | vars: Map.put(env.vars, key, val)}
   def has_var?(env, key), do: not is_nil(get_var(env, key))
@@ -119,20 +132,21 @@ defmodule Core.Env do
     end
   end
 
-  def fetch_resolve(env, field, name) do
-    case split_qualified(name) do
-      {:qualified, prefix, local} ->
-        case find_alias(env, prefix) do
-          nil -> :error
-          mod -> fetch_lookup(env, field, {mod, local})
-        end
+  def fetch_resolve(env, field, %Identifier{module: nil, name: name}),
+    do: fetch_resolve(env, field, name)
 
-      :local ->
-        with :error <- fetch_lookup(env, field, {env.current_module, name}),
-             :error <- fetch_lookup(env, field, {nil, name}),
-             :error <- fetch_lookup(env, field, {:Prelude, name}) do
-          fetch_lookup_imports(env, field, name)
-        end
+  def fetch_resolve(env, field, %Identifier{module: prefix, name: name}) do
+    case find_alias(env, prefix) do
+      nil -> :error
+      module -> fetch_lookup(env, field, {module, name})
+    end
+  end
+
+  def fetch_resolve(env, field, name) do
+    with :error <- fetch_lookup(env, field, {env.current_module, name}),
+         :error <- fetch_lookup(env, field, {nil, name}),
+         :error <- fetch_lookup(env, field, {:Prelude, name}) do
+      fetch_lookup_imports(env, field, name)
     end
   end
 
@@ -160,21 +174,11 @@ defmodule Core.Env do
 
   defp find_alias(_env, :Prelude), do: :Prelude
 
+  defp find_alias(env, :Type), do: Map.get(env.aliases, :Type, :Type)
+
   defp find_alias(env, prefix) do
     Map.get(env.aliases, prefix)
   end
-
-  defp split_qualified(name) when is_atom(name) do
-    {prefix, [local]} = name |> Atom.to_string() |> String.split("/") |> Enum.split(-1)
-
-    if prefix == [] or local == "" or Enum.any?(prefix, &(&1 == "")) do
-      :local
-    else
-      {:qualified, prefix |> Enum.join("/") |> String.to_atom(), String.to_atom(local)}
-    end
-  end
-
-  defp split_qualified(_name), do: :local
 
   defp fetch_lookup_imports(env, field, name) do
     Enum.reduce_while(env.imports, :error, fn mod, :error ->

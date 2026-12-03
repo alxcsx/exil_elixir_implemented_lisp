@@ -6,6 +6,7 @@ defmodule Core.RuntimeEnv do
   reutilizando a resolução de escopo, imports e aliases de `Core.Env`.
   """
 
+  alias Core.AST.Identifier
   alias Core.Env
 
   defmodule DeferredDefinition do
@@ -33,14 +34,14 @@ defmodule Core.RuntimeEnv do
 
   # -- Variáveis locais
 
-  def fetch_var(%Core.RuntimeEnv{} = env, key) when is_atom(key) do
+  def fetch_var(env, %Identifier{module: nil, name: key}) do
     case Env.fetch_lookup(env, :vars, key) do
       {:ok, _} = found -> found
       :error -> Env.fetch_resolve(env, :defs, key)
     end
   end
 
-  def fetch_var(%Core.RuntimeEnv{} = env, key), do: Env.fetch_lookup(env, :vars, key)
+  def fetch_var(env, %Identifier{} = identifier), do: Env.fetch_resolve(env, :defs, identifier)
 
   def put_vars(%Core.RuntimeEnv{} = env, new_vars),
     do: %{env | vars: Map.merge(env.vars, new_vars)}

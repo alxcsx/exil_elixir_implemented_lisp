@@ -11,7 +11,13 @@ defmodule Midfield.Check.Inference.Forms.Def do
   alias Midfield.Constants.Language
 
   def check_def(
-        %List{elements: [%Identifier{name: :def} = head, %Identifier{} = name, value]} = node,
+        %List{
+          elements: [
+            %Identifier{module: nil, name: :def} = head,
+            %Identifier{module: nil} = name,
+            value
+          ]
+        } = node,
         env,
         :module
       ) do
@@ -32,9 +38,10 @@ defmodule Midfield.Check.Inference.Forms.Def do
           |> Ffi.annotate_ffi_binding(value)
 
         recursive_type =
-          if is_nil(signature) and match?(%List{elements: [%Identifier{name: :fn} | _]}, value),
-            do: Infer.fresh(),
-            else: nil
+          if is_nil(signature) and
+               match?(%List{elements: [%Identifier{module: nil, name: :fn} | _]}, value),
+             do: Infer.fresh(),
+             else: nil
 
         value_env =
           def_value_env(env, name.name, binding, signature, recursive_type, prev_binding)

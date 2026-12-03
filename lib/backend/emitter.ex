@@ -49,7 +49,14 @@ defmodule Backend.Emitter do
   end
 
   defp top_level(
-         %List{elements: [%Identifier{name: :def}, %Identifier{name: name}, value], meta: meta},
+         %List{
+           elements: [
+             %Identifier{module: nil, name: :def},
+             %Identifier{module: nil, name: name},
+             value
+           ],
+           meta: meta
+         },
          env,
          next
        ) do
@@ -64,17 +71,22 @@ defmodule Backend.Emitter do
     {tuple([value, env], line(form)), next}
   end
 
-  defp expression(%Identifier{name: name, meta: meta}, env, locals, next) do
+  defp expression(
+         %Identifier{module: module, name: name, meta: meta} = identifier,
+         env,
+         locals,
+         next
+       ) do
     annotation = line(meta)
 
     value =
-      case Map.fetch(locals, name) do
+      case Map.fetch(locals, Identifier.key(identifier)) do
         {:ok, value} ->
           value
 
         :error ->
           lookup = Map.take(meta, [:line, :forward_definition])
-          runtime(:read, [env, literal(name), literal(lookup)], annotation)
+          runtime(:read, [env, literal(module), literal(name), literal(lookup)], annotation)
       end
 
     {value, next}
@@ -104,7 +116,7 @@ defmodule Backend.Emitter do
   defp expression(%List{elements: []}, _env, _locals, next), do: {{nil, 1}, next}
 
   defp expression(
-         %List{elements: [%Identifier{name: :if}, condition, yes, no], meta: meta},
+         %List{elements: [%Identifier{module: nil, name: :if}, condition, yes, no], meta: meta},
          env,
          locals,
          next
@@ -118,7 +130,7 @@ defmodule Backend.Emitter do
 
   defp expression(
          %List{
-           elements: [%Identifier{name: :let}, %Tuple{elements: bindings} | body],
+           elements: [%Identifier{module: nil, name: :let}, %Tuple{elements: bindings} | body],
            meta: meta
          },
          env,
@@ -128,7 +140,8 @@ defmodule Backend.Emitter do
     {assignments, {locals, next}} =
       bindings
       |> Enum.chunk_every(2)
-      |> Enum.map_reduce({locals, next}, fn [%Identifier{name: name}, value], {scope, counter} ->
+      |> Enum.map_reduce({locals, next}, fn [%Identifier{module: nil, name: name}, value],
+                                            {scope, counter} ->
         {value, counter} = expression(value, env, scope, counter)
         name_var = variable(counter)
         assignment = {:match, line(meta), name_var, value}
@@ -139,13 +152,18 @@ defmodule Backend.Emitter do
     {{:block, line(meta), assignments ++ sequence(body)}, next}
   end
 
-  defp expression(%List{elements: [%Identifier{name: :fn} | _]} = value, env, locals, next),
-    do: function_or_expression(value, nil, env, locals, next)
+  defp expression(
+         %List{elements: [%Identifier{module: nil, name: :fn} | _]} = value,
+         env,
+         locals,
+         next
+       ),
+       do: function_or_expression(value, nil, env, locals, next)
 
   defp expression(
          %List{
            elements: [
-             %Identifier{name: form},
+             %Identifier{module: nil, name: form},
              %Literal{value: mod},
              %Literal{value: fun},
              %Literal{value: arity}
@@ -163,14 +181,14 @@ defmodule Backend.Emitter do
   end
 
   defp expression(
-         %List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: name}], meta: meta},
+         %List{meta: %{previous_definition: name} = meta},
          env,
          _locals,
          next
        ) do
     annotation = line(meta)
     lookup = Map.take(meta, [:line, :forward_definition])
-    {runtime(:read, [env, literal(name), literal(lookup)], annotation), next}
+    {runtime(:read, [env, literal(nil), literal(name), literal(lookup)], annotation), next}
   end
 
   defp expression(%List{elements: [head | args], meta: meta}, env, locals, next) do
@@ -220,7 +238,10 @@ defmodule Backend.Emitter do
 
   defp function_or_expression(
          %List{
-           elements: [%Identifier{name: :fn}, %Tuple{elements: params, meta: tuple_meta} | body],
+           elements: [
+             %Identifier{module: nil, name: :fn},
+             %Tuple{elements: params, meta: tuple_meta} | body
+           ],
            meta: meta
          },
          name,
@@ -235,7 +256,8 @@ defmodule Backend.Emitter do
     locals = recursive_binding(locals, name, self, signature, annotation)
 
     {variables, {locals, next}} =
-      Enum.map_reduce(params, {locals, next + 2}, fn %Identifier{name: param}, {scope, counter} ->
+      Enum.map_reduce(params, {locals, next + 2}, fn %Identifier{module: nil, name: param},
+                                                     {scope, counter} ->
         var = variable(counter)
         {var, {Map.put(scope, param, var), counter + 1}}
       end)

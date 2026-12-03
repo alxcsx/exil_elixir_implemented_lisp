@@ -92,6 +92,26 @@ defmodule MacroInspectionTest do
     assert {:ok, _} = Parser.parse(output)
   end
 
+  test "quote e expansão preservam nomes qualificados ao imprimir e reanalisar" do
+    source = "(def-macro qualified [] (quote [A/B/c Type/prev /])) (qualified)"
+    output = capture_io(fn -> CLI.main(["--expand", "-e", source]) end)
+
+    assert output == "[A/B/c Type/prev /]\n"
+
+    alias Core.AST.{Identifier, Tuple}
+
+    assert {:ok,
+            [
+              %Tuple{
+                elements: [
+                  %Identifier{module: :"A/B", name: :c},
+                  %Identifier{module: :Type, name: :prev},
+                  %Identifier{module: nil, name: :/}
+                ]
+              }
+            ]} = Parser.parse(output)
+  end
+
   test "the REPL expands using the current macro environment" do
     input = @macros <> ":expand-1 (first 9)\n:expand (first 9)\n:q\n"
     output = capture_io(input, fn -> REPL.start() end)

@@ -49,38 +49,45 @@ defmodule Midfield.Check.TypeChecker do
   end
 
   def check(
-        %List{elements: [%Identifier{name: :"def-type"}, %Identifier{}, _]} = node,
+        %List{
+          elements: [%Identifier{module: nil, name: :"def-type"}, %Identifier{module: nil}, _]
+        } = node,
         env,
         :module
       ),
       do: DefType.check_def_type(node, env)
 
-  def check(%List{elements: [%Identifier{name: :def} | _]} = node, env, scope),
+  def check(%List{elements: [%Identifier{module: nil, name: :def} | _]} = node, env, scope),
     do: Def.check_def(node, env, scope)
 
-  def check(%List{elements: [%Identifier{name: :fn}, %Tuple{} | _]} = node, env, _scope),
-    do: Fn.check(node, env)
+  def check(
+        %List{elements: [%Identifier{module: nil, name: :fn}, %Tuple{} | _]} = node,
+        env,
+        _scope
+      ),
+      do: Fn.check(node, env)
 
-  def check(%List{elements: [%Identifier{name: :let}, %Tuple{} | _]} = node, env, _scope),
-    do: Let.check(node, env)
+  def check(
+        %List{elements: [%Identifier{module: nil, name: :let}, %Tuple{} | _]} = node,
+        env,
+        _scope
+      ),
+      do: Let.check(node, env)
 
-  def check(%List{elements: [%Identifier{name: :if} | _]} = node, env, _scope),
+  def check(%List{elements: [%Identifier{module: nil, name: :if} | _]} = node, env, _scope),
     do: If.check(node, env)
 
-  def check(%List{elements: [%Identifier{name: :_type}, _]} = node, env, _scope),
+  def check(%List{elements: [%Identifier{module: nil, name: :_type}, _]} = node, env, _scope),
     do: TypeForms.check_type_literal(node, env)
 
-  def check(%List{elements: [%Identifier{name: name} | _]} = node, env, _scope)
+  def check(%List{elements: [%Identifier{module: nil, name: name} | _]} = node, env, _scope)
       when name in @ffi_forms,
       do: Ffi.check_ffi(node, env)
 
-  def check(%List{elements: [%Identifier{name: :"<:"} | _]} = node, env, scope),
-    do: TypeForms.check_subtype(node, env, scope)
+  def check(%List{elements: [%Identifier{module: nil, name: :"<:"} | _]} = node, env, _scope),
+    do: TypeForms.check_subtype(node, env)
 
-  def check(%List{elements: [%Identifier{name: :"Type/prev"} | _]} = node, env, _scope),
-    do: TypeForms.check_prev(node, env)
-
-  def check(%List{elements: [%Identifier{name: name} | _]} = node, _env, _scope)
+  def check(%List{elements: [%Identifier{module: nil, name: name} | _]} = node, _env, _scope)
       when name in @special_forms,
       do: error("forma especial inválida: #{name}", node.meta)
 
@@ -107,7 +114,10 @@ defmodule Midfield.Check.TypeChecker do
 
   defp check_module_forms([], env), do: {:ok, [], env}
 
-  defp check_module_forms([%List{elements: [%Identifier{name: :spec} | _]} = spec | rest], env) do
+  defp check_module_forms(
+         [%List{elements: [%Identifier{module: nil, name: :spec} | _]} = spec | rest],
+         env
+       ) do
     with {:ok, name, declared_type} <- SignatureParser.read_spec(spec, env),
          {:ok, checked_rest, final_env} <-
            check_module_forms(rest, Env.put_type(env, {:spec, name}, declared_type)) do

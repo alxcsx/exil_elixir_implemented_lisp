@@ -8,14 +8,43 @@ defmodule Core.AST do
 
   # Literals & Estruturas
   defmodule Literal, do: defstruct([:value, :type, meta: %{}])
-  defmodule Identifier, do: defstruct([:name, meta: %{}])
+
+  defmodule Identifier do
+    defstruct [:module, :name, meta: %{}]
+
+    def key(%__MODULE__{module: nil, name: name}), do: name
+    def key(%__MODULE__{module: module, name: name}), do: {module, name}
+
+    def text(%__MODULE__{module: nil, name: name}) when is_atom(name), do: Atom.to_string(name)
+    def text(%__MODULE__{module: nil, name: name}), do: inspect(name)
+    def text(%__MODULE__{module: module, name: name}), do: "#{module}/#{name}"
+
+    def module_name(%__MODULE__{module: nil, name: name}), do: name
+    def module_name(%__MODULE__{} = identifier), do: identifier |> text() |> String.to_atom()
+  end
+
   defmodule List, do: defstruct([:elements, meta: %{}])
   defmodule Map, do: defstruct([:pairs, meta: %{}])
   defmodule Tuple, do: defstruct([:elements, meta: %{}])
 
   # -- Construtores de nós AST
 
-  def identifier(name, meta \\ %{}), do: %Identifier{name: to_atom_name(name), meta: meta}
+  def identifier(name, meta \\ %{})
+
+  def identifier({module, name}, meta), do: %Identifier{module: module, name: name, meta: meta}
+  def identifier(name, meta) when is_atom(name), do: identifier(Atom.to_string(name), meta)
+
+  def identifier(name, meta) when is_binary(name) do
+    parts = String.split(name, "/")
+
+    if length(parts) > 1 and "" not in parts do
+      {path, [local]} = Enum.split(parts, -1)
+      identifier({path |> Enum.join("/") |> String.to_atom(), String.to_atom(local)}, meta)
+    else
+      %Identifier{name: String.to_atom(name), meta: meta}
+    end
+  end
+
   def literal(value, type, meta \\ %{}), do: %Literal{value: value, type: type, meta: meta}
   def int(val, meta \\ %{}), do: %Literal{value: val, type: :Int, meta: meta}
   def float(val, meta \\ %{}), do: %Literal{value: val, type: :Float, meta: meta}
@@ -97,7 +126,7 @@ defmodule Core.AST do
 
   # -- Acessores de propriedades
 
-  def node_name(%Identifier{name: name}), do: name
+  def node_name(%Identifier{} = node), do: Identifier.module_name(node)
   def node_name(%Module{name: name}), do: name
   def node_name(_), do: nil
 
@@ -130,9 +159,6 @@ defmodule Core.AST do
   def to_ast_node(other), do: other
 
   # -- Construtores auxiliares para avaliação de macros e quote
-
-  @doc false
-  def unwrap_leaf({:quoted_leaf, leaf}), do: leaf
 
   @doc false
   def build_list(chunks, meta), do: %List{elements: :lists.append(chunks), meta: meta}

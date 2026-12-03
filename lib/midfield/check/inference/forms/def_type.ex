@@ -6,7 +6,13 @@ defmodule Midfield.Check.Inference.Forms.DefType do
   alias Midfield.Check.Annotations.TypeAlias
 
   def check_def_type(
-        %List{elements: [%Identifier{name: :"def-type"}, %Identifier{} = name, type]},
+        %List{
+          elements: [
+            %Identifier{module: nil, name: :"def-type"},
+            %Identifier{module: nil} = name,
+            type
+          ]
+        },
         env
       ) do
     with :ok <- TypeAlias.check_type_name(name, env) do

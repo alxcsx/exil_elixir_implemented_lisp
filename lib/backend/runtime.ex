@@ -33,7 +33,7 @@ defmodule Backend.Runtime do
     end
   end
 
-  defp lookup_identifier(%Identifier{name: name}, env), do: RuntimeEnv.fetch_var(env, name)
+  defp lookup_identifier(identifier, env), do: RuntimeEnv.fetch_var(env, identifier)
 
   def define(env1, name, value) do
     new_env = RuntimeEnv.put_def(env1, name, value)
@@ -64,16 +64,18 @@ defmodule Backend.Runtime do
     end
   end
 
-  def undefined_variable(name, meta) do
-    line = if is_map(meta), do: Map.get(meta, :line, "?"), else: "?"
-    raise "variável não definida: #{name} na linha #{line}"
-  end
+  def read(env, module, name, meta) do
+    identifier = %Identifier{module: module, name: name, meta: meta}
 
-  def read(env, name, meta) do
-    case lookup_identifier(%Identifier{name: name, meta: meta}, env) do
-      {:ok, %DeferredDefinition{} = deferred} -> eval_deferred(deferred)
-      {:ok, value} -> value
-      :error -> undefined_variable(name, meta)
+    case lookup_identifier(identifier, env) do
+      {:ok, %DeferredDefinition{} = deferred} ->
+        eval_deferred(deferred)
+
+      {:ok, value} ->
+        value
+
+      :error ->
+        raise "variável não definida: #{Identifier.text(identifier)} na linha #{Map.get(meta, :line, "?")}"
     end
   end
 

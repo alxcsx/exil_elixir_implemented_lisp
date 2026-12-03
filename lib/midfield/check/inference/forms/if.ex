@@ -9,7 +9,9 @@ defmodule Midfield.Check.Inference.Forms.If do
   alias Midfield.Check.TypeChecker
 
   def check(
-        %List{elements: [%Identifier{name: :if} = head, cond_expr, then_expr, else_expr]} = node,
+        %List{
+          elements: [%Identifier{module: nil, name: :if} = head, cond_expr, then_expr, else_expr]
+        } = node,
         env
       ) do
     with {:ok, c, _} <- TypeChecker.check(cond_expr, env, :expression),
@@ -28,6 +30,6 @@ defmodule Midfield.Check.Inference.Forms.If do
     end
   end
 
-  def check(%List{elements: [%Identifier{name: :if} | _], meta: meta}, _env),
+  def check(%List{elements: [%Identifier{module: nil, name: :if} | _], meta: meta}, _env),
     do: error("if espera exatamente 3 argumentos", meta)
 end

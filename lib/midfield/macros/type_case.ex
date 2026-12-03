@@ -1,6 +1,7 @@
 defmodule Midfield.Macros.TypeCase do
   @moduledoc false
 
+  alias Core.AST
   alias Core.AST.{Identifier, List, Tuple}
 
   def expand(value, %List{elements: branches}) do
@@ -17,17 +18,25 @@ defmodule Midfield.Macros.TypeCase do
 
     {cases, fallback, exhaustive?} =
       case Enum.reverse(branches) do
-        [%List{elements: [%Identifier{name: :else} | body]} | rest] when body != [] ->
+        [%List{elements: [%Identifier{module: nil, name: :else} | body]} | rest]
+        when body != [] ->
           {rest, form.([id.(:let), %Tuple{elements: [], meta: meta} | body]), false}
 
         reversed ->
-          fallback = form.([id.(:"Prelude/absurd"), temporary])
+          fallback = form.([AST.identifier({:Prelude, :absurd}, meta), temporary])
           {reversed, %{fallback | meta: Map.put(meta, :exhaustiveness_check, true)}, true}
       end
 
     body =
       Enum.reduce(cases, fallback, fn
-        %List{elements: [%Identifier{name: :case}, type, %Identifier{} = name | body]}, rest
+        %List{
+          elements: [
+            %Identifier{module: nil, name: :case},
+            type,
+            %Identifier{module: nil} = name | body
+          ]
+        },
+        rest
         when body != [] ->
           condition = form.([id.(:is?), temporary, type])
           binding = %Tuple{elements: [name, temporary], meta: meta}

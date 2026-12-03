@@ -19,7 +19,7 @@ defmodule Midfield.Check.Declarations.Definition do
   end
 
   defp annotate_foreign_contract(
-         %List{elements: [%Identifier{name: form} | _]} = node,
+         %List{elements: [%Identifier{module: nil, name: form} | _]} = node,
          signature,
          name
        )
@@ -40,7 +40,7 @@ defmodule Midfield.Check.Declarations.Definition do
     do: TypeChecker.check(value, env, :expression)
 
   defp check_declared_value(
-         %List{elements: [%Identifier{name: name} | _]} = value,
+         %List{elements: [%Identifier{module: nil, name: name} | _]} = value,
          env,
          expected,
          meta
@@ -51,7 +51,7 @@ defmodule Midfield.Check.Declarations.Definition do
   defp check_declared_value(
          %List{
            elements: [
-             %Identifier{name: :fn},
+             %Identifier{module: nil, name: :fn},
              %Tuple{} | _
            ]
          } = node,
@@ -68,7 +68,7 @@ defmodule Midfield.Check.Declarations.Definition do
     do: check_declared_expression(value, env, expected, meta)
 
   defp check_declared_ffi(
-         %List{elements: [%Identifier{name: name} | _]} = value,
+         %List{elements: [%Identifier{module: nil, name: name} | _]} = value,
          env,
          %{args: argument_types},
          meta
@@ -97,7 +97,7 @@ defmodule Midfield.Check.Declarations.Definition do
   defp check_declared_fn(
          %List{
            elements: [
-             %Identifier{name: :fn} = head,
+             %Identifier{module: nil, name: :fn} = head,
              %Tuple{elements: params, meta: tmeta} = tup | body
            ]
          } = node,
@@ -156,7 +156,7 @@ defmodule Midfield.Check.Declarations.Definition do
 
         checked =
           case first do
-            %List{elements: [%Identifier{name: :fn} | _]} ->
+            %List{elements: [%Identifier{module: nil, name: :fn} | _]} ->
               %{first | meta: Map.put(first.meta, :overload_variants, ordered)}
 
             _ ->

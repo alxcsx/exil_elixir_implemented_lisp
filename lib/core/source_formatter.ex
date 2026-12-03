@@ -26,12 +26,14 @@ defmodule Core.SourceFormatter do
     concat([title, nest(concat([line(), contents]), 2), ")"])
   end
 
-  defp document(%Identifier{name: name}, names) do
+  defp document(%Identifier{module: nil, name: name} = node, names) do
     case Map.fetch(names, name) do
       {:ok, printable} -> printable
-      :error -> Atom.to_string(name)
+      :error -> Identifier.text(node)
     end
   end
+
+  defp document(%Identifier{} = node, _names), do: Identifier.text(node)
 
   defp document(%Literal{type: :Type, value: type}, _names),
     do: "(_type " <> Type.format(type) <> ")"
@@ -41,7 +43,7 @@ defmodule Core.SourceFormatter do
   defp document(%Literal{value: value}, _names), do: to_string(value)
 
   defp document(
-         %List{elements: [%Identifier{name: head} | args]},
+         %List{elements: [%Identifier{module: nil, name: head} | args]},
          names
        )
        when head in [:def, :fn, :let, :if, :"def-macro"] do
@@ -127,7 +129,7 @@ defmodule Core.SourceFormatter do
 
   defp ordinary_name?(_), do: false
 
-  defp names(%Identifier{name: name}), do: [name]
+  defp names(%Identifier{module: nil, name: name}), do: [name]
   defp names(%Module{body: forms}), do: Enum.flat_map(forms, &names/1)
 
   defp names(%node{elements: elements}) when node in [List, Tuple],

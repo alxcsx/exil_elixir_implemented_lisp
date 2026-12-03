@@ -15,7 +15,7 @@ flowchart TD
 | [`let.ex`](let.ex) | Checa valores e introduz vínculos locais. |
 | [`if.ex`](if.ex) | Checa os ramos com ambientes estreitados e combina seus tipos. |
 | [`literal.ex`](literal.ex) | Checa dados e resolve identificadores como valores. |
-| [`type_forms.ex`](type_forms.ex) | Trata `_type`, `<:` e `Type/prev`. |
+| [`type_forms.ex`](type_forms.ex) | Trata `_type` e `<:` e resolve a definição anterior para o vínculo embutido `Type/prev`. |
 | [`ffi.ex`](ffi.ex) | Valida a forma de declaração de uma função externa. |
 
 Os valores de `let` ficam disponíveis no corpo. O `if` abaixo retorna `42`.

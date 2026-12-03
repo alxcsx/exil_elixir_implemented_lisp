@@ -13,19 +13,21 @@ defmodule Midfield.Check.Inference.Forms.TypeForms do
   @primitive_types Language.primitive_types()
   @type_operators Language.type_operators()
 
-  def check_type_literal(%List{elements: [%Identifier{name: :_type}, type], meta: meta}, env) do
+  def check_type_literal(
+        %List{elements: [%Identifier{module: nil, name: :_type}, type], meta: meta},
+        env
+      ) do
     with {:ok, parsed} <- TypeParser.parse_type(type, env) do
       {:ok, %AST.Literal{type: :Type, value: parsed, meta: meta}, env}
     end
   end
 
   def check_subtype(
-        %List{elements: [%Identifier{name: :"<:"}, type1, type2], meta: meta},
-        env,
-        scope
+        %List{elements: [%Identifier{module: nil, name: :"<:"}, type1, type2], meta: meta},
+        env
       ) do
-    res1 = resolve_type_operand(type1, env, scope)
-    res2 = resolve_type_operand(type2, env, scope)
+    res1 = resolve_type_operand(type1, env)
+    res2 = resolve_type_operand(type2, env)
 
     case {res1, res2} do
       {{:static, parsed1}, {:static, parsed2}} ->
@@ -61,67 +63,72 @@ defmodule Midfield.Check.Inference.Forms.TypeForms do
     end
   end
 
-  def check_subtype(%List{elements: [%Identifier{name: :"<:"} | _], meta: meta}, _env, _scope) do
+  def check_subtype(
+        %List{elements: [%Identifier{module: nil, name: :"<:"} | _], meta: meta},
+        _env
+      ) do
     error("<: espera exatamente 2 argumentos", meta)
   end
 
+  # A definição anterior depende da posição da declaração, conhecida na checagem.
   def check_prev(
-        %List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: name}], meta: meta} =
+        %List{elements: [_, %Identifier{module: nil, name: name}], meta: meta} =
           node,
         env
       ) do
     case Map.fetch(env.prev_bindings, {:var, name}) do
       {:ok, binding} ->
         instantiated = Binding.instantiate_binding(binding)
-        {:ok, %{node | meta: Map.put(meta, :checked_binding, instantiated)}, env}
+
+        {:ok,
+         %{
+           node
+           | meta: Map.merge(meta, %{checked_binding: instantiated, previous_definition: name})
+         }, env}
 
       :error ->
         error("sem definição anterior para #{name}", meta)
     end
   end
 
-  def check_prev(%List{elements: [%Identifier{name: :"Type/prev"} | _], meta: meta}, _env) do
+  def check_prev(%List{meta: meta}, _env) do
     error("Type/prev espera um identificador", meta)
   end
 
-  defp resolve_type_operand(node, env, _scope) do
+  defp resolve_type_operand(node, env) do
     case TypeParser.parse_type(node, env) do
       {:ok, parsed} ->
         {:static, parsed}
 
       {:error, reason} ->
         case node do
-          %Identifier{name: name} ->
-            if Env.has_var?(env, name) do
-              case TypeChecker.check(node, env, :expression) do
-                {:ok, rewritten, new_env} -> {:runtime, rewritten, new_env}
-                {:error, _} = error -> error
-              end
+          %Identifier{} ->
+            if Env.has_var?(env, node) do
+              runtime_type_operand(node, env)
             else
               {:error, reason}
             end
 
-          %List{elements: [%Identifier{name: name} | _]}
+          %List{elements: [%Identifier{module: nil, name: name} | _]}
           when name in @type_operators or name in @primitive_types ->
             {:error, reason}
 
-          %List{elements: [%Identifier{name: name} | _]} ->
-            if Env.has_type?(env, name) do
+          %List{elements: [%Identifier{} = head | _]} ->
+            if Env.has_type?(env, head) do
               {:error, reason}
             else
-              case TypeChecker.check(node, env, :expression) do
-                {:ok, rewritten, new_env} -> {:runtime, rewritten, new_env}
-                {:error, _} = error -> error
-              end
+              runtime_type_operand(node, env)
             end
 
           _ ->
-            case TypeChecker.check(node, env, :expression) do
-              {:ok, rewritten, new_env} -> {:runtime, rewritten, new_env}
-              {:error, _} = error -> error
-            end
+            runtime_type_operand(node, env)
         end
     end
+  end
+
+  defp runtime_type_operand(node, env) do
+    with {:ok, rewritten, next_env} <- TypeChecker.check(node, env, :expression),
+         do: {:runtime, rewritten, next_env}
   end
 
   defp to_runtime_operand({:static, parsed}, meta, env) do

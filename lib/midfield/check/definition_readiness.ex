@@ -6,7 +6,11 @@ defmodule Midfield.Check.DefinitionReadiness do
 
   def check_form(
         %List{
-          elements: [%Identifier{name: :def}, _, %List{elements: [%Identifier{name: :fn} | _]}]
+          elements: [
+            %Identifier{module: nil, name: :def},
+            _,
+            %List{elements: [%Identifier{module: nil, name: :fn} | _]}
+          ]
         },
         _env
       ),

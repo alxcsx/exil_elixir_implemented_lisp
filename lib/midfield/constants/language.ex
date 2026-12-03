@@ -14,7 +14,7 @@ defmodule Midfield.Constants.Language do
                    :_type,
                    :spec,
                    :"def-type"
-                 ] ++ @ffi_forms ++ [:"Type/prev"]
+                 ] ++ @ffi_forms
   @primitive_types Type.primitive_types()
   @type_operators [:U, :&]
   @reserved_names @compiler_keywords ++ @special_forms ++ @primitive_types ++ @type_operators

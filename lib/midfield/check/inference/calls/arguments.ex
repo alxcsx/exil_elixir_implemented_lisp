@@ -40,8 +40,8 @@ defmodule Midfield.Check.Inference.Calls.Arguments do
     end)
   end
 
-  def argument_error(%Identifier{name: name}, actual, :Never, _detail)
-      when name in [:absurd, :"Prelude/absurd"],
+  def argument_error(%Identifier{module: module, name: :absurd}, actual, :Never, _detail)
+      when module in [nil, :Prelude],
       do:
         "argumento de absurd: esperado Never; tipos restantes: #{Type.format(Infer.describe(actual))}"
 
@@ -91,12 +91,14 @@ defmodule Midfield.Check.Inference.Calls.Arguments do
     end
   end
 
-  def call_name(%Identifier{name: name}), do: name
+  def call_name(%Identifier{} = identifier), do: Identifier.text(identifier)
 
   def call_name(_head), do: "função"
 
-  def check_arity(%Identifier{name: name}, actual, env, meta) do
-    case Binding.forward_binding(env, name) || Env.get_var(env, name) do
+  def check_arity(%Identifier{} = identifier, actual, env, meta) do
+    name = Identifier.text(identifier)
+
+    case Binding.forward_binding(env, identifier) || Env.get_var(env, identifier) do
       %{arity: expected} when is_integer(expected) and expected != actual ->
         error("#{name} espera #{expected} argumento(s), recebeu #{actual}", meta)
 

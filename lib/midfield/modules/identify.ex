@@ -53,11 +53,11 @@ defmodule Midfield.Modules.Identify do
   defp extract_modules(forms, prefix) do
     Enum.reduce(forms, {[], []}, fn
       %List{
-        elements: [%Identifier{name: :"def-module"}, %Identifier{name: name} | body],
+        elements: [%Identifier{module: nil, name: :"def-module"}, %Identifier{} = name | body],
         meta: meta
       },
       {modules, loose} ->
-        full = qualify(name, prefix)
+        full = qualify(Identifier.module_name(name), prefix)
         {nested, own_body} = extract_modules(body, full)
         {modules ++ nested ++ [%Module{name: full, body: own_body, meta: meta}], loose}
 

@@ -83,11 +83,11 @@ defmodule Midfield.Macros.MacroExpander do
     once = Expander.macroexpand_1(form, env)
 
     case once do
-      %List{elements: [%Identifier{name: name} | _]}
+      %List{elements: [%Identifier{module: nil, name: name} | _]}
       when name in [:"def-macro", :import] ->
         expand_module_form(once, env, :inspection)
 
-      %List{elements: [%Identifier{name: name} | _]}
+      %List{elements: [%Identifier{module: nil, name: name} | _]}
       when name in [:def, :spec, :"def-type"] ->
         prepare_expanded_form(once, env, :inspection)
 
@@ -117,7 +117,13 @@ defmodule Midfield.Macros.MacroExpander do
   end
 
   defp defer_definition(
-         %List{elements: [%Identifier{name: :def}, %Identifier{name: name}, _]} = form,
+         %List{
+           elements: [
+             %Identifier{module: nil, name: :def},
+             %Identifier{module: nil, name: name},
+             _
+           ]
+         } = form,
          env
        ) do
     runtime = RuntimeEnv.from_compile_env(env)
@@ -153,8 +159,9 @@ defmodule Midfield.Macros.MacroExpander do
     end
   end
 
-  def apply_macro(macro_name, call_args, parent_env) do
-    macro_node = Env.get_macro(parent_env, macro_name)
+  def apply_macro(head, call_args, parent_env) do
+    macro_name = Identifier.text(head)
+    macro_node = Env.get_macro(parent_env, head)
 
     if is_nil(macro_node) do
       raise "macro desconhecida: #{macro_name}"

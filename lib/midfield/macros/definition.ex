@@ -8,8 +8,8 @@ defmodule Midfield.Macros.Definition do
   def expand_def_macro(
         %List{
           elements: [
-            %Identifier{name: :"def-macro"},
-            %Identifier{name: macro_name},
+            %Identifier{module: nil, name: :"def-macro"},
+            %Identifier{module: nil, name: macro_name},
             %Tuple{} = params_tuple | body
           ],
           meta: meta
@@ -46,7 +46,8 @@ defmodule Midfield.Macros.Definition do
         check_unique_params!(fixed, meta)
         {fixed, nil}
 
-      [%Identifier{name: :|}, %Identifier{name: rest_name} = rest] when rest_name != :| ->
+      [%Identifier{module: nil, name: :|}, %Identifier{module: nil, name: rest_name} = rest]
+      when rest_name != :| ->
         check_unique_params!(fixed ++ [rest], meta)
         {fixed, rest}
 
@@ -71,7 +72,7 @@ defmodule Midfield.Macros.Definition do
     end
   end
 
-  defp identifier?(%Identifier{name: name}) when name != :|, do: true
+  defp identifier?(%Identifier{module: nil, name: name}) when name != :|, do: true
 
   defp identifier?(_), do: false
 

@@ -4,7 +4,7 @@ defmodule Midfield.Check.Inference.Forms.Ffi do
   alias Core.AST.{Identifier, List}
   alias Midfield.Check.Inference.Bindings.Ffi
 
-  def check_ffi(%List{elements: [%Identifier{name: name} | _]} = node, env) do
+  def check_ffi(%List{elements: [%Identifier{module: nil, name: name} | _]} = node, env) do
     case Ffi.ffi_target(node) do
       {:ok, _module, _function, _arity} -> {:ok, node, env}
       :error -> Ffi.invalid_ffi(name, node.meta)

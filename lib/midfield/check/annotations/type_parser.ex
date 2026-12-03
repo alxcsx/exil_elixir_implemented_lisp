@@ -26,11 +26,14 @@ defmodule Midfield.Check.Annotations.TypeParser do
   def parse_type(type, _env) when is_atom(type) or (is_tuple(type) and not is_struct(type)),
     do: {:ok, type}
 
-  def parse_type(%Identifier{name: name}, _env) when name in @primitive_types, do: {:ok, name}
+  def parse_type(%Identifier{module: nil, name: name}, _env) when name in @primitive_types,
+    do: {:ok, name}
 
-  def parse_type(%Identifier{name: name, meta: meta}, env) do
-    case Env.get_type(env, name) do
-      nil ->
+  def parse_type(%Identifier{meta: meta} = identifier, env) do
+    name = Identifier.text(identifier)
+
+    case Env.get_type(env, identifier) do
+      missing when missing in [nil, :previous] ->
         error("tipo não declarado: #{name}", meta)
 
       {:self_type, _name, key, []} ->
@@ -47,26 +50,14 @@ defmodule Midfield.Check.Annotations.TypeParser do
     end
   end
 
-  def parse_type(
-        %List{elements: [%Identifier{name: :"Type/prev"} | _]} = node,
-        env
-      ),
-      do: parse_prev_type(node, env)
-
-  def parse_type(
-        %List{
-          elements: [%List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{}]} | _]
-        } = node,
-        env
-      ),
-      do: parse_prev_type(node, env)
-
-  def parse_type(%List{elements: [%Identifier{name: :List}, element]}, env) do
+  def parse_type(%List{elements: [%Identifier{module: nil, name: :List}, element]}, env) do
     with {:ok, type} <- parse_type(element, env), do: {:ok, {:List, type}}
   end
 
   def parse_type(
-        %List{elements: [%Identifier{name: :->}, %Tuple{elements: arguments}, result]},
+        %List{
+          elements: [%Identifier{module: nil, name: :->}, %Tuple{elements: arguments}, result]
+        },
         env
       ) do
     with {:ok, argument_types} <- parse_types(arguments, env),
@@ -75,11 +66,14 @@ defmodule Midfield.Check.Annotations.TypeParser do
     end
   end
 
-  def parse_type(%List{elements: [%Identifier{name: :U} | alternatives]}, env) do
+  def parse_type(%List{elements: [%Identifier{module: nil, name: :U} | alternatives]}, env) do
     with {:ok, types} <- parse_types(alternatives, env), do: {:ok, Type.union(types)}
   end
 
-  def parse_type(%List{elements: [%Identifier{name: :&} | requirements], meta: meta}, env) do
+  def parse_type(
+        %List{elements: [%Identifier{module: nil, name: :&} | requirements], meta: meta},
+        env
+      ) do
     if requirements == [] do
       error("interseção de tipos precisa de requisitos", meta)
     else
@@ -87,8 +81,24 @@ defmodule Midfield.Check.Annotations.TypeParser do
     end
   end
 
-  def parse_type(%List{elements: [%Identifier{name: name} | arguments], meta: meta}, env),
-    do: parse_named_type(name, arguments, env, meta)
+  def parse_type(%List{elements: [%Identifier{} = head | arguments], meta: meta}, env),
+    do: parse_named_type(head, arguments, env, meta)
+
+  def parse_type(
+        %List{
+          elements: [%List{elements: [%Identifier{} = head | targets]} | arguments],
+          meta: meta
+        },
+        env
+      ) do
+    if Env.get_type(env, head) == :previous do
+      with {:ok, target, type} <- previous_type(targets, [:type], env, meta) do
+        TypeAlias.apply_type_alias(target, type, arguments, env, meta)
+      end
+    else
+      error("tipo desconhecido ou ainda não suportado", meta)
+    end
+  end
 
   def parse_type(%Tuple{elements: elements}, env) do
     with {:ok, types} <- parse_types(elements, env), do: {:ok, {:Tuple, types}}
@@ -107,59 +117,32 @@ defmodule Midfield.Check.Annotations.TypeParser do
     error("tipo desconhecido ou ainda não suportado", meta)
   end
 
-  defp parse_prev_type(
-         %List{
-           elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: target}],
-           meta: meta
-         },
-         env
-       ) do
-    case Map.fetch(env.prev_bindings, {:type, target}) do
-      {:ok, %{params: _}} ->
-        error("tipo genérico #{target} exige argumentos", meta)
-
-      {:ok, type} ->
-        {:ok, type}
-
-      :error ->
-        case Map.fetch(env.prev_bindings, {:spec, target}) do
-          {:ok, type} -> {:ok, type}
-          :error -> error("sem definição anterior para #{target}", meta)
-        end
+  defp previous_type([%Identifier{module: nil, name: target}], scopes, env, meta) do
+    case Enum.find_value(scopes, &Map.get(env.prev_bindings, {&1, target})) do
+      nil -> error("sem definição anterior para #{target}", meta)
+      type -> {:ok, target, type}
     end
   end
 
-  defp parse_prev_type(%List{elements: [%Identifier{name: :"Type/prev"} | _], meta: meta}, _env),
+  defp previous_type(_targets, _scopes, _env, meta),
     do: error("Type/prev espera um identificador", meta)
 
-  defp parse_prev_type(
-         %List{
-           elements: [
-             %List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: target}]}
-             | arguments
-           ],
-           meta: meta
-         },
-         env
-       ) do
-    case Map.fetch(env.prev_bindings, {:type, target}) do
-      {:ok, alias_type} ->
-        TypeAlias.apply_type_alias(target, alias_type, arguments, env, meta)
+  defp parse_named_type(head, arguments, env, meta) do
+    case Env.get_type(env, head) do
+      :previous ->
+        with {:ok, target, type} <- previous_type(arguments, [:type, :spec], env, meta) do
+          if is_map(type) and Map.has_key?(type, :params),
+            do: error("tipo genérico #{target} exige argumentos", meta),
+            else: {:ok, type}
+        end
 
-      :error ->
-        error("sem definição anterior para #{target}", meta)
-    end
-  end
-
-  defp parse_named_type(name, arguments, env, meta) do
-    case Env.get_type(env, name) do
       {:self_type, name, _key, []} ->
         error("tipo #{name} não aceita argumentos", meta)
 
       {:self_type, name, key, params} ->
         arg_names =
           Enum.map(arguments, fn
-            %Identifier{name: arg_name} -> arg_name
+            %Identifier{module: nil, name: arg_name} -> arg_name
             _ -> nil
           end)
 
@@ -173,7 +156,7 @@ defmodule Midfield.Check.Annotations.TypeParser do
         end
 
       alias_type ->
-        TypeAlias.apply_type_alias(name, alias_type, arguments, env, meta)
+        TypeAlias.apply_type_alias(Identifier.text(head), alias_type, arguments, env, meta)
     end
   end
 

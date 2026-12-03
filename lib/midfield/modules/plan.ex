@@ -12,8 +12,8 @@ defmodule Midfield.Modules.Plan do
   Imports são resolvidos no topo do módulo. Sem caminho, vale `:__main__`.
   """
 
+  alias Core.{AST, Env}
   alias Core.AST.{Identifier, List, Literal, Module}
-  alias Core.Env
   alias Midfield.Constants.SourceFiles
   alias Midfield.Modules.{Discover, Identify, Order}
 
@@ -112,20 +112,25 @@ defmodule Midfield.Modules.Plan do
 
   defp resolve_form(
          %List{
-           elements: [%Identifier{name: :import} = head, %Literal{type: :Str, value: rel} | rest]
+           elements: [
+             %Identifier{module: nil, name: :import} = head,
+             %Literal{type: :Str, value: rel} | rest
+           ]
          } = form,
          ctx
        ) do
     with {:ok, name, path, dep_ctx} <- resolve_path(rel, ctx) do
-      {:ok, %List{form | elements: [head, %Identifier{name: name} | rest]},
-       [{name, path, dep_ctx}]}
+      {:ok, %List{form | elements: [head, AST.identifier(name) | rest]}, [{name, path, dep_ctx}]}
     end
   end
 
   defp resolve_form(
-         %List{elements: [%Identifier{name: :import}, %Identifier{name: mod} | _]} = form,
+         %List{elements: [%Identifier{module: nil, name: :import}, %Identifier{} = target | _]} =
+           form,
          ctx
        ) do
+    mod = Identifier.module_name(target)
+
     cond do
       MapSet.member?(ctx.unit, mod) ->
         {:ok, form, []}

@@ -2,11 +2,11 @@ defmodule Backend.CompilerTest do
   use ExUnit.Case, async: true
   alias Backend.Compiler
   alias Core.AST
-  alias Core.AST.{Identifier, List, Literal, Tuple}
+  alias Core.AST.{List, Literal, Tuple}
   alias Core.Env
   alias Midfield.Macros.Expander
 
-  def id(name), do: %Identifier{name: name}
+  def id(name), do: AST.identifier(name)
   def int(val), do: %Literal{type: :Int, value: val}
   def str(val), do: %Literal{type: :Str, value: val}
   def key(val), do: %Literal{type: :Key, value: val}
