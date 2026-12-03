@@ -2,6 +2,15 @@
   (import Ast)
   (import List)
 
+  (spec ** (-> [Int Int] Int))
+  (def ** (_ffi :Elixir.Integer :pow 2))
+
+  (spec not (-> [Unknown] Bool))
+  (defn not [x] (if x :false :true))
+
+  (def-macro assert [cond msg]
+    (quote (if (unquote cond) :true (Prelude/panic (unquote msg)))))
+
   (spec overload-fresh-arguments (-> [Int] Unknown))
   (defn overload-fresh-arguments [arity]
     (if (== arity 0)

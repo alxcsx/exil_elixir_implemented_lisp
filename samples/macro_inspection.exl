@@ -1,4 +1,5 @@
 ;; Demonstração de --expand, --expand-1 e --expand --typed.
+(import Extra)
 (def-macro require-int [value]
   (quote (assert (is? (unquote value) Int) "esperava Int")))
 

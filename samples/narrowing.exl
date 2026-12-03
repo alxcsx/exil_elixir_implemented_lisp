@@ -1,4 +1,5 @@
 ;; is? permite usar operações específicas no ramo correspondente.
+(import Extra)
 (spec describe (-> [(U Int Str)] (U Int Str)))
 (def describe (fn [x] (if (is? x Int) (+ x 1) x)))
 ;; assert valida e estreita o valor nas expressões seguintes.

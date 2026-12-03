@@ -26,9 +26,6 @@
   (spec / (-> [Int Int] Int))
   (def / (_ffi :erlang :div 2))
 
-  (spec ** (-> [Int Int] Int))
-  (def ** (_ffi :Elixir.Integer :pow 2))
-
   (spec == (-> [Unknown Unknown] Bool))
   (def == (_ffi :erlang :== 2))
 
@@ -50,9 +47,6 @@
   (def-macro defn [name params | body]
     (quote (def (unquote name) (fn (unquote params) (unquote-splicing body)))))
 
-  (def-macro assert [cond msg]
-    (quote (if (unquote cond) :true (panic (unquote msg)))))
-
   (spec gensym (-> [] Unknown))
   (def gensym (_ffi :Elixir.Core.AST :gensym 0))
 
@@ -61,7 +55,4 @@
 
   (def-macro switch [value | branches]
     (expand-switch value branches))
-
-  (spec not (-> [Unknown] Bool))
-  (defn not [x] (if x :false :true))
 )

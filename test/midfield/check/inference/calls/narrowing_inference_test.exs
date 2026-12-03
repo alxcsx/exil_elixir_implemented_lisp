@@ -62,12 +62,15 @@ defmodule Midfield.Check.Inference.Calls.NarrowingInferenceTest do
     assert Type.refine(map, {:Map, %{key: {:List, :Int}}}) == {:Map, %{key: {:List, :Int}}}
     assert Type.subtract(map, {:Map, %{key: {:List, :Int}}}) == map
 
-    assert {:ok, [{3, "text"}], _} =
+    assert {:ok, results, _} =
              Pipeline.run("""
+             (import Extra)
              (def check (fn [x] (if (is? x Int) (+ x 1) x)))
              (def increment (fn [x] (assert (is? x Int) "esperava Int") (+ x 1)))
              [(increment 2) (check "text")]
              """)
+
+    assert {3, "text"} = List.last(results)
   end
 
   test "exhaustive switch infers the union of the input cases" do

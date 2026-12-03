@@ -3,6 +3,8 @@
 ;; Execute com: ./exil samples/basics.exl
 ;; =============================================================================
 
+(import Extra)
+
 ;; Literais primitivos: inteiros, decimais, strings e booleanos
 (def integer 42)
 (def decimal 3.14)

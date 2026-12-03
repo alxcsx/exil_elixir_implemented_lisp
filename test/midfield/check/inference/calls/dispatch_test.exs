@@ -79,7 +79,7 @@ defmodule Midfield.Check.Inference.Calls.DispatchTest do
     end
 
     test "operações aritméticas aceitam exatamente dois argumentos" do
-      for name <- ["+", "-", "*", "/", "**"] do
+      for name <- ["+", "-", "*", "/"] do
         checked!("(#{name} 1 2)")
         assert_error("(#{name} 1)", "espera 2 argumento(s), recebeu 1")
         assert_error("(#{name} 1 2 3)", "espera 2 argumento(s), recebeu 3")

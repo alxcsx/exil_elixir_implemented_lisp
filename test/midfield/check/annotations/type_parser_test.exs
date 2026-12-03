@@ -19,7 +19,10 @@ defmodule Midfield.Check.Annotations.TypeParserTest do
     end
 
     test "assert estreita nas expressões seguintes" do
-      checked!(~S|(def f (fn [x] (assert (is? x Int) "quero int") (+ x 1)))|)
+      assert {:ok, _, _} =
+               Pipeline.run(
+                 ~S|(import Extra) (def f (fn [x] (assert (is? x Int) "quero int") (+ x 1)))|
+               )
     end
 
     test "spec genérica infere variáveis de tipo e rejeita usos incompatíveis da mesma variável" do

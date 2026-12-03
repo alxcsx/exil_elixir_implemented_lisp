@@ -30,4 +30,13 @@ defmodule ExtraTest do
 
     assert untestable =~ "tipo não testável"
   end
+
+  test "Extra fornece **, not e assert" do
+    assert {:ok, results, _} =
+             Pipeline.run("(import Extra) [(** 2 3) (** 5 0) (not :true) (not :false)]")
+
+    assert List.last(results) == {8, 1, false, true}
+    assert {:error, msg} = Pipeline.run("(import Extra) (** 2)")
+    assert msg =~ "espera 2 argumento(s), recebeu 1"
+  end
 end

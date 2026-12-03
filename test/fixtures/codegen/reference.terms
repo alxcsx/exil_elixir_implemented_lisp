@@ -1,4 +1,8 @@
-{<<"samples/basics.exl">>,{ok,[{15,12,42,25,256,<<"igual">>,50}]}}.
+{<<"samples/basics.exl">>,
+ {ok,[{function,<<"(-> [Unknown] Unknown)">>},
+      {function,<<"(-> [Unknown Unknown] Unknown)">>},
+      {function,<<"(-> [Unknown Int Unknown] [Unknown Unknown])">>},
+      {15,12,42,25,256,<<"igual">>,50}]}}.
 {<<"samples/data_structures.exl">>,
  {ok,[{function,<<"(-> [Unknown Unknown] Unknown)">>},
       {[1,2,3,4,5],
@@ -80,7 +84,11 @@
 {<<"samples/unknown_narrowing.exl">>,{ok,[{5,7}]}}.
 {<<"samples/higher_order.exl">>,{ok,[2]}}.
 {<<"samples/macro_errors.exl">>,{ok,"*"}}.
-{<<"samples/macro_inspection.exl">>,{ok,[{9,4}]}}.
+{<<"samples/macro_inspection.exl">>,
+ {ok,[{function,<<"(-> [Unknown] Unknown)">>},
+      {function,<<"(-> [Unknown Unknown] Unknown)">>},
+      {function,<<"(-> [Unknown Int Unknown] [Unknown Unknown])">>},
+      {9,4}]}}.
 {<<"samples/macros.exl">>,
  {ok,[{<<"dez é diferente de vinte"/utf8>>,<<"sete é igual a sete"/utf8>>,
        20}]}}.
@@ -88,7 +96,11 @@
  {ok,[{function,<<"(-> [(U Int Float)] (U Int Float))">>},
       {function,<<"(-> [(U Int Float)] (U Int Float))">>},
       {15,16,21}]}}.
-{<<"samples/narrowing.exl">>,{ok,[{5,7,3}]}}.
+{<<"samples/narrowing.exl">>,
+ {ok,[{function,<<"(-> [Unknown] Unknown)">>},
+      {function,<<"(-> [Unknown Unknown] Unknown)">>},
+      {function,<<"(-> [Unknown Int Unknown] [Unknown Unknown])">>},
+      {5,7,3}]}}.
 {<<"samples/never_and_recursion.exl">>,{ok,[{120,2}]}}.
 {<<"samples/overload.exl">>,
  {ok,[{function,<<"(-> [Unknown] Unknown)">>},

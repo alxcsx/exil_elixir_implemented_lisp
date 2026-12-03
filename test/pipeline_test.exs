@@ -672,8 +672,9 @@ defmodule PipelineTest do
     end
 
     test "assert estreita e produz a mensagem quando falha" do
-      source = ~S| (def f (fn [x] (assert (is? x Int) "quero int") (+ x 1))) |
-      assert {:ok, [2], _} = Pipeline.run(source <> " (f 1)")
+      source = ~S| (import Extra) (def f (fn [x] (assert (is? x Int) "quero int") (+ x 1))) |
+      assert {:ok, results, _} = Pipeline.run(source <> " (f 1)")
+      assert Elixir.List.last(results) == 2
       assert {:error, "quero int"} = Pipeline.run(source <> ~S| (f "x") |)
     end
 
@@ -753,11 +754,11 @@ defmodule PipelineTest do
       assert {:ok, [42], _} = Pipeline.run(code)
     end
 
-    test "not defined via defn inside Prelude works as expected" do
-      assert {:ok, [false], _} = Pipeline.run("(not :true)")
-      assert {:ok, [true], _} = Pipeline.run("(not :false)")
-      assert {:ok, [false], _} = Pipeline.run("(not 1)")
-      assert {:ok, [false], _} = Pipeline.run("(not \"hello\")")
+    test "not defined via defn inside Extra works as expected" do
+      assert {:ok, [_, _, _, false], _} = Pipeline.run("(import Extra) (not :true)")
+      assert {:ok, [_, _, _, true], _} = Pipeline.run("(import Extra) (not :false)")
+      assert {:ok, [_, _, _, false], _} = Pipeline.run("(import Extra) (not 1)")
+      assert {:ok, [_, _, _, false], _} = Pipeline.run("(import Extra) (not \"hello\")")
     end
   end
 

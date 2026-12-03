@@ -62,17 +62,13 @@ defmodule Backend.CompilerTest do
       assert {20, _} = Compiler.eval(lst([id(:*), int(4), int(5)]), env)
       # (/ 10 2)
       assert {5, _} = Compiler.eval(lst([id(:/), int(10), int(2)]), env)
-      # (** 2 3)
-      assert {8, _} = Compiler.eval(lst([id(:**), int(2), int(3)]), env)
     end
 
-    test "evaluates comparisons and not" do
+    test "evaluates comparisons" do
       env = Compiler.new_context()
       assert {true, _} = Compiler.eval(lst([id(:==), int(5), int(5)]), env)
       assert {false, _} = Compiler.eval(lst([id(:==), int(5), int(6)]), env)
       assert {true, _} = Compiler.eval(lst([id(:<), int(3), int(5)]), env)
-      assert {true, _} = Compiler.eval(lst([id(:not), key(false)]), env)
-      assert {false, _} = Compiler.eval(lst([id(:not), key(true)]), env)
     end
   end
 
@@ -179,9 +175,6 @@ defmodule Backend.CompilerTest do
       assert_raise ArithmeticError, fn ->
         Compiler.eval(lst([id(:/), int(10), int(0)]), env)
       end
-
-      # Power 0
-      assert {1, _} = Compiler.eval(lst([id(:**), int(5), int(0)]), env)
 
       # Mixed arithmetic int + float via erlang +
       assert {3.5, _} =
