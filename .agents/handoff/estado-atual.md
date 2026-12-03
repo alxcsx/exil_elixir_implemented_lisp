@@ -1,7 +1,8 @@
 # Estado atual (2026-12-03)
 
 Branch `feat/sistema-de-tipos`. Compilação com `--warnings-as-errors`,
-formatação e 396 testes passaram. Sem push ou PR.
+formatação e 396 testes passaram. Revisão final por outra família de
+modelos sem bloqueadores. PR aberto para `master`.
 
 ## Concluído
 
@@ -29,7 +30,8 @@ um sujeito `(-> [Unknown] Unknown)`, mas a ascrição rejeitou sua assinatura.
 
 1. Limite de 4096 versões persistentes de módulos BEAM em sessões longas.
 2. Avaliar `call`, aplicação de tipos na forma `(Type A)` e `type-info`.
-3. Revisar a solidez dos tipos recursivos e das refatorações antes do PR.
+3. Com `--target`, módulos aninhados carregam pelo nome codificado
+   (`exil.Outer%2FInner`); o nome lógico `exil.Outer/Inner` não é encontrado.
 
 ## Decisões anteriores e verificação
 
