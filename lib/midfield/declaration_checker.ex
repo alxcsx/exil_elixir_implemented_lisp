@@ -90,10 +90,46 @@ defmodule Midfield.DeclarationChecker do
   defp check_declared_value(
          %List{elements: [%Identifier{name: name} | _]} = value,
          env,
-         %{args: argument_types},
+         expected,
          meta
        )
-       when name in [:_ffi, :_unsafe_ffi] do
+       when name in [:_ffi, :_unsafe_ffi],
+       do: check_declared_ffi(value, env, expected, meta)
+
+  defp check_declared_value(
+         %List{
+           elements: [
+             %Identifier{name: :fn},
+             %Tuple{} | _
+           ]
+         } = node,
+         env,
+         %{args: _, result: _} = signature,
+         meta
+       ),
+       do: check_declared_fn(node, env, signature, meta)
+
+  defp check_declared_value(value, env, %{args: args, result: result}, meta) do
+    expected = {:Fn, args, result}
+
+    with {:ok, checked, _} <- TypeChecker.check(value, env, :expression) do
+      actual = Binding.binding_for(checked, env).type
+
+      if Gradual.gradual?(actual) and Gradual.constrain(actual, expected) == :ok,
+        do: {:ok, Gradual.narrow(checked, actual, expected), env},
+        else: error("spec de função requer um valor fn", meta)
+    end
+  end
+
+  defp check_declared_value(value, env, expected, meta),
+    do: check_declared_expression(value, env, expected, meta)
+
+  defp check_declared_ffi(
+         %List{elements: [%Identifier{name: name} | _]} = value,
+         env,
+         %{args: argument_types},
+         meta
+       ) do
     public_name = Binding.public_ffi_name(name)
 
     case Binding.ffi_target(value) do
@@ -111,25 +147,13 @@ defmodule Midfield.DeclarationChecker do
     end
   end
 
-  defp check_declared_value(
-         %List{elements: [%Identifier{name: name} | _]} = value,
-         env,
-         {:Fn, args, result},
-         meta
-       )
-       when name in [:_ffi, :_unsafe_ffi],
-       do: check_declared_value(value, env, %{args: args, result: result}, meta)
+  defp check_declared_ffi(value, env, {:Fn, args, result}, meta),
+    do: check_declared_ffi(value, env, %{args: args, result: result}, meta)
 
-  defp check_declared_value(
-         %List{elements: [%Identifier{name: name} | _]},
-         _env,
-         _type,
-         meta
-       )
-       when name in [:_ffi, :_unsafe_ffi],
-       do: error("spec de FFI exige uma assinatura de função", meta)
+  defp check_declared_ffi(_value, _env, _type, meta),
+    do: error("spec de FFI exige uma assinatura de função", meta)
 
-  defp check_declared_value(
+  defp check_declared_fn(
          %List{
            elements: [
              %Identifier{name: :fn} = head,
@@ -170,21 +194,6 @@ defmodule Midfield.DeclarationChecker do
       end
     end
   end
-
-  defp check_declared_value(value, env, %{args: args, result: result}, meta) do
-    expected = {:Fn, args, result}
-
-    with {:ok, checked, _} <- TypeChecker.check(value, env, :expression) do
-      actual = Binding.binding_for(checked, env).type
-
-      if Gradual.gradual?(actual) and Gradual.constrain(actual, expected) == :ok,
-        do: {:ok, Gradual.narrow(checked, actual, expected), env},
-        else: error("spec de função requer um valor fn", meta)
-    end
-  end
-
-  defp check_declared_value(value, env, expected, meta),
-    do: check_declared_expression(value, env, expected, meta)
 
   defp check_overload_definition(value, env, members, meta) do
     result =

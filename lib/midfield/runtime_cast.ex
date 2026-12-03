@@ -52,28 +52,8 @@ defmodule Midfield.RuntimeCast do
     generated_fn(params, args, result, narrow(invocation, :Dynamic, result, line))
   end
 
-  defp rebuild(value, source, {:Intersection, members} = target, line) do
-    if Enum.all?(members, &match?({:Fn, _, _}, &1)) do
-      {:Fn, args, _} = hd(members)
-      params = Enum.map(args, fn _ -> temporary() end)
-
-      body =
-        members
-        |> Enum.reverse()
-        |> Enum.reduce(fail(tuple(params), target, line), fn {:Fn, args, _} = member, fallback ->
-          accepts = Enum.zip_with(params, args, &test/2)
-
-          check =
-            Enum.reduce(Enum.reverse(accepts), literal(true), &branch(&1, &2, literal(false)))
-
-          branch(check, form([rebuild(value, source, member, line) | params]), fallback)
-        end)
-
-      generated_fn(params, Elixir.List.duplicate(:Unknown, length(args)), :Unknown, body)
-    else
-      Enum.reduce(members, value, &narrow(&2, source, &1, line))
-    end
-  end
+  defp rebuild(value, source, {:Intersection, members} = target, line),
+    do: rebuild_intersection(value, source, members, target, line)
 
   defp rebuild(value, source, {:List, element}, line) do
     original =
@@ -104,7 +84,35 @@ defmodule Midfield.RuntimeCast do
     tuple(items)
   end
 
-  defp rebuild(value, source, {:Map, fields}, line) do
+  defp rebuild(value, source, {:Map, fields}, line),
+    do: rebuild_map(value, source, fields, line)
+
+  defp rebuild(value, _, _, _), do: value
+
+  defp rebuild_intersection(value, source, members, target, line) do
+    if Enum.all?(members, &match?({:Fn, _, _}, &1)) do
+      {:Fn, args, _} = hd(members)
+      params = Enum.map(args, fn _ -> temporary() end)
+
+      body =
+        members
+        |> Enum.reverse()
+        |> Enum.reduce(fail(tuple(params), target, line), fn {:Fn, args, _} = member, fallback ->
+          accepts = Enum.zip_with(params, args, &test/2)
+
+          check =
+            Enum.reduce(Enum.reverse(accepts), literal(true), &branch(&1, &2, literal(false)))
+
+          branch(check, form([rebuild(value, source, member, line) | params]), fallback)
+        end)
+
+      generated_fn(params, Elixir.List.duplicate(:Unknown, length(args)), :Unknown, body)
+    else
+      Enum.reduce(members, value, &narrow(&2, source, &1, line))
+    end
+  end
+
+  defp rebuild_map(value, source, fields, line) do
     original =
       case source do
         {:Map, types} -> types
@@ -128,8 +136,6 @@ defmodule Midfield.RuntimeCast do
 
     native(:maps, :merge, [value, %AST.Map{pairs: pairs}])
   end
-
-  defp rebuild(value, _, _, _), do: value
 
   defp generated_fn(params, args, result, body) do
     %List{

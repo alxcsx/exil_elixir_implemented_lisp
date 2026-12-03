@@ -19,45 +19,8 @@ defmodule Midfield.Gradual do
 
   defp assign(type, type, _seen), do: :ok
   defp assign({:type_var, _} = actual, expected, _seen), do: Infer.constrain(actual, expected)
-  # Um argumento Never é uma prova de que a chamada é inalcançável.
-  defp assign(:Dynamic, :Never, _seen), do: {:error, {:Dynamic, :Never}}
-
-  defp assign(:Dynamic, {:type_var, _} = expected, _seen), do: {:error, {:Dynamic, expected}}
   defp assign(_, :Dynamic, _seen), do: :ok
-
-  defp assign(:Dynamic, {:infer, _} = expected, seen) do
-    case resolved_target(expected) do
-      ^expected ->
-        Infer.constrain(:Dynamic, expected)
-
-      :Dynamic ->
-        :ok
-
-      target ->
-        with :ok <- assign(:Dynamic, target, seen), do: Infer.constrain(target, expected)
-    end
-  end
-
-  defp assign(:Dynamic, {:Fn, _, result} = expected, seen) do
-    if rigid?(expected), do: {:error, {:Dynamic, expected}}, else: assign(:Dynamic, result, seen)
-  end
-
-  defp assign(:Dynamic, {:List, item}, seen), do: assign(:Dynamic, item, seen)
-
-  defp assign(:Dynamic, {:Tuple, items}, seen), do: each(items, &assign(:Dynamic, &1, seen))
-
-  defp assign(:Dynamic, {:Map, fields}, seen),
-    do: each(Map.values(fields), &assign(:Dynamic, &1, seen))
-
-  defp assign(:Dynamic, {:Rec, _, _} = expected, _seen) do
-    if contains_fn?(expected) or rigid?(expected),
-      do: {:error, {:Dynamic, expected}},
-      else: :ok
-  end
-
-  defp assign(:Dynamic, expected, _seen) do
-    if rigid?(expected), do: {:error, {:Dynamic, expected}}, else: :ok
-  end
+  defp assign(:Dynamic, expected, seen), do: assign_dynamic(expected, seen)
 
   defp assign({:infer, _} = actual, expected, seen) do
     resolved = Infer.coalesce(actual)
@@ -131,6 +94,43 @@ defmodule Midfield.Gradual do
   end
 
   defp assign(actual, expected, _seen), do: Infer.constrain(actual, expected)
+
+  # Um argumento Never é uma prova de que a chamada é inalcançável.
+  defp assign_dynamic(:Never, _seen), do: {:error, {:Dynamic, :Never}}
+  defp assign_dynamic({:type_var, _} = expected, _seen), do: {:error, {:Dynamic, expected}}
+
+  defp assign_dynamic({:infer, _} = expected, seen) do
+    case resolved_target(expected) do
+      ^expected ->
+        Infer.constrain(:Dynamic, expected)
+
+      :Dynamic ->
+        :ok
+
+      target ->
+        with :ok <- assign(:Dynamic, target, seen), do: Infer.constrain(target, expected)
+    end
+  end
+
+  defp assign_dynamic({:Fn, _, result} = expected, seen) do
+    if rigid?(expected), do: {:error, {:Dynamic, expected}}, else: assign(:Dynamic, result, seen)
+  end
+
+  defp assign_dynamic({:List, item}, seen), do: assign(:Dynamic, item, seen)
+  defp assign_dynamic({:Tuple, items}, seen), do: each(items, &assign(:Dynamic, &1, seen))
+
+  defp assign_dynamic({:Map, fields}, seen),
+    do: each(Map.values(fields), &assign(:Dynamic, &1, seen))
+
+  defp assign_dynamic({:Rec, _, _} = expected, _seen) do
+    if contains_fn?(expected) or rigid?(expected),
+      do: {:error, {:Dynamic, expected}},
+      else: :ok
+  end
+
+  defp assign_dynamic(expected, _seen) do
+    if rigid?(expected), do: {:error, {:Dynamic, expected}}, else: :ok
+  end
 
   defp contains_fn?({:Fn, _, _}), do: true
   defp contains_fn?(type), do: Type.any_child?(type, &contains_fn?/1)

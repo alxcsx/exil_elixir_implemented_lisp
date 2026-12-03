@@ -76,45 +76,18 @@ defmodule Midfield.TypeParser do
   end
 
   def parse_type(
-        %List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: target}], meta: meta},
+        %List{elements: [%Identifier{name: :"Type/prev"} | _]} = node,
         env
-      ) do
-    case Map.fetch(env.prev_bindings, {:type, target}) do
-      {:ok, %{params: _}} ->
-        error("tipo genérico #{target} exige argumentos", meta)
-
-      {:ok, type} ->
-        {:ok, type}
-
-      :error ->
-        case Map.fetch(env.prev_bindings, {:spec, target}) do
-          {:ok, type} -> {:ok, type}
-          :error -> error("sem definição anterior para #{target}", meta)
-        end
-    end
-  end
-
-  def parse_type(%List{elements: [%Identifier{name: :"Type/prev"} | _], meta: meta}, _env),
-    do: error("Type/prev espera um identificador", meta)
+      ),
+      do: parse_prev_type(node, env)
 
   def parse_type(
         %List{
-          elements: [
-            %List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: target}]}
-            | arguments
-          ],
-          meta: meta
-        },
+          elements: [%List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{}]} | _]
+        } = node,
         env
-      ) do
-    case Map.fetch(env.prev_bindings, {:type, target}) do
-      {:ok, alias_type} ->
-        TypeAlias.apply_type_alias(target, alias_type, arguments, env, meta)
-
-      :error ->
-        error("sem definição anterior para #{target}", meta)
-    end
-  end
+      ),
+      do: parse_prev_type(node, env)
 
   def parse_type(%List{elements: [%Identifier{name: :List}, element]}, env) do
     with {:ok, type} <- parse_type(element, env), do: {:ok, {:List, type}}
@@ -142,7 +115,71 @@ defmodule Midfield.TypeParser do
     end
   end
 
-  def parse_type(%List{elements: [%Identifier{name: name} | arguments], meta: meta}, env) do
+  def parse_type(%List{elements: [%Identifier{name: name} | arguments], meta: meta}, env),
+    do: parse_named_type(name, arguments, env, meta)
+
+  def parse_type(%Tuple{elements: elements}, env) do
+    with {:ok, types} <- parse_types(elements, env), do: {:ok, {:Tuple, types}}
+  end
+
+  def parse_type(%AST.Map{pairs: pairs}, env), do: parse_map_type(pairs, env)
+
+  def parse_type(%AST.Literal{type: :Type, value: type}, _env),
+    do: {:ok, type}
+
+  def parse_type(%AST.Literal{type: :Key, value: name}, _env),
+    do: {:ok, {:Symbol, name}}
+
+  def parse_type(type, _env) do
+    meta = if is_struct(type) or is_map(type), do: Map.get(type, :meta, %{}), else: %{}
+    error("tipo desconhecido ou ainda não suportado", meta)
+  end
+
+  defp parse_prev_type(
+         %List{
+           elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: target}],
+           meta: meta
+         },
+         env
+       ) do
+    case Map.fetch(env.prev_bindings, {:type, target}) do
+      {:ok, %{params: _}} ->
+        error("tipo genérico #{target} exige argumentos", meta)
+
+      {:ok, type} ->
+        {:ok, type}
+
+      :error ->
+        case Map.fetch(env.prev_bindings, {:spec, target}) do
+          {:ok, type} -> {:ok, type}
+          :error -> error("sem definição anterior para #{target}", meta)
+        end
+    end
+  end
+
+  defp parse_prev_type(%List{elements: [%Identifier{name: :"Type/prev"} | _], meta: meta}, _env),
+    do: error("Type/prev espera um identificador", meta)
+
+  defp parse_prev_type(
+         %List{
+           elements: [
+             %List{elements: [%Identifier{name: :"Type/prev"}, %Identifier{name: target}]}
+             | arguments
+           ],
+           meta: meta
+         },
+         env
+       ) do
+    case Map.fetch(env.prev_bindings, {:type, target}) do
+      {:ok, alias_type} ->
+        TypeAlias.apply_type_alias(target, alias_type, arguments, env, meta)
+
+      :error ->
+        error("sem definição anterior para #{target}", meta)
+    end
+  end
+
+  defp parse_named_type(name, arguments, env, meta) do
     case Env.get_type(env, name) do
       {:self_type, name, _key, []} ->
         error("tipo #{name} não aceita argumentos", meta)
@@ -168,11 +205,7 @@ defmodule Midfield.TypeParser do
     end
   end
 
-  def parse_type(%Tuple{elements: elements}, env) do
-    with {:ok, types} <- parse_types(elements, env), do: {:ok, {:Tuple, types}}
-  end
-
-  def parse_type(%AST.Map{pairs: pairs}, env) do
+  defp parse_map_type(pairs, env) do
     Enum.reduce_while(pairs, {:ok, %{}}, fn
       {%AST.Literal{type: :Key, value: key}, value}, {:ok, types} ->
         case parse_type(value, env) do
@@ -187,17 +220,6 @@ defmodule Midfield.TypeParser do
       {:ok, types} -> {:ok, {:Map, types}}
       error -> error
     end
-  end
-
-  def parse_type(%AST.Literal{type: :Type, value: type}, _env),
-    do: {:ok, type}
-
-  def parse_type(%AST.Literal{type: :Key, value: name}, _env),
-    do: {:ok, {:Symbol, name}}
-
-  def parse_type(type, _env) do
-    meta = if is_struct(type) or is_map(type), do: Map.get(type, :meta, %{}), else: %{}
-    error("tipo desconhecido ou ainda não suportado", meta)
   end
 
   def bounded_subtype?({:type_var, name} = actual, expected, env) do
