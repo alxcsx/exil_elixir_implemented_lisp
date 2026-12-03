@@ -39,7 +39,6 @@ A execução usa código BEAM gerado a partir da AST tipada, inclusive na expans
 | `(-> [A] B)` | argumento `<: A`; resultado `B` |
 | união de funções de mesma aridade | argumento serve a **todas**; resultado é a união dos retornos |
 | interseção de funções (sobrecarga) | usa o primeiro membro que aceita os argumentos; ver abaixo para argumentos união |
-| `Dynamic` | aceito com checagem em execução; resultado conforme a assinatura (§10) |
 | `Never` | aceito; resultado `Never` |
 | `Unknown`, união com não-função, aridades diferentes | **erro** |
 
@@ -113,12 +112,13 @@ Uma `spec` repetida substitui a anterior. Para estender uma assinatura formando 
 - `(is? expr T)` (macro do prelúdio sobre `Prelude/matches-type?` e `_type`): teste em
   execução com resultado `Bool`. `T` deve ser **testável**: `Int`, `Float`, `Str`,
   `Symbol`, `List`, `Tuple`, `Map`, símbolo literal, tupla, mapa e lista de tipos
-  testáveis, e função **apenas pela aridade**. `Unknown`, `Never`, uniões, interseções
-  e variáveis de tipo não são testáveis diretamente.
+  testáveis, uniões de membros testáveis, aliases recursivos testáveis e função
+  **apenas pela aridade**. `Unknown`, `Never`, interseções e variáveis de tipo
+  não são testáveis diretamente.
 - `(if (is? x T) a b)`: quando `x` é um identificador, em `a` vale `x : tipo(x) ∧ T` e
   em `b` vale `x : tipo(x) − T`. De `Unknown` não se subtrai nada. Testar a aridade a
-  partir de `Unknown` dá `(-> [Never ...] Unknown)`; a partir de `Dynamic` produz
-  `(& Dynamic (-> [Never ...] Unknown))`, mantendo a chamada gradual verificada.
+  partir de `Unknown` dá `(-> [Never ...] Unknown)`: cada argumento
+  precisaria ter tipo `Never`, que não tem valores.
 - `(panic mensagem) : Never` (função do prelúdio) aceita uma expressão de tipo `Str`.
 - `(absurd x) : Never` (função do prelúdio) exige `x : Never`.
 
@@ -159,9 +159,9 @@ Uma `spec` repetida substitui a anterior. Para estender uma assinatura formando 
 
 ## 7. Erros permitidos em execução
 
-Um programa bem tipado só deve falhar em execução por: divisão por zero; domínio de
+Um programa bem tipado só deve falhar em execução por divisão por zero; domínio de
 operador parcial (por exemplo `(** 2 -1)`); `panic`/`assert`; erro de fronteira na FFI;
-erro de conversão gradual; exceção do código externo; falta de recursos. (A solidez foi
+exceção do código externo; falta de recursos. (A solidez foi
 verificada empiricamente por quatro rodadas de auditoria adversarial e testes de
 regressão, não por prova formal.)
 
@@ -211,29 +211,24 @@ usar FFI sem anotação vem do próprio sistema de tipos (`Unknown`), não de um
 - **Guia de estilo (não é regra):** prefira declarar `spec` + `_ffi` no topo, fora do lugar de
   uso.
 
-## 10. `Unknown` e `Dynamic`
+## 10. `Unknown`
 
-Estado: implementado. Escrever `Any` é erro com sugestão de `Unknown` ou `Dynamic`.
+`Unknown` é o topo. Todo tipo é subtipo dele. Um valor `Unknown` pode ser
+repassado onde se espera `Unknown`, comparado e estreitado com `is?`, `type-case`
+ou `assert`. Usá-lo onde se espera um tipo concreto exige estreitamento.
 
-- `Unknown` é o topo. Todo tipo é subtipo dele. Só pode ser repassado onde se espera
-  `Unknown`, comparado e estreitado (`is?`, `type-case`, `assert`).
-- `Dynamic` é o tipo gradual. Não entra em `subtype?`: usa uma relação separada,
-  `consistente?`, não transitiva (Siek e Taha). `T` entra onde se espera `Dynamic`;
-  `Dynamic` entra onde se espera `T` **com checagem inserida** em execução. Chamar ou operar
-  sobre `Dynamic` é aceito com checagem, e o resultado é `Dynamic`.
-- Estreitar um `Dynamic` produz um tipo estático (exceto ao testar função por aridade, que
-  mantém a interseção gradual `(& Dynamic (-> [Never ...] Unknown))`).
-- `Dynamic` só nasce de anotação explícita. Nunca é introduzido pela inferência.
-- Vale dentro de listas, tuplas, mapas e funções; funções convertidas recebem invólucro.
-- A checagem reutiliza o mecanismo de fronteira da §6. Falha é um erro de conversão que cita
-  a linha, o tipo esperado e o valor, e entra na lista da §7.
+Anotações com `Any` ou `Dynamic` são erros de compilação. O diagnóstico indica
+`Unknown`. Sem `spec`, a FFI retorna `Unknown`. A forma `_ffi` com `spec`
+continua aplicando o contrato da fronteira em execução (§6).
+
+Uma possibilidade futura, ainda sem implementação, é a chamada por símbolos
+`(call :Module :fn args...)`.
 
 ## 11. Núcleo mínimo
 
 Estado: implementado.
 
 - `panic`, `absurd` e `macro-error` são funções do prelúdio. `absurd` recebe `Never`.
-  Uma conversão implícita a partir de `Dynamic` não prova que um argumento é `Never`.
 - `is?` é uma macro sobre um predicado do prelúdio (`Prelude/matches-type?`) implementado
   via `_unsafe_ffi`. A assinatura confiada `(Narrows 0 1)` identifica o argumento que será
   estreitado e o argumento que contém o tipo. Só o `Prelude` embutido pode declarar essa
@@ -242,10 +237,6 @@ Estado: implementado.
 - FFI verificada (`_ffi`) instala diretamente a fronteira sobre a função externa. A assinatura declarada é metadado
   dessa função externa, inclusive em sobrecargas. O adaptador de fronteira trata callbacks
   no ABI nativo.
-- Conversões graduais geram `let`, testes (`Prelude/matches-type?` + `_type`), `panic` e
-  invólucros `fn`, sem formas especiais `_cast` ou `_ffi_boundary`. Quando a assinatura do
-  callable original só é conhecida em execução, o invólucro também confere o contrato
-  observado antes da chamada. Erros de conversão incluem linha, tipo esperado e valor recebido.
 - Corpos de macro passam pelo verificador comum, com nomes resolvidos no escopo
   da definição. A expansão valida o valor retornado como AST.
 
@@ -268,4 +259,4 @@ Estado: implementado.
 - `def-type` é recursivo por padrão (e.g., `(def-type IntList (U :nil {:head Int :tail IntList}))`); a definição anterior permanece acessível apenas via `(Type/prev Nome)` (ou alias `prev`).
 - Toda autorreferência deve ser **contrativa** (sob mapa, tupla, `List` ou `->`); `(def-type T T)` e `(def-type T (U T Str))` são erro. Aliases genéricos recursivos só podem referenciar a si mesmos com os mesmos parâmetros.
 - `is?` e `type-case` aceitam uniões quando todos os membros são testáveis, e desdobram tipos recursivos sob demanda em execução e na fronteira FFI.
-- Limites documentados: não há recursão mútua entre `def-type`; tipos sem valor finito (como `{:next T}`) são aceitos; não há casts de `Dynamic` para tipos recursivos contendo `->`; fechamentos (closures) mantêm o vínculo visto no momento da definição.
+- Limites documentados: não há recursão mútua entre `def-type`; tipos sem valor finito (como `{:next T}`) são aceitos; fechamentos (closures) mantêm o vínculo visto no momento da definição.

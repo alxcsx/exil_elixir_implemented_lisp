@@ -1,0 +1,3 @@
+;; Erro esperado: use Unknown e estreite o valor antes de operar sobre ele.
+(spec value Dynamic)
+(def value 1)

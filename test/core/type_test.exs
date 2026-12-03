@@ -147,7 +147,7 @@ defmodule Core.TypeTest do
       assert Type.subtype?(inter_prim, :Str)
     end
 
-    test "subtipagem, consistência e inferência com tipos recursivos" do
+    test "subtipagem e inferência com tipos recursivos" do
       k1 = {:IntList, 1}
       int_list = {:Rec, k1, {:Union, [{:Symbol, nil}, {:Tuple, [:Int, {:Self, k1}]}]}}
 

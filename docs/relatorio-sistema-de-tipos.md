@@ -1,6 +1,6 @@
 # Exil: sistema de tipos e compilação — diagnóstico, opções e recomendações
 
-> **Nota histórica:** este documento registra o diagnóstico inicial do sistema de tipos (03/12/2026), antes das mudanças especificadas em [`docs/especificacao.md`](especificacao.md). Os defeitos listados na seção 2 e a separação `Unknown`/`Dynamic` da seção 3 foram implementados no repositório; apenas o backend Erlang Abstract Format ficou fora deste ciclo. Para o guia atualizado de uso e limitações conhecidas, consulte [`docs/sistema-de-tipos.md`](sistema-de-tipos.md).
+> **Nota histórica.** Este documento registra o diagnóstico inicial de 03/12/2026 e suas propostas. O compilador atual usa `Unknown` com estreitamento explícito e gera Erlang Abstract Format. As regras vigentes estão na [especificação](especificacao.md) e no [guia](sistema-de-tipos.md).
 
 Data: 03/12/2026. Contexto: protótipo para uma palestra; mudanças incompatíveis são bem-vindas.
 

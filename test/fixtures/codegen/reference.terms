@@ -47,8 +47,8 @@
  {error,<<"{ROOT}/samples/errors/forward_function_before_definition.exl: even? depende de odd?, que ainda não foi definido, na linha 5"/utf8>>}}.
 {<<"samples/errors/generic_constraint_error.exl">>,
  {error,<<"{ROOT}/samples/errors/generic_constraint_error.exl: argumento de compare tem tipo Str, esperado A na linha 11">>}}.
-{<<"samples/errors/gradual_conversion.exl">>,
- {error,<<"{ROOT}/samples/errors/gradual_conversion.exl: argumento de / tem tipo Unknown, esperado Int na linha 4"/utf8>>}}.
+{<<"samples/errors/unknown_without_narrowing.exl">>,
+ {error,<<"{ROOT}/samples/errors/unknown_without_narrowing.exl: argumento de / tem tipo Unknown, esperado Int na linha 4"/utf8>>}}.
 {<<"samples/errors/incomplete_type_case.exl">>,
  {error,<<"{ROOT}/samples/errors/incomplete_type_case.exl: argumento de absurd: esperado Never; tipos restantes: Str na linha 3 (na expansão de type-case)"/utf8>>}}.
 {<<"samples/errors/is_untestable_type.exl">>,
@@ -77,7 +77,7 @@
 {<<"samples/ffi_in_macro.exl">>,{ok,[5]}}.
 {<<"samples/functions.exl">>,{ok,[{15,14,15,16,{1,[2,3,4,5]}}]}}.
 {<<"samples/generics.exl">>,{ok,[{42,<<"oi">>,1}]}}.
-{<<"samples/gradual.exl">>,{ok,[{5,7,11,7}]}}.
+{<<"samples/unknown_narrowing.exl">>,{ok,[{5,7}]}}.
 {<<"samples/higher_order.exl">>,{ok,[2]}}.
 {<<"samples/macro_errors.exl">>,{ok,"*"}}.
 {<<"samples/macro_inspection.exl">>,{ok,[{9,4}]}}.
@@ -110,3 +110,5 @@
 {<<"test/fixtures/codegen/tail_recursion.exls">>,{ok,[150000]}}.
 {<<"test/fixtures/codegen/variadic.exls">>,
  {error,<<"{ROOT}/test/fixtures/codegen/variadic.exls: argumento de invoke tem tipo (-> [A (List B)] [A (List B)]), esperado (-> [A] B) para o parâmetro f na linha 3"/utf8>>}}.
+
+{<<"samples/errors/removed_dynamic.exl">>,{error,<<"Dynamic foi removido; use Unknown na linha 2">>}}.

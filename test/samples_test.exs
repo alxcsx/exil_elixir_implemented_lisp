@@ -22,7 +22,8 @@ defmodule SamplesTest do
     "unsafe_ffi_without_type.exl" => "argumento de + tem tipo Unknown",
     "ffi_unknown_without_narrowing.exl" => "argumento de + tem tipo Unknown",
     "removed_any.exl" => "Any foi removido; use Unknown",
-    "gradual_conversion.exl" => "argumento de / tem tipo Unknown, esperado Int",
+    "removed_dynamic.exl" => "Dynamic foi removido; use Unknown",
+    "unknown_without_narrowing.exl" => "argumento de / tem tipo Unknown, esperado Int",
     "forward_function_before_definition.exl" =>
       "even? depende de odd?, que ainda não foi definido, na linha 5",
     "generic_constraint_error.exl" => "argumento de compare",

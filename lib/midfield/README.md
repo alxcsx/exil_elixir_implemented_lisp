@@ -15,7 +15,7 @@ flowchart TD
 | [`modules/`](modules/README.md) | Identifica módulos, descobre dependências e monta o plano. |
 | [`macros/`](macros/README.md) | Registra e executa macros, expandindo chamadas. |
 | [`desugar/`](desugar/README.md) | Normaliza a representação de parâmetros variádicos. |
-| [`check/`](check/README.md) | Resolve vínculos, infere tipos e insere checagens graduais. |
+| [`check/`](check/README.md) | Resolve vínculos, infere tipos e aplica estreitamento. |
 | [`constants/`](constants/README.md) | Vocabulário e valores compartilhados pelas fases. |
 | [`diagnostics/`](diagnostics/README.md) | Formata erros com os dados disponíveis da fonte. |
 

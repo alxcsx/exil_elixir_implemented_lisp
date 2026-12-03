@@ -512,7 +512,7 @@
   <h2>Reticulado de tipos: Unknown no topo, Never no fundo</h2>
   <div class="body-grow">
     <div class="split">
-      <svg class="diagram" viewBox="0 0 460 300" aria-label="Reticulado de tipos com Num entre Unknown e Int/Float">
+      <svg class="diagram" viewBox="0 0 350 300" aria-label="Reticulado de tipos com Num entre Unknown e Int/Float">
         <!-- Unknown to Num, Str, Fn -->
         <line x1="185" y1="48" x2="96" y2="98" stroke="#4B275F" stroke-width="2"/>
         <line x1="185" y1="48" x2="215" y2="170" stroke="#4B275F" stroke-width="2"/>
@@ -527,10 +527,6 @@
         <line x1="138" y1="204" x2="185" y2="254" stroke="#4B275F" stroke-width="2"/>
         <line x1="215" y1="204" x2="185" y2="254" stroke="#4B275F" stroke-width="2"/>
         <line x1="295" y1="204" x2="185" y2="254" stroke="#4B275F" stroke-width="2"/>
-
-        <!-- Dynamic consistency -->
-        <line x1="395" y1="168" x2="328" y2="184" stroke="#6E4A7E" stroke-width="2" stroke-dasharray="5 4"/>
-        <line x1="395" y1="168" x2="248" y2="184" stroke="#6E4A7E" stroke-width="2" stroke-dasharray="5 4"/>
 
         <!-- Nodes -->
         <rect x="130" y="14" width="110" height="34" rx="6" fill="#4B275F"/>
@@ -551,15 +547,11 @@
         <rect x="130" y="254" width="110" height="34" rx="6" fill="#141118"/>
         <text x="185" y="276" text-anchor="middle" fill="#B39DDB" font-size="14" font-weight="700">Never (∅)</text>
 
-        <rect x="350" y="138" width="96" height="34" rx="6" fill="#FFFFFF" stroke="#6E4A7E" stroke-width="2" stroke-dasharray="4 3"/>
-        <text x="398" y="160" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">Dynamic</text>
-        <text x="398" y="194" text-anchor="middle" fill="#6E4A7E" font-size="12">consistência (~)</text>
       </svg>
       <ul>
         <li><strong>Unknown</strong> é o topo: todo tipo é subtipo dele; exige estreitamento para operar.</li>
         <li><strong>Num</strong> = <code>(U Int Float)</code> é supertipo de <code>Int</code> e <code>Float</code>.</li>
         <li><strong>Never</strong> é o fundo (∅): <code>Never &lt;: T</code> para todo <code>T</code>.</li>
-        <li><strong>Dynamic</strong> fica fora de <code>subtype?</code>: usa consistência gradual.</li>
       </ul>
     </div>
   </div>
@@ -651,12 +643,12 @@
       <tr><td><code>(-&gt; [A] B)</code></td><td>argumento <code>&lt;: A</code>; resultado <code>B</code></td></tr>
       <tr><td>união de funções</td><td>argumento serve a <strong>todas</strong>; resultado une os retornos</td></tr>
       <tr><td>interseção (sobrecarga)</td><td>primeiro membro que aceita (ou combinações de união)</td></tr>
-      <tr><td><code>Never</code> / <code>Dynamic</code></td><td><code>Never</code> dá <code>Never</code>; <code>Dynamic</code> checa em execução</td></tr>
+      <tr><td><code>Never</code></td><td>resultado <code>Never</code></td></tr>
       <tr><td><code>Unknown</code> ou não-função</td><td>erro estático</td></tr>
     </table>
     <pre class="code err" data-lang="error">valor do tipo Unknown não pode ser chamado</pre>
   </div>
-  <aside class="speaker">Any foi eliminado. Chamar Unknown é erro estático; chamar Dynamic insere verificação de aridade e assinatura em execução.</aside>
+  <aside class="speaker">Um teste de aridade sobre Unknown produz parâmetros Never. A forma futura (call :Module :fn args...) ainda não foi implementada.</aside>
 </section>
 
 <!-- 9. SOBRECARGA -->
@@ -820,43 +812,36 @@ tipos restantes: Str (na expansão de type-case)</pre>
   <aside class="speaker">A exaustividade de type-case decorre diretamente de subtract e de absurd exigir Never.</aside>
 </section>
 
-<!-- 13. UNKNOWN VS DYNAMIC -->
-<section id="gradual" class="slide">
-  <p class="kicker">Tipagem Gradual</p>
-  <h2>Unknown vs Dynamic (consistência não é transitiva)</h2>
+<!-- 13. ESTREITAMENTO DE UNKNOWN -->
+<section id="unknown" class="slide">
+  <p class="kicker">Estreitamento</p>
+  <h2>Como usar um valor Unknown</h2>
   <div class="body-grow">
     <div class="split">
-      <svg class="diagram" viewBox="0 0 410 230" aria-label="Não transitividade da consistência gradual">
-        <rect x="16" y="30" width="88" height="40" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-        <text x="60" y="55" text-anchor="middle" font-size="15" font-weight="700">Int</text>
-
-        <rect x="156" y="30" width="104" height="40" rx="6" fill="#4B275F"/>
-        <text x="208" y="55" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">Dynamic</text>
-
-        <rect x="312" y="30" width="82" height="40" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-        <text x="353" y="55" text-anchor="middle" font-size="15" font-weight="700">Str</text>
-
-        <line x1="104" y1="50" x2="154" y2="50" stroke="#4B275F" stroke-width="2.5"/>
-        <text x="129" y="40" text-anchor="middle" fill="#4B275F" font-size="16" font-weight="700">~</text>
-
-        <line x1="260" y1="50" x2="310" y2="50" stroke="#4B275F" stroke-width="2.5"/>
-        <text x="285" y="40" text-anchor="middle" fill="#4B275F" font-size="16" font-weight="700">~</text>
-
-        <path d="M60,74 Q208,144 353,74" fill="none" stroke="#6E4A7E" stroke-width="2" stroke-dasharray="5 4"/>
-        <text x="208" y="134" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">Int ≁ Str (não transitiva)</text>
-
-        <rect x="32" y="162" width="350" height="54" rx="6" fill="rgba(75,39,95,0.08)" stroke="#6E4A7E"/>
-        <text x="207" y="184" text-anchor="middle" fill="#4B275F" font-size="13" font-weight="700">Dynamic → T insere checagem (if + is? + panic)</text>
-        <text x="207" y="204" text-anchor="middle" fill="#141118" font-size="12">Unknown → T é rejeitado estaticamente</text>
+      <svg class="diagram" viewBox="0 0 410 208" aria-label="is? divide em um ramo Int e outro ainda Unknown">
+        <rect x="144" y="10" width="122" height="40" rx="6" fill="#4B275F"/>
+        <text x="205" y="35" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">x : Unknown</text>
+        <line x1="205" y1="50" x2="205" y2="72" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+        <rect x="135" y="76" width="140" height="42" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+        <text x="205" y="103" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">(is? x Int)</text>
+        <path d="M165,118 L100,156 M245,118 L310,156" fill="none" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+        <text x="112" y="132" text-anchor="end" fill="#141118" font-size="13">verdadeiro</text>
+        <text x="296" y="132" fill="#141118" font-size="13">falso</text>
+        <rect x="42" y="160" width="116" height="36" rx="6" fill="#B39DDB"/>
+        <text x="100" y="183" text-anchor="middle" fill="#141118" font-size="14" font-weight="700">x : Int</text>
+        <rect x="247" y="160" width="126" height="36" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+        <text x="310" y="183" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">x : Unknown</text>
       </svg>
-      <pre class="code" data-lang="exil">(spec u Unknown) (def u 1)
-(+ u 1)   ; erro estático: Unknown
-
-(spec x Dynamic) (def x "txt")
-(+ x 1)   ; erro de conversão em execução</pre>
+      <pre class="code" data-lang="exil">(spec x Unknown)
+(def x 41)
+(if (is? x Int)
+  (+ x 1)
+  0)
+; =&gt; 42</pre>
     </div>
+    <p class="note"><code>(+ x 1)</code> fora do ramo <code>Int</code> é rejeitado. Anotar com <code>Any</code> ou <code>Dynamic</code> também é erro.</p>
   </div>
-  <aside class="speaker">Dynamic segue Siek e Taha: só nasce de anotação explícita, nunca da inferência, e gera conversões verificadas na AST.</aside>
+  <aside class="speaker">Quando o tipo é Unknown, o ramo falso mantém Unknown. Para tratar vários tipos, use type-case com else.</aside>
 </section>
 
 <!-- 14. FRONTEIRA FFI -->
@@ -983,7 +968,7 @@ tipos restantes: Str (na expansão de type-case)</pre>
       <li>dividir por zero</li>
       <li>sair do domínio de um operador parcial, como <code>(** 2 -1)</code></li>
       <li>chamar <code>panic</code> ou falhar em um <code>assert</code></li>
-      <li>falhar em erro de fronteira da FFI ou erro de conversão de <code>Dynamic</code></li>
+      <li>falhar em erro de fronteira da FFI</li>
       <li>receber exceção externa ou efeitos de <code>spec</code> falsa em <code>_unsafe_ffi</code></li>
       <li>esgotar recursos</li>
     </ul>
@@ -1096,7 +1081,7 @@ int f(V v) {
         <ul style="font-size:0.95rem;line-height:1.45;">
           <li>Contratividade obrigatória (sob mapa, tupla, <code>List</code> ou <code>-&gt;</code>); subtipagem coindutiva.</li>
           <li><code>is?</code> e <code>type-case</code> desdobram em execução até a profundidade do valor.</li>
-          <li><strong>Limites:</strong> sem recursão mútua; tipos sem valor finito aceitos; sem cast de <code>Dynamic</code> para recursivo com <code>-&gt;</code>; closures mantêm o vínculo da definição.</li>
+          <li><strong>Limites:</strong> sem recursão mútua; tipos sem valor finito aceitos; closures mantêm o vínculo da definição.</li>
         </ul>
       </div>
     </div>
@@ -1177,7 +1162,7 @@ a[0] = 1; // ArrayStoreException</pre>
       <li><a href="https://gleam.run/documentation/externals/">Gleam: funções externas</a></li>
       <li><a href="https://www.erlang.org/doc/apps/compiler/compile.html">Erlang: módulo compile (Abstract Format)</a></li>
       <li>Frisch, Castagna e Benzaken, <em>Semantic Subtyping</em> (citado de memória; conferir)</li>
-      <li>Parreaux, <em>Simple-sub</em>, ICFP 2020; Siek e Taha, <em>Gradual Typing</em> (citados de memória; conferir)</li>
+      <li>Parreaux, <em>Simple-sub</em>, ICFP 2020 (citado de memória; conferir)</li>
     </ul>
     <p class="note">O relatório em <code>docs/relatorio-sistema-de-tipos.md</code> distingue fontes lidas de referências citadas de memória.</p>
   </div>
@@ -1242,14 +1227,14 @@ a[0] = 1; // ArrayStoreException</pre>
     var lang = pre.getAttribute('data-lang') || 'exil';
     var src = pre.textContent;
     if (lang === 'error') {
-      pre.innerHTML = esc(src).replace(/\b(erro[^:\n]*|definição[^:\n]*|argumento[^:\n]*|valor[^:\n]*|tipos restantes|Never|Unknown|Dynamic|Int|Float|Str)\b/g, function (m) {
+      pre.innerHTML = esc(src).replace(/\b(erro[^:\n]*|definição[^:\n]*|argumento[^:\n]*|valor[^:\n]*|tipos restantes|Never|Unknown|Int|Float|Str)\b/g, function (m) {
         return '<span class="tok-err">' + m + '</span>';
       });
       return;
     }
     var re;
     if (lang === 'exil') {
-      re = /(;[^\n]*)|("(?:[^"\\]|\\.)*")|(:[A-Za-z0-9_?!+\-*\/<>=&]+)|(\b(?:def-module|def-type|def-macro|def|defn|spec|forall|fn|let|if|is\?|type-case|case|assert|panic|absurd|quote|unquote|_ffi|_unsafe_ffi|_type|import)\b)|(\b(?:Unknown|Dynamic|Never|Int|Float|Str|Symbol|Bool|Num|List|Tuple|Map|Fn|U|Narrows)\b)|(\b-?\d+(?:\.\d+)?\b)/g;
+      re = /(;[^\n]*)|("(?:[^"\\]|\\.)*")|(:[A-Za-z0-9_?!+\-*\/<>=&]+)|(\b(?:def-module|def-type|def-macro|def|defn|spec|forall|fn|let|if|is\?|type-case|case|assert|panic|absurd|quote|unquote|_ffi|_unsafe_ffi|_type|import)\b)|(\b(?:Unknown|Never|Int|Float|Str|Symbol|Bool|Num|List|Tuple|Map|Fn|U|Narrows)\b)|(\b-?\d+(?:\.\d+)?\b)/g;
     } else if (lang === 'erlang') {
       re = /(%[^\n]*)|('(?:[^'\\]|\\.)*')|(\b(?:attribute|module|export|function|clause|call|remote|atom|var|tuple|map|cons|nil|integer)\b)|(\b\d+\b)/g;
     } else if (lang === 'haskell') {

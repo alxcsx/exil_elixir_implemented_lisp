@@ -2,15 +2,15 @@
 
 Este guia descreve o sistema de tipos atual do **Exil** com exemplos executáveis e saídas reais obtidas com `./exil` (gerado via `MIX_OS_CONCURRENCY_LOCK=0 mix escript.build`).
 
-Para a especificação técnica (§1–§12), consulte [`docs/especificacao.md`](especificacao.md). Para o diagnóstico histórico que motivou a revisão, veja [`docs/relatorio-sistema-de-tipos.md`](relatorio-sistema-de-tipos.md).
+Para a especificação técnica (§1–§13), consulte [`docs/especificacao.md`](especificacao.md). Para o diagnóstico histórico que motivou a revisão, veja [`docs/relatorio-sistema-de-tipos.md`](relatorio-sistema-de-tipos.md).
 
 ---
 
 ## 1. Visão geral e tipos básicos
 
-Exil possui tipagem estática estrutural verificada antes da execução, com tipagem gradual explícita (`Dynamic`):
+Exil verifica a tipagem estática estrutural antes da execução.
 
-- **Primitivos:** `Int`, `Float`, `Str`, `Symbol`, `Unknown` (topo), `Dynamic` (gradual) e `Never` (fundo).
+- **Primitivos:** `Int`, `Float`, `Str`, `Symbol`, `Unknown` (topo) e `Never` (fundo).
 - **Símbolos literais:** `:true`, `:false`, `:ok`, etc. No prelúdio, `Bool` é `(U :true :false)` e `Num` é `(U Int Float)`. Os operadores `/` e `**` aceitam somente `Int`.
 - **Coleções e estruturas:** `(List T)`, `[T1 T2 ...]`, `{:chave Tipo ...}` (subtipagem estrutural por largura: campos extras são aceitos).
 - **Combinadores:** união `(U T1 T2 ...)`, interseção `(& T1 T2 ...)` e aliases/tipos parametrizados com `def-type` e `forall`.
@@ -39,62 +39,46 @@ Compiler Error: ".../samples/errors/structural_type_mismatch.exl: argumento de g
 
 ---
 
-## 2. `Unknown` vs `Dynamic` (e remoção de `Any`)
+## 2. Estreitamento de `Unknown`
 
-O antigo tipo `Any` acumulava dois papéis incompatíveis: topo da hierarquia e escape sem checagem. Ele foi **removido** e substituído por dois tipos distintos:
+Todo tipo é subtipo de `Unknown`. Para usar um valor `Unknown` onde se espera um
+tipo concreto, estreite-o com `is?`, `type-case` ou `assert`. A FFI sem `spec`
+retorna `Unknown`.
 
-| Operação | `Unknown` (topo estático) | `Dynamic` (gradual) |
-|---|---|---|
-| Passar `T` onde se espera ele | sempre aceito | sempre aceito |
-| Passá-lo onde se espera `T` | **erro**; exige estreitamento | aceito com **checagem inserida** em execução |
-| Chamar como função / somar | **erro**; exige estreitamento | aceito com checagem; resultado conforme a assinatura |
-| Estreitar com `is?` / `type-case` | produz tipo estático | produz tipo estático (em função por aridade, mantém interseção gradual) |
-| Como surge | anotação, FFI sem `spec`, `==`, `type-of` | **apenas** anotação explícita (nunca inferido) |
-
-`Dynamic` não participa de `subtype?`: usa a relação separada de **consistência** (não transitiva).
-
-Exemplo executável ([`samples/gradual.exl`](../samples/gradual.exl)):
+Exemplo executável ([`samples/unknown_narrowing.exl`](../samples/unknown_narrowing.exl)):
 
 ```lisp
-;; Unknown exige um teste; Dynamic autoriza conversões verificadas.
-(spec external Unknown)
+;; Estreita a saída de uma FFI sem spec e um valor anotado como Unknown.
 (def external ((_ffi :erlang :byte_size 1) "Exil"))
 
-(spec value Dynamic)
+(spec value Unknown)
 (def value 6)
 
-(spec increment (-> [Int] Int))
-(def increment (fn [n] (+ n 1)))
-
-(spec function Dynamic)
-(def function increment)
-
-[(type-case external (case Int n (increment n)) (else 0))
- (increment value)
- (function 10)
+[(type-case external (case Int n (+ n 1)) (else 0))
  (if (is? value Int) (+ value 1) 0)]
-;; => {5, 7, 11, 7}
+ ;; => {5, 7}
 ```
 
-### Erros reais
-
-**Uso de `Any` removido** ([`samples/errors/removed_any.exl`](../samples/errors/removed_any.exl)):
+`Any` e `Dynamic` foram removidos. As amostras
+[`removed_any.exl`](../samples/errors/removed_any.exl) e
+[`removed_dynamic.exl`](../samples/errors/removed_dynamic.exl) falham ao compilar.
 
 ```text
-Compiler Error: "Any foi removido; use Unknown ou Dynamic na linha 2"
+Compiler Error: "Any foi removido; use Unknown na linha 2"
+Compiler Error: "Dynamic foi removido; use Unknown na linha 2"
 ```
 
-**Chamar `Unknown` sem estreitar** ([`samples/errors/calling_unknown.exl`](../samples/errors/calling_unknown.exl)):
+A [divisão sem estreitamento](../samples/errors/unknown_without_narrowing.exl) e a
+[chamada de um valor Unknown](../samples/errors/calling_unknown.exl) também são
+rejeitadas na compilação.
 
 ```text
+Compiler Error: ".../samples/errors/unknown_without_narrowing.exl: argumento de / tem tipo Unknown, esperado Int na linha 4"
 Compiler Error: ".../samples/errors/calling_unknown.exl: valor do tipo Unknown não pode ser chamado na linha 4"
 ```
 
-**Falha de conversão gradual em execução** ([`samples/errors/gradual_conversion.exl`](../samples/errors/gradual_conversion.exl)):
-
-```text
-Compiler Error: "erro de conversão na linha 4: esperado Int, recebido \"abc\""
-```
+Uma opção futura para chamar por símbolos é `(call :Module :fn args...)`.
+A forma ainda não foi implementada.
 
 ---
 
@@ -135,7 +119,7 @@ Compiler Error: ".../ho_mismatch.exl: argumento de compose tem tipo (-> [A] Str)
 ### `Never`, `panic`, `absurd` e recursão
 
 - `Never` é o tipo vazio (`Never <: T` para todo `T`; `(U)` equivale a `Never`; `(U Never T) = T`).
-- `(panic msg)` (função do prelúdio, `Str -> Never`) interrompe a execução; `(absurd expr)` (`Never -> Never`) exige prova estática de que `expr` é `Never` (uma conversão implícita de `Dynamic` não satisfaz `absurd`).
+- `(panic msg)` (função do prelúdio, `Str -> Never`) interrompe a execução; `(absurd expr)` (`Never -> Never`) exige prova estática de que `expr` é `Never`.
 - Recursão sem `spec` infere o retorno por restrições e rejeita definições cujo corpo viola os usos recursivos.
 - Recursão mútua no mesmo módulo funciona com `spec` explícita em ambas as funções, desde que nenhuma expressão de topo invoque uma função antes que as definições das quais ela depende existam.
 
@@ -246,14 +230,12 @@ Compiler Error: ".../unsolved_non_covariant.exl: variável de tipo sem solução
 
 ---
 
-## 5. Estreitamento em vez de *casts*: `is?`, `_type`, `Narrows`, `assert` e `type-case`
-
-Exil não possui forma especial `_cast`. Tanto o estreitamento explícito quanto as conversões graduais de `Dynamic` usam o mesmo mecanismo de teste em execução:
+## 5. Estreitamento com `is?`, `_type`, `Narrows`, `assert` e `type-case`
 
 - `is?` é uma macro do prelúdio que expande para `(Prelude/matches-type? valor (_type T))`.
 - `_type` é a forma de compilação que resolve aliases/tipos compostos no escopo do chamador e produz o descritor de tipo.
 - `Prelude/matches-type?` possui a assinatura confiada `(-> [Unknown Unknown] (Narrows 0 1))`: o verificador sabe que, se o resultado for verdadeiro, o argumento `0` tem o tipo descrito no argumento `1` (e, no ramo falso, o tipo é subtraído). **Apenas o `Prelude` embutido pode declarar `Narrows`.**
-- Tipos testáveis em `is?`: `Int`, `Float`, `Str`, `Symbol`, `List`, `Tuple`, `Map`, símbolo literal, listas/tuplas/mapas de tipos testáveis e funções (testadas apenas pela aridade). `Unknown`, `Never`, uniões, interseções e variáveis de tipo não são testáveis diretamente.
+- Tipos testáveis em `is?`: `Int`, `Float`, `Str`, `Symbol`, `List`, `Tuple`, `Map`, símbolo literal, listas, tuplas, mapas e uniões de tipos testáveis, aliases recursivos testáveis e funções. Em funções, o teste só observa a aridade. A partir de `Unknown` ele produz `(-> [Never ...] Unknown)`, sem habilitar a passagem de argumentos. `Unknown`, `Never`, interseções e variáveis de tipo não são testáveis diretamente.
 - `(assert cond msg)` expande para `if` + `panic` e estreita o identificador nas expressões seguintes.
 - `(type-case valor (case T nome corpo...) ...)` expande para `if` + `is?` + `let`. Aceita um ramo final `(else corpo...)`; sem `else`, termina em `absurd` exigindo exaustividade estática.
 
@@ -369,14 +351,13 @@ Para reduzir formas especiais no compilador e no runtime, grande parte dos recur
 | `fn`, `let`, `def` | Núcleo | Criam escopos, fechamentos, restrições, generalização e recursão. |
 | `spec`, `def-type`, `forall`, `->`, `U`, `&` | Compilação | Elaboram anotações, aliases, limites e sobrecargas antes da execução. |
 | `_type` | Compilação | Resolve a sintaxe de tipo no escopo do chamador em um descritor para `matches-type?`. |
-| `<:` | Compilação | Resolve tipos/valores e dobra comparações estáticas (com fallback dinâmico quando necessário). |
+| `<:` | Compilação | Resolve tipos/valores e dobra comparações estáticas (com avaliação em execução quando necessário). |
 | `def-module`, `import` | Compilação | Organizam módulos e dependências. |
 | `def-macro`, `quote`, `unquote`, `unquote-splicing` | Expansão | Manipulam sintaxe não avaliada; corpos de macro são verificados pelo `TypeChecker`. |
 | `panic`, `absurd`, `macro-error` | `Prelude` (funções) | `panic : Str -> Never` via `_unsafe_ffi`; `absurd : Never -> Never`; `macro-error` é alias de `panic`. |
 | `is?` | `Prelude` (macro) | Expande para `Prelude/matches-type?` (com assinatura confiada `(Narrows 0 1)`) + `_type`. |
 | `_ffi` | Núcleo | Verifica a fronteira FFI conforme a assinatura. |
 | `assert`, `type-case`, `instance-of?`, `defn` | `Prelude` (macros) | Compostas sobre `if`, `is?`, `let`, `panic` e `absurd`. |
-| `_cast`, `_ffi_boundary`, `typecase` | Removidas | Conversões graduais geram `let`, `if`, `matches-type?`, `panic` e `fn` comuns. |
 
 ---
 
@@ -386,7 +367,7 @@ O CLI e o REPL permitem inspecionar o código expandido **sem executar** as expr
 
 - `--expand-1`: expande apenas um nível de macro.
 - `--expand`: expande todas as macros completamente.
-- `--expand --typed`: executa também o `TypeChecker` e exibe o código após a inserção das checagens graduais de `Dynamic` (note que a saída de `--typed` **omite as linhas `spec`**, mostrando apenas as formas executáveis resultantes).
+- `--expand --typed`: executa também o `TypeChecker` e exibe as formas executáveis após a verificação, omitindo `spec`.
 - No REPL (`./exil --repl`): `:expand-1 <expr>` e `:expand <expr>` usam o ambiente atual.
 
 Exemplos reais verificados com `./exil`:
@@ -398,18 +379,9 @@ $ ./exil --expand-1 -e '(def-macro checked [x] (quote (assert (is? (unquote x) I
 $ ./exil --expand -e '(def-macro checked [x] (quote (assert (is? (unquote x) Int) "esperava Int"))) (checked 8)'
 (if (Prelude/matches-type? 8 (_type Int)) :true (panic "esperava Int"))
 
-$ ./exil --expand --typed -e '(spec input Dynamic) (def input 8) (/ input 2)'
+$ ./exil --expand --typed -e '(spec input Unknown) (def input 8) (if (is? input Int) (/ input 2) 0)'
 (def input 8)
-(/
-  (let [__generated_1 input]
-    (if (Prelude/matches-type? __generated_1 (_type Int))
-      __generated_1
-      (Prelude/panic
-        ((_unsafe_ffi :Elixir.Backend.Runtime :conversion_message 3)
-          __generated_1
-          (_type Int)
-          1))))
-  2)
+(if (Prelude/matches-type? input (_type Int)) (/ input 2) 0)
 ```
 
 Também há demonstração completa em [`samples/macro_inspection.exl`](../samples/macro_inspection.exl).
@@ -452,7 +424,6 @@ Mesmo em um programa bem tipado, podem ocorrer em tempo de execução:
 - domínio de operadores parciais (como `(** 2 -1)`);
 - chamadas a `panic` ou falha de `assert`;
 - erro de fronteira na FFI (`_ffi`) ou quebra de contrato em `_unsafe_ffi`;
-- erro de conversão gradual (`Dynamic`);
 - exceções lançadas pelo código Elixir/Erlang externo;
 - falta de recursos do ambiente.
 
@@ -466,6 +437,6 @@ Mesmo em um programa bem tipado, podem ocorrer em tempo de execução:
 - **Callbacks FFI até aridade 254:** a conversão para funções nativas da BEAM cobre aridades `0..254`; aridade `255` não é suportada.
 - **Retorno genérico em `_ffi`:** verificado apenas contra o limite da variável de tipo (não prova identidade com o tipo concreto recebido nos argumentos).
 - **Estreitamento em `is?`/`assert`:** atua apenas sobre identificadores simples (não expressões compostas) e aceita tipos testáveis (incluindo tipos recursivos e uniões cujos membros sejam todos testáveis; rejeita `Unknown`, `Never`, interseções ou variáveis de tipo diretamente).
-- **Tipos recursivos:** `def-type` é recursivo por padrão com checagem de contratividade (autorreferência sob mapa, tupla, `List` ou `->`) e subtipagem coindutiva; não há recursão mútua entre `def-type`, tipos sem valor finito (como `{:next T}`) são aceitos, não há casts de `Dynamic` para tipos recursivos contendo `->`, e fechamentos mantêm o vínculo visto na definição (sombreamento posicional com `Type/prev`/`prev`).
+- **Tipos recursivos:** `def-type` é recursivo por padrão com checagem de contratividade (autorreferência sob mapa, tupla, `List` ou `->`) e subtipagem coindutiva; não há recursão mútua entre `def-type`, tipos sem valor finito (como `{:next T}`) são aceitos, e fechamentos mantêm o vínculo visto na definição (sombreamento posicional com `Type/prev`/`prev`).
 - **Interseção de funções com aridade > 1:** subtipagem usa a regra conservadora (algum membro sozinho precisa ser subtipo).
 - **Polimorfismo de posto 1:** `forall` só é aceito no topo da assinatura.

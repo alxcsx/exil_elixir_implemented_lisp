@@ -11,7 +11,7 @@ Projeto desenvolvido na disciplina de Compiladores do Centro de Informática (CI
 ## Recursos
 
 - **Básico:** inteiros, decimais, strings, operadores aritméticos e de comparação, `not`, `if` e `let`. `/` e `**` aceitam apenas `Int`.
-- **Tipos:** `def-type` com aliases, `Unknown` (topo), `Dynamic` (tipagem gradual verificada), `Never` (fundo), uniões (`U`), tipos estruturais de mapa, interseções (`&`) e tipos parametrizados.
+- **Tipos:** `def-type` com aliases, `Unknown` (topo), `Never` (fundo), uniões (`U`), tipos estruturais de mapa, interseções (`&`) e tipos parametrizados.
 - **Assinaturas e inferência:** `spec` com genéricos limitados (`forall`), sobrecarga via `&` ou múltiplas `spec`, inferência de funções de ordem superior baseada em restrições (`Core.Infer`), recursão mútua com `spec` e listas tipadas.
 - **Subtipagem e estreitamento:** operador `<:`, predicado `is?` (sobre `Prelude/matches-type?`, `_type` e `Narrows`), `assert`, `type-case` (exaustivo ou com `else`), `panic`, `absurd` e `instance-of?`.
 - **Funções** (`fn`, `defn`), **recursão**, **macros** (com verificação de tipos no corpo, rastreamento de linha na expansão, `macro-error` e inspeção via `--expand`), **módulos** (`def-module`, `import`) e **FFI** com Elixir/Erlang (`_ffi` com checagem de fronteira e `_unsafe_ffi` confiada).
@@ -43,7 +43,7 @@ Trecho de [`samples/types.exl`](samples/types.exl):
 
 ## Documentação
 
-- [`docs/sistema-de-tipos.md`](docs/sistema-de-tipos.md) — guia do sistema de tipos com exemplos executáveis, mensagens de erro reais, `Unknown` vs `Dynamic`, núcleo mínimo, inspeção de macros, histórico das auditorias e limitações conhecidas.
+- [`docs/sistema-de-tipos.md`](docs/sistema-de-tipos.md) — guia do sistema de tipos com exemplos executáveis, mensagens de erro reais, estreitamento de `Unknown`, núcleo mínimo, inspeção de macros, histórico das auditorias e limitações conhecidas.
 - [`docs/especificacao.md`](docs/especificacao.md) — especificação das regras implementadas (§1–§12).
 - [`docs/relatorio-sistema-de-tipos.md`](docs/relatorio-sistema-de-tipos.md) — diagnóstico histórico e opções de projeto que motivaram a revisão.
 
@@ -76,7 +76,7 @@ O build gera o executável `exil` na raiz do projeto.
 ./exil --repl                        # modo interativo (:expand, :expand-1, :q para sair)
 ./exil --expand samples/macro_inspection.exl         # expande macros sem executar
 ./exil --expand-1 -e '(assert (is? 8 Int) "Int")'    # expande um nível
-./exil --expand --typed -e '(spec x Dynamic) (def x 8) (/ x 2)'  # mostra checagens graduais inseridas
+./exil --expand --typed -e '(spec x Unknown) (def x 8) (if (is? x Int) (/ x 2) 0)'
 ```
 
 Exemplo de saída:
@@ -95,7 +95,7 @@ Compiler Error: "/Users/.../samples/errors/arity_mismatch.exl: add espera 2 argu
 | `--repl` | Inicia o modo interativo (suporta `:expand <expr>`, `:expand-1 <expr>` e `:q`). |
 | `--expand` | Expande macros completamente e imprime o código Exil resultante, sem executar. |
 | `--expand-1` | Expande apenas um nível de macro e imprime o código resultante, sem executar. |
-| `--typed` | Usado com `--expand`: executa o `TypeChecker` e mostra as checagens graduais inseridas (omite linhas `spec`). |
+| `--typed` | Usado com `--expand`: verifica os tipos e exibe a expansão tipada, omitindo as formas `spec`. |
 | `--std <caminho>` | Diretório da biblioteca padrão (padrão: `lib/stdlib`). |
 | `--root <caminho>` | Repassada ao gerenciador de módulos. |
 | `--compile` | Grava um arquivo `.beam` por módulo da entrada e de seus imports, sem executar as expressões do programa. |
@@ -164,7 +164,7 @@ A pasta `samples/` reúne programas de exemplo, todos executáveis com `./exil s
 | :--- | :--- |
 | `basics.exl` | Literais, operadores, `if` e `let`. |
 | `types.exl` | Uniões, interseções, tipos parametrizados, `spec`, `<:` e `instance-of?`. |
-| `gradual.exl` | `Unknown` (com estreitamento) e `Dynamic` (com conversões verificadas). |
+| `unknown_narrowing.exl` | Estreitamento de `Unknown` com `is?` e `type-case`. |
 | `higher_order.exl` | Funções de ordem superior com tipagem estática. |
 | `never_and_recursion.exl` | `Never`, `panic` e inferência recursiva. |
 | `overload.exl` | Sobrecarga de funções com múltiplas `spec` e `&`. |
@@ -190,8 +190,8 @@ A pasta `samples/errors/` reúne programas inválidos que devem ser rejeitados (
 | `arity_mismatch.exl` | Função de 2 parâmetros chamada com 3 argumentos. |
 | `calling_non_function.exl` | Tentativa de chamar um `Int` como se fosse função. |
 | `calling_unknown.exl` | Tentativa de chamar um valor do tipo `Unknown`. |
-| `removed_any.exl` | Uso de `Any`, removido em favor de `Unknown`/`Dynamic`. |
-| `gradual_conversion.exl` | Falha de conversão gradual de `Dynamic` para `Int` em execução. |
+| `removed_any.exl`, `removed_dynamic.exl` | Erros de compilação que indicam `Unknown`. |
+| `unknown_without_narrowing.exl` | Divisão rejeitada porque o argumento ainda é `Unknown`. |
 | `circular_dependency.exl` | Módulos `Even` e `Odd` que se importam mutuamente. |
 | `forward_function_before_definition.exl` | Chamada de topo antes que a função dependente seja definida. |
 | `generic_constraint_error.exl` | `(spec compare (forall [T] (-> [T T] Bool)))` chamada com `Int` e `Str`. |

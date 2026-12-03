@@ -8,7 +8,7 @@ flowchart TD
 
 | Arquivo | Função |
 | --- | --- |
-| [`language.ex`](language.ex) | Nomes reservados, formas especiais, operadores de tipo e primitivos de `Core.Type`. |
+| [`language.ex`](language.ex) | Nomes reservados, formas especiais, tipos removidos, operadores de tipo e primitivos de `Core.Type`. |
 | [`source_files.ex`](source_files.ex) | Extensões, marcador de raiz, padrão de nomes e caminhos da biblioteca padrão. |
 | [`limits.ex`](limits.ex) | Limite de expansão de macros e intervalo de aridades da FFI. |
 | [`bindings.ex`](bindings.ex) | Vínculo padrão com tipo `Unknown` e aridade desconhecida. |

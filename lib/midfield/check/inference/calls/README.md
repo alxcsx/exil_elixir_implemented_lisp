@@ -10,7 +10,7 @@ flowchart TD
 | Arquivo | Função |
 | --- | --- |
 | [`call.ex`](call.ex) | Despacha chamadas de acordo com o tipo da cabeça. |
-| [`arguments.ex`](arguments.ex) | Checa argumentos, aplica restrições e insere estreitamentos graduais. |
+| [`arguments.ex`](arguments.ex) | Checa argumentos, aridade e restrições de subtipagem. |
 | [`narrowing.ex`](narrowing.ex) | Valida descritores de predicados e estreita vínculos nos ramos e na continuação. |
 | [`overload.ex`](overload.ex) | Seleciona variantes de uma sobrecarga e verifica cobertura. |
 | [`union.ex`](union.ex) | Verifica alternativas de uma união de funções e combina resultados. |
