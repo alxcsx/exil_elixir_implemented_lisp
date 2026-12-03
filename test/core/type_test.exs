@@ -147,6 +147,25 @@ defmodule Core.TypeTest do
       assert Type.subtype?(inter_prim, :Str)
     end
 
+    test "resolve e extruda variáveis dentro do corpo recursivo" do
+      alias Core.Infer
+
+      {:infer, inner_id} = inner = Infer.fresh(2)
+      outside = Infer.fresh(1)
+      key = {:Box, 0}
+      body = {:Tuple, [inner, {:Self, key}]}
+      box = {:Rec, {:Box, 0, [inner]}, body}
+
+      assert :ok = Infer.constrain(:Int, inner)
+      assert :ok = Infer.constrain(inner, :Int)
+      resolved = {:Rec, {:Box, 0, [:Int]}, {:Tuple, [:Int, {:Self, key}]}}
+      assert Infer.coalesce(box) == resolved
+      assert Infer.coalesce(box, :negative) == resolved
+
+      assert :ok = Infer.constrain(box, outside)
+      refute Map.has_key?(Infer.generalize(outside).nodes, inner_id)
+    end
+
     test "subtipagem e inferência com tipos recursivos" do
       k1 = {:IntList, 1}
       int_list = {:Rec, k1, {:Union, [{:Symbol, nil}, {:Tuple, [:Int, {:Self, k1}]}]}}

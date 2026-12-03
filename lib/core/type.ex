@@ -103,16 +103,30 @@ defmodule Core.Type do
   def map_children({tag, types}, fun) when tag in [:Tuple, :Union, :Intersection],
     do: {tag, Enum.map(types, fun)}
 
+  # Os argumentos registram a aplicação do alias. Self guarda só o identificador do vínculo.
+  def map_children({:Rec, {name, id, arguments}, body}, fun),
+    do: {:Rec, {name, id, Enum.map(arguments, fun)}, fun.(body)}
+
   def map_children({:Rec, key, body}, fun), do: {:Rec, key, fun.(body)}
 
   def map_children(type, _fun), do: type
 
   @doc "Desdobra um tipo recursivo substituindo referências a si mesmo pelo próprio Rec."
-  def unfold({:Rec, key, body} = rec), do: replace_self(body, key, rec)
+  def unfold({:Rec, key, body} = rec), do: replace_self(body, recursive_binder(key), rec)
   def unfold(type), do: type
 
+  @doc false
+  def recursive_binder({name, id, _arguments}), do: {name, id}
+  def recursive_binder(key), do: key
+
   defp replace_self({:Self, key}, key, rec), do: rec
-  defp replace_self({:Rec, key, _} = inner, key, _rec), do: inner
+
+  defp replace_self({:Rec, inner_key, body} = inner, key, rec) do
+    if recursive_binder(inner_key) == key,
+      do: inner,
+      else: {:Rec, inner_key, replace_self(body, key, rec)}
+  end
+
   defp replace_self(type, key, rec), do: map_children(type, &replace_self(&1, key, rec))
 
   @doc "Aplica uma função com polaridade aos filhos imediatos de um tipo estrutural."

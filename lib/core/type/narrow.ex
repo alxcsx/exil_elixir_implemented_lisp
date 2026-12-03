@@ -34,12 +34,8 @@ defmodule Core.Type.Narrow do
   end
 
   defp testable({:Rec, key, body}, seen) do
-    if MapSet.member?(seen, key) do
-      {:ok, {:Self, key}}
-    else
-      with {:ok, checked} <- testable(body, MapSet.put(seen, key)),
-           do: {:ok, {:Rec, key, checked}}
-    end
+    with {:ok, checked} <- testable(body, MapSet.put(seen, Type.recursive_binder(key))),
+         do: {:ok, {:Rec, key, checked}}
   end
 
   defp testable({:Self, key} = self, seen) do

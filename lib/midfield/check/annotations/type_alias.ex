@@ -27,7 +27,12 @@ defmodule Midfield.Check.Annotations.TypeAlias do
           Map.new(names, fn name -> {name, Env.get_type_bound(type_env, name)} end)
           |> Map.reject(fn {_name, bound} -> is_nil(bound) end)
 
-        {:ok, %{params: names, bounds: bounds, body: final_body}}
+        {:ok,
+         %{
+           params: names,
+           bounds: bounds,
+           body: with_recursive_parameters(final_body, self_key, names)
+         }}
       end
     end
   end
@@ -80,6 +85,11 @@ defmodule Midfield.Check.Annotations.TypeAlias do
       {:ok, body}
     end
   end
+
+  defp with_recursive_parameters({:Rec, {name, id} = key, body}, key, [_ | _] = names),
+    do: {:Rec, {name, id, Enum.map(names, &{:type_var, &1})}, body}
+
+  defp with_recursive_parameters(body, _key, _names), do: body
 
   defp has_self?({:Self, key}, key), do: true
 

@@ -114,6 +114,33 @@ defmodule Midfield.Check.Annotations.TypeParserTest do
       assert Core.Type.format(int_list) == "IntList"
     end
 
+    test "diagnóstico distingue argumentos inferidos de um alias recursivo" do
+      source = """
+      (def-type Box (forall [A] {:val A :next (U :nil (Box A))}))
+      (spec make-box (forall [A] (-> [A] (Box A))))
+      (def make-box (fn [x] {:val x :next :nil}))
+      (spec take-int-box (-> [(Box Int)] Int))
+      (def take-int-box (fn [b] 0))
+      """
+
+      assert {:ok, [0], _} = Pipeline.run(source <> "(take-int-box (make-box 42))")
+
+      assert {:error, "argumento de take-int-box tem tipo (Box Str), esperado (Box Int)" <> _} =
+               Pipeline.run(source <> ~S|(take-int-box (make-box "texto"))|)
+
+      assert {:error, "argumento de take-int-box tem tipo (Box Unknown), esperado (Box Int)" <> _} =
+               Pipeline.run(source <> "(spec d Unknown) (def d 42) (take-int-box (make-box d))")
+    end
+
+    test "is? distingue aplicações aninhadas do mesmo alias recursivo" do
+      assert {:ok, [{true, false}], _} =
+               Pipeline.run("""
+               (def-type Box (forall [A] {:val A :next (U :nil (Box A))}))
+               [(is? {:val {:val 1 :next :nil} :next :nil} (Box (Box Int)))
+                (is? {:val {:val "texto" :next :nil} :next :nil} (Box (Box Int)))]
+               """)
+    end
+
     test "tipos recursivos rejeitam definições não contrativas e parâmetros genéricos diferentes" do
       assert_error("(def-type Bad Bad)", "tipo recursivo não contrativo: Bad")
       assert_error("(def-type Bad (U Bad Str))", "tipo recursivo não contrativo: Bad")

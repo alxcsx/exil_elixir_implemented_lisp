@@ -95,6 +95,9 @@ defmodule Core.Type.Format do
     "(#{op} #{Enum.map_join(types, " ", &format_type/1)})"
   end
 
+  defp format_type({:Rec, {name, _, arguments}, _}),
+    do: "(#{name} #{Enum.map_join(arguments, " ", &format_type/1)})"
+
   defp format_type({:Rec, {name, _}, _}), do: Atom.to_string(name)
   defp format_type({:Self, {name, _}}), do: Atom.to_string(name)
   defp format_type(type) when is_atom(type), do: Atom.to_string(type)

@@ -252,8 +252,7 @@ defmodule Core.Infer do
     end
   end
 
-  defp extrude({:Rec, _, _} = t, _, _, _), do: t
-
+  # Percorre o corpo finito de Rec. Self é uma referência e não tem filhos.
   defp extrude(t, level, p, seen),
     do: Type.map_children_with_polarity(t, p, &extrude(&1, level, &2, seen))
 
@@ -275,6 +274,10 @@ defmodule Core.Infer do
       Enum.reduce(node.lower ++ node.upper, MapSet.put(seen, id), &reachable/2)
     end
   end
+
+  # Os argumentos do alias fazem parte da exibição mesmo quando não aparecem no corpo.
+  defp reachable({:Rec, {_, _, arguments}, body}, seen),
+    do: Enum.reduce([body | arguments], seen, &reachable/2)
 
   defp reachable(type, seen), do: Type.fold_children(type, seen, &reachable/2)
 
@@ -339,8 +342,6 @@ defmodule Core.Infer do
         end
     end
   end
-
-  defp coalesce({:Rec, _, _} = t, _, _, _), do: t
 
   defp coalesce(t, p, seen, mode),
     do: Type.map_children_with_polarity(t, p, &coalesce(&1, &2, seen, mode))
