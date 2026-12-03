@@ -23,16 +23,17 @@ defmodule Midfield.MacroExpander.Expander do
             %Identifier{name: :"def-macro"},
             %Identifier{name: macro_name},
             %Tuple{} = params_tuple | body
-          ]
+          ],
+          meta: meta
         } = node,
         env,
         _depth
       ) do
-    if Enum.any?(body, &is_nil/1) do
-      raise "def-macro não pode ter corpo vazio na linha #{node.meta[:line]}"
+    if body == [] do
+      raise "macro #{macro_name} deve ter pelo menos um corpo na linha #{meta[:line]}"
     end
 
-    {fixed, rest} = parse_macro_params!(params_tuple, node.meta)
+    {fixed, rest} = parse_macro_params!(params_tuple, meta)
 
     macro_node = %{
       name: macro_name,
