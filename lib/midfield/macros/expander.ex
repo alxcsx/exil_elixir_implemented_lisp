@@ -176,22 +176,26 @@ defmodule Midfield.Macros.Expander do
     {expanded_pairs, let_env} =
       bindings
       |> Enum.chunk_every(2)
-      |> Enum.map_reduce(Env.new(env), fn [key, val], acc_env ->
-        {expanded_val, next_env} = expand(val, acc_env, 0)
-
-        next_env =
-          case key do
-            %Identifier{module: nil, name: name} -> Env.put_var(next_env, name, true)
-            _ -> next_env
-          end
-
-        {[key, expanded_val], next_env}
+      |> Enum.map_reduce(Env.new(env), fn [pattern, value], acc_env ->
+        {expanded_value, next_env} = expand(value, acc_env, 0)
+        {[pattern, expanded_value], bind_pattern(pattern, next_env)}
       end)
 
     {expanded_body, _} = expand_list(body, let_env)
     flat_bindings = Elixir.List.flatten(expanded_pairs)
     {%List{node | elements: [head, %Tuple{tup | elements: flat_bindings} | expanded_body]}, env}
   end
+
+  defp bind_pattern(%Identifier{module: nil, name: name}, env) when name != :_,
+    do: Env.put_var(env, name, true)
+
+  defp bind_pattern(%Tuple{elements: elements}, env),
+    do: Enum.reduce(elements, env, &bind_pattern/2)
+
+  defp bind_pattern(%AST.Map{pairs: pairs}, env),
+    do: Enum.reduce(pairs, env, fn {_key, value}, current -> bind_pattern(value, current) end)
+
+  defp bind_pattern(_node, env), do: env
 
   defp expand_call(%List{elements: [%Identifier{} = head | args]} = node, env, depth) do
     if depth > Limits.max_expansion_depth() do

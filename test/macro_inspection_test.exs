@@ -112,6 +112,21 @@ defmodule MacroInspectionTest do
             ]} = Parser.parse(output)
   end
 
+  test "um padrão em let sombreia a macro sem alterar a sintaxe exibida" do
+    source = """
+    (def-macro run [n] (quote (+ (unquote n) 100)))
+    (let [[{:run run}] [{:run (fn [n] (+ n 1))}]]
+      (run 41))
+    """
+
+    for mode <- [["--expand"], ["--expand", "--typed"]] do
+      output = capture_io(fn -> CLI.main(mode ++ ["-e", source]) end)
+      assert output =~ "{:run run}"
+      assert output =~ "(run 41)"
+      assert {:ok, [42], _} = Pipeline.run(output)
+    end
+  end
+
   test "the REPL expands using the current macro environment" do
     input = @macros <> ":expand-1 (first 9)\n:expand (first 9)\n:q\n"
     output = capture_io(input, fn -> REPL.start() end)

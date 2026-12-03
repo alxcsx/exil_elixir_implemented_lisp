@@ -144,12 +144,10 @@ defmodule Backend.Emitter do
     {assignments, {locals, next}} =
       bindings
       |> Enum.chunk_every(2)
-      |> Enum.map_reduce({locals, next}, fn [%Identifier{module: nil, name: name}, value],
-                                            {scope, counter} ->
+      |> Enum.map_reduce({locals, next}, fn [target, value], {scope, counter} ->
         {value, counter} = expression(value, env, scope, counter)
-        name_var = variable(counter)
-        assignment = {:match, line(meta), name_var, value}
-        {assignment, {Map.put(scope, name, name_var), counter + 1}}
+        {target, bindings} = pattern(target, {scope, counter})
+        {{:match, line(meta), target, value}, bindings}
       end)
 
     {body, next} = expressions(body, env, locals, next)
@@ -221,6 +219,31 @@ defmodule Backend.Emitter do
   end
 
   defp expression(other, _env, _locals, next), do: {literal(other), next}
+
+  defp pattern(%Identifier{module: nil, name: :_} = node, bindings),
+    do: {{:var, line(node), :_}, bindings}
+
+  defp pattern(%Identifier{module: nil, name: name}, {locals, next}) do
+    var = variable(next)
+    {var, {Map.put(locals, name, var), next + 1}}
+  end
+
+  defp pattern(%Tuple{elements: elements} = node, bindings) do
+    {elements, bindings} = Enum.map_reduce(elements, bindings, &pattern/2)
+    {tuple(elements, line(node)), bindings}
+  end
+
+  defp pattern(%AST.Map{pairs: pairs} = node, bindings) do
+    annotation = line(node)
+
+    {fields, bindings} =
+      Enum.map_reduce(pairs, bindings, fn {%Literal{value: key}, child}, bindings ->
+        {child, bindings} = pattern(child, bindings)
+        {{:map_field_exact, annotation, literal(key, annotation), child}, bindings}
+      end)
+
+    {{:map, annotation, fields}, bindings}
+  end
 
   defp expressions(forms, env, locals, next),
     do: Enum.map_reduce(forms, next, &expression(&1, env, locals, &2))
