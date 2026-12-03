@@ -21,7 +21,7 @@ defmodule PipelineTest do
       assert message =~ "expansão de"
     end
 
-    assert {:error, message} = Pipeline.run("(switch 1 (case Str s s))")
+    assert {:error, message} = Pipeline.run("(switch 1 (case [Str s] s))")
     assert message =~ "switch"
     assert message =~ "Int"
   end
@@ -233,9 +233,9 @@ defmodule PipelineTest do
              Pipeline.run(~S|(let [mensagem "mensagem"] (panic mensagem))|)
 
     assert {:error, message} =
-             Pipeline.run(~S|(spec x Unknown) (def x 1) (switch x (case Int n n))|)
+             Pipeline.run(~S|(spec x Unknown) (def x 1) (switch x (case [Int n] n))|)
 
-    assert message =~ "esperado Never; tipos restantes: Unknown"
+    assert message =~ "as exige Int, recebeu Unknown"
     assert message =~ "na expansão de switch"
   end
 
@@ -244,7 +244,7 @@ defmodule PipelineTest do
              Pipeline.run("""
              (spec soma (-> [Unknown Unknown] Unknown)) (def soma (_ffi :erlang :+ 2))
              (def x (if :true soma 1))
-             (switch x (case (-> [Unknown Unknown] Unknown) f (f 1 2)) (case Int n n))
+             (switch x (case [(-> [Unknown Unknown] Unknown) f] (f 1 2)) (case [Int n] n))
              """)
 
     assert {:error, message} = Pipeline.run(~S|
@@ -625,12 +625,12 @@ defmodule PipelineTest do
       assert {:ok, [{42, "texto"}], _} =
                Pipeline.run("""
                (switch (as [42 {:value "texto" :ignored 0}] Unknown)
-                 (case [Int {:value Str :ignored Int}] [n {:value text :ignored _}] [n text])
+                 (case [[Int {:value Str :ignored Int}] [n {:value text :ignored _}]] [n text])
                  (else :other))
                """)
 
       assert {:error, message} =
-               Pipeline.run("(switch 42 (case Int [n] n) (else 0))")
+               Pipeline.run("(switch 42 (case [Int [n]] n) (else 0))")
 
       assert message =~ "padrão de let exige"
     end
@@ -645,7 +645,7 @@ defmodule PipelineTest do
           "(spec change (-> [Symbol Int] (U Int Str))) " <>
           "(def change (_ffi :erlang :put 2)) " <>
           "(switch (change :#{key} 1) " <>
-          "(case Int n (get-type n) n) (case Str s s))"
+          "(case [Int n] (get-type n) n) (case [Str s] s))"
 
       assert {:ok, [0], _} = Pipeline.run(source)
       assert Process.get(key) == 1
@@ -657,22 +657,22 @@ defmodule PipelineTest do
       assert {:ok, [:wide], _} =
                Pipeline.run(
                  source <>
-                   "(switch x (case {:a Int} wide :wide) " <>
-                   "(case {:a Int :b Str} narrow :narrow))"
+                   "(switch x (case [{:a Int} wide] :wide) " <>
+                   "(case [{:a Int :b Str} narrow] :narrow))"
                )
 
       assert {:ok, [:first], _} =
                Pipeline.run(
                  source <>
-                   "(switch x (case {:a Int} first :first) (case {:b Str} second :second))"
+                   "(switch x (case [{:a Int} first] :first) (case [{:b Str} second] :second))"
                )
     end
 
     test "nomes do usuário e chamadas aninhadas não são capturados" do
       source = ~S| (let [switch-value 40]
         (switch (if :true 2 "x")
-          (case Int x (switch x (case Int y (+ switch-value y))))
-          (case Str s 0))) |
+          (case [Int x] (switch x (case [Int y] (+ switch-value y))))
+          (case [Str s] 0))) |
       assert {:ok, [42], _} = Pipeline.run(source)
     end
 
@@ -700,10 +700,47 @@ defmodule PipelineTest do
       (spec ints (-> [] (List Int))) (def ints (fn [] (list)))
       (spec strs (-> [] (List Str))) (def strs (fn [] (list)))
       (def xs (if :true (ints) (strs)))
-      (switch xs (case (List Str) s :str) (case (List Int) i :int))
+      (switch xs (case [(List Str) s] :str) (case [(List Int) i] :int))
       """
 
       assert {:ok, [:str], _} = Pipeline.run(source)
+    end
+
+    test "switch infere parâmetro, aponta caso faltando, rejeita Unknown sem else e aceita função no topo e aninhada" do
+      inferred = "(def visit (fn [x] (switch x (case [Int n] n) (case [Str s] 0))))"
+      assert {:ok, [{42, 0}], _} = Pipeline.run(inferred <> ~S| [(visit 42) (visit "a")]|)
+      assert {:error, bad_arg} = Pipeline.run(inferred <> " (visit :nil)")
+      assert bad_arg =~ "esperado (U Int Str)"
+
+      missing = """
+      (spec v (-> [(U Int Str :nil)] Int))
+      (def v (fn [x] (switch x (case [Int n] n) (case [Str s] 0))))
+      """
+
+      assert {:error, missing_msg} = Pipeline.run(missing)
+      assert missing_msg =~ "tipos restantes: :nil"
+
+      assert {:error, unknown_msg} =
+               Pipeline.run("(spec u Unknown) (def u 1) (switch u (case [Int n] n))")
+
+      assert unknown_msg =~ "as exige Int, recebeu Unknown"
+
+      assert {:ok, [1], _} =
+               Pipeline.run("""
+               (spec f (-> [(-> [Unknown] Unknown)] Unknown))
+               (def f (fn [g] (switch g (case [(-> [Int] Int) h] (h 1)))))
+               (f (fn [x] x))
+               """)
+
+      assert {:ok, [1], _} =
+               Pipeline.run("""
+               (spec f (-> [{:cb (-> [Unknown] Unknown)}] Unknown))
+               (def f (fn [m] (switch m (case [{:cb (-> [Int] Int)} {:cb h}] (h 1)))))
+               (f {:cb (fn [x] x)})
+               """)
+
+      assert {:error, malformed} = Pipeline.run("(switch 1 (case Int n n))")
+      assert malformed =~ "ramo de switch exige case, [tipo padrão] e corpo"
     end
   end
 

@@ -11,4 +11,4 @@
 (def input 8)
 
 (require-int (native-length "demo"))
-[(switch input (case Int n (increment n)) (else 0)) (if (is? input Int) (/ input 2) 0)]
+[(switch input (case [Int n] (increment n)) (else 0)) (if (is? input Int) (/ input 2) 0)]

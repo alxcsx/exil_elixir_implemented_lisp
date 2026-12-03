@@ -143,7 +143,7 @@ de valores, macros e tipos usam a resolução normal de imports e aliases.
 
 - `(assert cond msg)`: macro sobre `if` e `panic`; estreita quando `cond` usa `is?`
   sobre um identificador. Fica sempre ligado.
-- `(switch x (case T padrão corpo...) ...)`: macro que expande para `if` + `is?` +
+- `(switch x (case [T padrão] corpo...) ...)`: macro que expande para `let` + `as` + `if` + `is?` +
   `let`. Vence o **primeiro** ramo que casa. Um último ramo `(else corpo...)` cobre
   os valores restantes. Sem `else`, o `absurd` final exige exaustividade estática.
   O sujeito é avaliado uma vez. Depois do teste, o ramo passa seu padrão para `let`.
@@ -275,7 +275,7 @@ Estado: implementado.
 Estado: implementado.
 
 - Identificadores são em inglês: Elixir e Exil, formas internas (`Narrows`,
-  `matches-type?`, `expand-switch`), nomes de tipos e nomes de
+  `matches-type?`), nomes de tipos e nomes de
   arquivos de amostra e teste.
 - Mensagens de erro continuam em português (preservando redações que já existiam na `master`).
 - Português aparece também em comentários e na documentação.

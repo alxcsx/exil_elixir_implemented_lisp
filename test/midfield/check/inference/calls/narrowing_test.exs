@@ -69,8 +69,8 @@ defmodule Midfield.Check.Inference.Calls.NarrowingTest do
                (def sum-list
                  (fn [xs]
                    (switch xs
-                     (case :nil _ 0)
-                     (case [Int IntList] pair
+                     (case [:nil _] 0)
+                     (case [[Int IntList] pair]
                        (+ (fst 1 pair) (sum-list (snd 2 pair)))))))
                (sum-list [1 [2 [3 :nil]]])
                """)

@@ -36,7 +36,6 @@ Sim. Durante a expansão, o valor é avaliado sob demanda e a avaliação é reu
 | [`expander.ex`](expander.ex) | `Midfield.Macros.Expander` | Percorre a AST, resolve chamadas de macro e marca a origem. |
 | [`macro_expander.ex`](macro_expander.ex) | `Midfield.Macros.MacroExpander` | Coordena a expansão e executa corpos de macro na BEAM. |
 | [`quote.ex`](quote.ex) | `Midfield.Macros.Quote` | Traduz templates para construções de AST avaliáveis. |
-| [`switch.ex`](switch.ex) | `Midfield.Macros.Switch` | Desdobra os ramos de `switch` em testes e padrões de `let`. |
 
 ## Exemplo
 

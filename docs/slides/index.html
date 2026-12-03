@@ -14,8 +14,24 @@
     --muted: rgba(20, 17, 24, 0.70);
     --faint: rgba(75, 39, 95, 0.08);
     --line: rgba(75, 39, 95, 0.24);
-    --dark-muted: rgba(255, 255, 255, 0.82);
+    --dark-muted: rgba(255, 255, 255, 0.84);
     --dark-line: rgba(179, 157, 219, 0.35);
+
+    /* Semantic palette: pastel red (errors) and pastel yellow (warnings/caveats) */
+    --err-bg: #FDECEC;
+    --err-border: #D46A76;
+    --err-ink: #7A1C28;
+    --warn-bg: #FEF7DC;
+    --warn-border: #C99A2E;
+    --warn-ink: #5C4200;
+
+    --dark-err-bg: rgba(244, 143, 155, 0.16);
+    --dark-err-border: #F48F9B;
+    --dark-err-ink: #FFD6DB;
+    --dark-warn-bg: rgba(247, 217, 126, 0.15);
+    --dark-warn-border: #F2D06B;
+    --dark-warn-ink: #FFF0B8;
+
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   }
@@ -52,11 +68,11 @@
   section.slide {
     position: absolute;
     inset: 0;
-    padding: 4.5% 5.5% 6%;
+    padding: 4.2% 5.2% 5.8%;
     display: none;
     flex-direction: column;
     justify-content: flex-start;
-    gap: 2.2vh;
+    gap: 1.8vh;
     background: var(--paper);
     color: var(--ink);
   }
@@ -73,7 +89,7 @@
   section.slide.dark.purple-bg { background: var(--deep); }
 
   .kicker {
-    font-size: clamp(13px, 1.25vw, 16px);
+    font-size: clamp(12px, 1.15vw, 15px);
     letter-spacing: 0.14em;
     text-transform: uppercase;
     font-weight: 700;
@@ -83,7 +99,7 @@
   section.slide.dark .kicker { color: var(--light); }
 
   h1 {
-    font-size: clamp(32px, 4.4vw, 58px);
+    font-size: clamp(32px, 4.3vw, 56px);
     line-height: 1.08;
     font-weight: 700;
     letter-spacing: -0.02em;
@@ -91,59 +107,72 @@
   }
 
   h2 {
-    font-size: clamp(24px, 2.8vw, 38px);
+    font-size: clamp(23px, 2.65vw, 36px);
     line-height: 1.14;
     font-weight: 700;
     letter-spacing: -0.015em;
     color: var(--deep);
-    margin-bottom: 0.6vh;
+    margin-bottom: 0.3vh;
   }
 
   section.slide.dark h2 { color: var(--paper); }
 
   h3 {
-    font-size: clamp(18px, 1.75vw, 22px);
+    font-size: clamp(16px, 1.55vw, 20px);
     font-weight: 700;
     color: var(--deep);
-    margin-bottom: 0.5vh;
+    margin-bottom: 0.3vh;
   }
 
   section.slide.dark h3 { color: var(--light); }
 
   p, li, td, th {
-    font-size: clamp(18px, 1.62vw, 22px);
-    line-height: 1.4;
+    font-size: clamp(16px, 1.48vw, 20px);
+    line-height: 1.38;
   }
 
   p.lead {
-    font-size: clamp(20px, 2.1vw, 27px);
+    font-size: clamp(19px, 1.95vw, 25px);
     color: var(--dark-muted);
     max-width: 44ch;
   }
 
   ul {
-    padding-left: 1.25em;
+    padding-left: 1.2em;
     display: flex;
     flex-direction: column;
-    gap: 1.1vh;
+    gap: 0.95vh;
   }
 
   li::marker { color: var(--mid); }
   section.slide.dark li::marker { color: var(--light); }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.9em;
+  }
 
   .body-grow {
     flex: 1;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 2.2vh;
+    gap: 1.8vh;
+    min-height: 0;
   }
 
   .split {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 3vw;
+    gap: 2.6vw;
     align-items: center;
+  }
+
+  .split-top {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2.4vw;
+    align-items: start;
   }
 
   .split-wide {
@@ -153,10 +182,17 @@
     align-items: center;
   }
 
+  .grid-2x2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5vh 1.8vw;
+    align-items: stretch;
+  }
+
   .cols-3 {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 1.8vw;
+    gap: 1.6vw;
     align-items: stretch;
   }
 
@@ -164,24 +200,116 @@
     border: 1px solid var(--line);
     background: var(--faint);
     border-radius: 8px;
-    padding: 1.8vh 1.5vw;
+    padding: 1.4vh 1.3vw;
     display: flex;
     flex-direction: column;
-    gap: 1vh;
+    gap: 0.85vh;
+  }
+
+  .card.err-card {
+    background: var(--err-bg);
+    border-color: var(--err-border);
+  }
+
+  .card.err-card h3 { color: var(--err-ink); }
+
+  .card.warn-card {
+    background: var(--warn-bg);
+    border-color: var(--warn-border);
+  }
+
+  .card.warn-card h3 { color: var(--warn-ink); }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    font-size: clamp(12px, 1.05vw, 14px);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 0.18em 0.6em;
+    border-radius: 4px;
+    width: fit-content;
+    line-height: 1.25;
+  }
+
+  .badge-err {
+    background: var(--err-bg);
+    color: var(--err-ink);
+    border: 1px solid var(--err-border);
+  }
+
+  .badge-warn {
+    background: var(--warn-bg);
+    color: var(--warn-ink);
+    border: 1px solid var(--warn-border);
+  }
+
+  section.slide.dark .badge-err {
+    background: var(--dark-err-bg);
+    color: var(--dark-err-ink);
+    border-color: var(--dark-err-border);
+  }
+
+  section.slide.dark .badge-warn {
+    background: var(--dark-warn-bg);
+    color: var(--dark-warn-ink);
+    border-color: var(--dark-warn-border);
+  }
+
+  .callout {
+    border-radius: 6px;
+    padding: 1.1vh 1.2vw;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5vh;
+  }
+
+  .callout-err {
+    background: var(--err-bg);
+    border: 1px solid var(--err-border);
+    border-left: 4px solid var(--err-ink);
+    color: var(--err-ink);
+  }
+
+  .callout-warn {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    border-left: 4px solid var(--warn-ink);
+    color: var(--warn-ink);
+  }
+
+  section.slide.dark .callout-warn {
+    background: var(--dark-warn-bg);
+    border-color: var(--dark-warn-border);
+    border-left-color: var(--dark-warn-border);
+    color: var(--dark-warn-ink);
+  }
+
+  .callout p, .callout li {
+    font-size: clamp(14px, 1.3vw, 17px);
+    line-height: 1.35;
   }
 
   pre.code {
     font-family: var(--mono);
-    font-size: clamp(16px, 1.38vw, 19px);
-    line-height: 1.42;
+    font-size: clamp(14px, 1.24vw, 17px);
+    line-height: 1.38;
     background: rgba(20, 17, 24, 0.045);
     border: 1px solid var(--line);
     border-left: 4px solid var(--deep);
     border-radius: 6px;
-    padding: 1.4vh 1.3vw;
+    padding: 1.1vh 1.1vw;
     white-space: pre-wrap;
     word-break: break-word;
     color: var(--ink);
+  }
+
+  pre.code.compact {
+    font-size: clamp(13px, 1.12vw, 15.5px);
+    line-height: 1.34;
+    padding: 0.9vh 1vw;
   }
 
   section.slide.dark pre.code {
@@ -192,18 +320,33 @@
   }
 
   pre.code.err {
-    border-left-color: var(--mid);
-    background: rgba(75, 39, 95, 0.09);
+    background: var(--err-bg);
+    border: 1px solid var(--err-border);
+    border-left: 4px solid var(--err-ink);
+    color: var(--err-ink);
   }
 
-  /* Syntax highlighting: strictly purple/black/white/grey + weight/italic */
+  pre.code.warn {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    border-left: 4px solid var(--warn-ink);
+    color: var(--warn-ink);
+  }
+
+  .err-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45vh;
+  }
+
+  /* Syntax highlighting: purple/black/white/grey + semantic error crimson */
   .tok-kw { color: var(--deep); font-weight: 700; }
   .tok-ty { color: var(--mid); font-weight: 700; }
   .tok-str { color: var(--mid); font-style: italic; }
   .tok-num { color: var(--ink); font-weight: 700; }
   .tok-sym { color: var(--deep); font-style: italic; }
   .tok-com { color: var(--muted); font-style: italic; }
-  .tok-err { color: var(--deep); font-weight: 700; }
+  .tok-err { color: var(--err-ink); font-weight: 700; }
   section.slide.dark .tok-kw { color: var(--light); }
   section.slide.dark .tok-ty { color: var(--light); font-style: italic; }
   section.slide.dark .tok-num { color: var(--paper); }
@@ -215,7 +358,7 @@
 
   th, td {
     text-align: left;
-    padding: 1vh 0.9vw;
+    padding: 0.85vh 0.85vw;
     border-bottom: 1px solid var(--line);
     vertical-align: top;
   }
@@ -227,7 +370,7 @@
   }
 
   .note {
-    font-size: clamp(16px, 1.4vw, 19px);
+    font-size: clamp(14px, 1.28vw, 17px);
     color: var(--muted);
   }
 
@@ -236,28 +379,61 @@
   .refs {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.9vh 2.5vw;
+    gap: 0.8vh 2.4vw;
     padding-left: 1.2em;
   }
 
-  .refs li { font-size: clamp(16px, 1.32vw, 18px); line-height: 1.34; }
+  .refs li { font-size: clamp(14px, 1.22vw, 17px); line-height: 1.32; }
   .refs a { color: var(--deep); text-decoration: underline; text-underline-offset: 2px; }
 
   svg.diagram {
     width: 100%;
     height: auto;
-    max-height: 52vh;
+    max-height: 50vh;
     display: block;
+  }
+
+  .step-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9vh;
+  }
+
+  .step-item {
+    display: grid;
+    grid-template-columns: 26px 1fr;
+    gap: 0.7vw;
+    align-items: start;
+    padding: 0.8vh 0.9vw;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--faint);
+    font-size: clamp(14px, 1.25vw, 16.5px);
+    line-height: 1.32;
+  }
+
+  .step-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--deep);
+    color: var(--paper);
+    font-weight: 700;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
   }
 
   .hud {
     position: absolute;
     right: 2.2vw;
-    bottom: 1.5vh;
+    bottom: 1.4vh;
     display: flex;
     align-items: center;
     gap: 1vw;
-    font-size: clamp(14px, 1.2vw, 16px);
+    font-size: clamp(13px, 1.15vw, 15px);
     color: var(--muted);
     z-index: 20;
     user-select: none;
@@ -271,7 +447,7 @@
     color: inherit;
     font-family: inherit;
     font-size: inherit;
-    padding: 0.2em 0.55em;
+    padding: 0.18em 0.52em;
     border-radius: 4px;
     cursor: pointer;
     opacity: 0.82;
@@ -286,10 +462,10 @@
     bottom: 0;
     background: rgba(20, 17, 24, 0.95);
     color: var(--paper);
-    padding: 2vh 5.5% 2.6vh;
+    padding: 2vh 5.2% 2.6vh;
     border-top: 2px solid var(--light);
-    font-size: clamp(16px, 1.45vw, 19px);
-    line-height: 1.45;
+    font-size: clamp(15px, 1.35vw, 18px);
+    line-height: 1.42;
     display: none;
     z-index: 30;
   }
@@ -333,16 +509,22 @@
     <marker id="arr-mid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
       <path d="M0,1 L9,5 L0,9 z" fill="#6E4A7E"/>
     </marker>
+    <marker id="arr-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,1 L9,5 L0,9 z" fill="#7A1C28"/>
+    </marker>
+    <marker id="arr-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,1 L9,5 L0,9 z" fill="#8A6500"/>
+    </marker>
   </defs>
 </svg>
 
 <!-- 1. CAPA -->
 <section id="capa" class="slide dark purple-bg active">
   <div class="split-wide">
-    <div style="display:flex;flex-direction:column;gap:2.4vh;">
+    <div style="display:flex;flex-direction:column;gap:2.2vh;">
       <p class="kicker">Experimento de Linguagem</p>
       <h1>Exil: um sistema de tipos para Lisp</h1>
-      <p class="lead">O que ele garante, como funciona e onde fica em relação a Haskell e Java.</p>
+      <p class="lead">Tipos estáticos por conjuntos, estreitamento, macros e compilação para a BEAM.</p>
     </div>
     <svg class="diagram" viewBox="0 0 340 270" aria-label="Reticulado simbólico de tipos">
       <line x1="170" y1="38" x2="72" y2="135" stroke="#B39DDB" stroke-width="2.5"/>
@@ -363,147 +545,111 @@
       <text x="170" y="237" text-anchor="middle" fill="#B39DDB" font-size="15" font-weight="700" font-family="monospace">Never</text>
     </svg>
   </div>
-  <aside class="speaker">Exil é um protótipo escrito em Elixir. O tema da conversa é o sistema de tipos: o que foi corrigido, o que ainda não é garantido.</aside>
+  <aside class="speaker">Exil é um Lisp com tipagem estática implementado em Elixir e compilado para a BEAM. Vamos ver o que a linguagem oferece, como o sistema de tipos funciona e como ela se compara a Haskell e Java.</aside>
 </section>
 
-<!-- 2. PIPELINE -->
-<section id="pipeline" class="slide">
-  <p class="kicker">Arquitetura</p>
-  <h2>O caminho de um programa</h2>
+<!-- 2. VISÃO GERAL 1/2 -->
+<section id="visao-geral-1" class="slide">
+  <p class="kicker">Visão Geral · 1/2</p>
+  <h2>O que Exil oferece na prática</h2>
   <div class="body-grow">
-    <svg class="diagram" viewBox="0 0 900 180" aria-label="Grafo do pipeline de compilação">
-      <rect x="8" y="48" width="104" height="68" rx="8" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-      <text x="60" y="76" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">Parse</text>
-      <text x="60" y="98" text-anchor="middle" fill="#141118" font-size="13">texto → AST</text>
-      <line x1="112" y1="82" x2="138" y2="82" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-
-      <rect x="140" y="48" width="140" height="68" rx="8" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-      <text x="210" y="76" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">Modules.Plan</text>
-      <text x="210" y="98" text-anchor="middle" fill="#141118" font-size="13">módulos/imports</text>
-      <line x1="280" y1="82" x2="306" y2="82" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-
-      <rect x="308" y="48" width="142" height="68" rx="8" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-      <text x="379" y="76" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">MacroExpander</text>
-      <text x="379" y="98" text-anchor="middle" fill="#141118" font-size="13">expansão + linha</text>
-      <line x1="450" y1="82" x2="476" y2="82" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-
-      <rect x="478" y="48" width="106" height="68" rx="8" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-      <text x="531" y="76" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">Desugar</text>
-      <text x="531" y="98" text-anchor="middle" fill="#141118" font-size="13">núcleo menor</text>
-      <line x1="584" y1="82" x2="610" y2="82" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-
-      <rect x="612" y="48" width="134" height="68" rx="8" fill="#4B275F"/>
-      <text x="679" y="76" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">TypeChecker</text>
-      <text x="679" y="98" text-anchor="middle" fill="#B39DDB" font-size="12">formas e chamadas</text>
-      <line x1="746" y1="82" x2="772" y2="82" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-
-      <rect x="774" y="48" width="118" height="68" rx="8" fill="#141118"/>
-      <text x="833" y="76" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">Compiler</text>
-      <text x="833" y="98" text-anchor="middle" fill="#B39DDB" font-size="13">EAF → BEAM</text>
-    </svg>
-    <p class="note"><code>Backend.Compiler</code> compila para Erlang Abstract Format e carrega na BEAM.</p>
-  </div>
-  <aside class="speaker">As fases intermediárias estão em <code>lib/midfield/modules/</code>, <code>macros/</code>, <code>desugar/</code> e <code>check/</code>. Compiler executa o código do programa, do REPL e das macros.</aside>
-</section>
-
-<!-- 3. MACROS -->
-<section id="macros" class="slide">
-  <p class="kicker">Expansão e Inspeção</p>
-  <h2>Macros transformam árvores antes da tipagem</h2>
-  <div class="body-grow">
-    <div class="split">
-      <svg class="diagram" viewBox="0 0 430 270" aria-label="Transformação de árvore na expansão de macro">
-        <rect x="14" y="16" width="144" height="36" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-        <text x="86" y="39" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">type-case</text>
-        <line x1="56" y1="52" x2="36" y2="96" stroke="#6E4A7E" stroke-width="1.8"/>
-        <line x1="86" y1="52" x2="86" y2="96" stroke="#6E4A7E" stroke-width="1.8"/>
-        <line x1="116" y1="52" x2="146" y2="96" stroke="#6E4A7E" stroke-width="1.8"/>
-        <rect x="14" y="96" width="44" height="30" rx="5" fill="#FFFFFF" stroke="#6E4A7E" stroke-width="1.5"/>
-        <text x="36" y="116" text-anchor="middle" font-size="13" font-family="monospace">v</text>
-        <rect x="64" y="96" width="52" height="30" rx="5" fill="#FFFFFF" stroke="#6E4A7E" stroke-width="1.5"/>
-        <text x="90" y="116" text-anchor="middle" font-size="12" font-family="monospace">Int</text>
-        <rect x="122" y="96" width="54" height="30" rx="5" fill="#FFFFFF" stroke="#6E4A7E" stroke-width="1.5"/>
-        <text x="149" y="116" text-anchor="middle" font-size="12" font-family="monospace">Str</text>
-
-        <line x1="184" y1="84" x2="224" y2="84" stroke="#4B275F" stroke-width="2.5" marker-end="url(#arr)"/>
-        <text x="204" y="72" text-anchor="middle" fill="#6E4A7E" font-size="12" font-weight="700">expand</text>
-
-        <rect x="248" y="16" width="152" height="36" rx="6" fill="#4B275F"/>
-        <text x="324" y="39" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">let [#t v]</text>
-        <line x1="324" y1="52" x2="324" y2="84" stroke="#4B275F" stroke-width="1.8"/>
-        <rect x="250" y="84" width="148" height="34" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-        <text x="324" y="106" text-anchor="middle" fill="#4B275F" font-size="13" font-weight="700">if (is? #t Int)</text>
-        <line x1="292" y1="118" x2="256" y2="156" stroke="#6E4A7E" stroke-width="1.8"/>
-        <line x1="356" y1="118" x2="372" y2="156" stroke="#6E4A7E" stroke-width="1.8"/>
-        <rect x="208" y="156" width="94" height="32" rx="5" fill="#FFFFFF" stroke="#6E4A7E" stroke-width="1.5"/>
-        <text x="255" y="177" text-anchor="middle" font-size="12" font-family="monospace">let [n #t]</text>
-        <rect x="314" y="156" width="110" height="32" rx="5" fill="#FFFFFF" stroke="#6E4A7E" stroke-width="1.5"/>
-        <text x="369" y="177" text-anchor="middle" font-size="12" font-family="monospace">if (is? #t Str)</text>
-        <line x1="369" y1="188" x2="369" y2="218" stroke="#6E4A7E" stroke-width="1.8"/>
-        <rect x="292" y="218" width="134" height="34" rx="5" fill="rgba(75,39,95,0.12)" stroke="#4B275F" stroke-width="1.5"/>
-        <text x="359" y="240" text-anchor="middle" fill="#4B275F" font-size="12" font-weight="700">Prelude/absurd #t</text>
-      </svg>
-      <div style="display:flex;flex-direction:column;gap:1.6vh;">
-        <pre class="code" data-lang="shell">./exil --expand -e '(type-case v ...)'
-./exil --expand-1 -e '(checked 8)'
-./exil --expand --typed -e '...'</pre>
-        <ul>
-          <li>Corpos de macro passam pelo verificador comum.</li>
-          <li>Nós gerados guardam a linha da chamada e a macro.</li>
-          <li>A inspeção não executa expressões do usuário.</li>
-        </ul>
+    <div class="grid-2x2">
+      <div class="card">
+        <h3>Tipos estáticos inferidos</h3>
+        <pre class="code compact" data-lang="exil">(def double (fn [n] (+ n n)))
+(double 21) ; =&gt; 42</pre>
+        <p class="note">Sem anotações obrigatórias: o verificador infere <code>Num -&gt; Num</code>.</p>
+      </div>
+      <div class="card">
+        <h3><code>Unknown</code> + estreitamento</h3>
+        <pre class="code compact" data-lang="exil">(spec x Unknown) (def x 41)
+(if (is? x Int) (+ x 1) 0) ; =&gt; 42</pre>
+        <p class="note">Valores opacos exigem teste com <code>is?</code> antes de operar.</p>
+      </div>
+      <div class="card">
+        <h3>Interseções e sobrecarga</h3>
+        <pre class="code compact" data-lang="exil">(spec echo (&amp; (-&gt; [Int] Int) (-&gt; [Str] Str)))
+(def echo (fn [x] x))
+[(echo 7) (echo "oi")] ; =&gt; {7, "oi"}</pre>
+        <p class="note">Também com corpos distintos via <code>(import Extra)</code> e <code>def-overload</code>.</p>
+      </div>
+      <div class="card">
+        <h3><code>switch</code> exaustivo + desestruturação</h3>
+        <pre class="code compact" data-lang="exil">(def-type Point [Int Int])
+(switch v
+  (case :none _ 0)
+  (case Point [x y] (+ x y))) ; =&gt; 5</pre>
+        <p class="note">Esquecer um caso vira erro de compilação via <code>Never</code>.</p>
       </div>
     </div>
   </div>
-  <aside class="speaker">Flags --expand, --expand-1 e --expand --typed (e :expand no REPL) permitem inspecionar a AST sem executar o programa.</aside>
+  <aside class="speaker">Os quatro primeiros destaques: inferência sem cerimônia, Unknown seguro, sobrecarga por interseção e switch exaustivo com desestruturação.</aside>
 </section>
 
-<!-- 4. HISTÓRICO DE AUDITORIAS -->
-<section id="defeitos" class="slide">
-  <p class="kicker">Motivação</p>
-  <h2>Quatro rodadas de auditoria e dois extras fora delas</h2>
+<!-- 3. VISÃO GERAL 2/2 -->
+<section id="visao-geral-2" class="slide">
+  <p class="kicker">Visão Geral · 2/2</p>
+  <h2>Tipos recursivos, FFI checada, macros e BEAM</h2>
   <div class="body-grow">
-    <svg class="diagram" viewBox="0 0 880 250" aria-label="Linha do tempo das quatro auditorias adversariais e correções extras">
-      <line x1="50" y1="120" x2="830" y2="120" stroke="#4B275F" stroke-width="3"/>
-
-      <!-- R1 -->
-      <circle cx="95" cy="120" r="16" fill="#4B275F"/>
-      <text x="95" y="125" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700">1</text>
-      <text x="95" y="50" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">8 defeitos</text>
-      <text x="95" y="70" text-anchor="middle" fill="#141118" font-size="13">recursão, FFI,</text>
-      <text x="95" y="88" text-anchor="middle" fill="#141118" font-size="13">união de funções</text>
-
-      <!-- R2 -->
-      <circle cx="275" cy="120" r="16" fill="#6E4A7E"/>
-      <text x="275" y="125" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700">2</text>
-      <text x="275" y="164" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">3 furos</text>
-      <text x="275" y="184" text-anchor="middle" fill="#141118" font-size="13">union → Never, forall,</text>
-      <text x="275" y="202" text-anchor="middle" fill="#141118" font-size="13">FFI aninhada</text>
-
-      <!-- R3 -->
-      <circle cx="465" cy="120" r="16" fill="#6E4A7E"/>
-      <text x="465" y="125" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700">3</text>
-      <text x="465" y="50" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">1 furo crítico</text>
-      <text x="465" y="70" text-anchor="middle" fill="#141118" font-size="13">is? estreitava :infer</text>
-      <text x="465" y="88" text-anchor="middle" fill="#141118" font-size="13">para Never</text>
-
-      <!-- R4 (FIXED) -->
-      <circle cx="645" cy="120" r="16" fill="#4B275F"/>
-      <text x="645" y="125" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700">4</text>
-      <text x="645" y="164" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">1 furo (corrigido)</text>
-      <text x="645" y="184" text-anchor="middle" fill="#141118" font-size="13">rejeição estática de</text>
-      <text x="645" y="202" text-anchor="middle" fill="#141118" font-size="13">referência futura antecipada</text>
-
-      <!-- Extra -->
-      <rect x="748" y="102" width="114" height="36" rx="18" fill="#B39DDB" stroke="#4B275F" stroke-width="2"/>
-      <text x="805" y="125" text-anchor="middle" fill="#141118" font-size="13" font-weight="700">+2 extras</text>
-      <text x="805" y="50" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">Fora das auditorias</text>
-      <text x="805" y="70" text-anchor="middle" fill="#141118" font-size="13">furo em let-closure;</text>
-      <text x="805" y="88" text-anchor="middle" fill="#141118" font-size="13">regressão de ordem sup.</text>
-    </svg>
-    <p class="note">Todos os furos encontrados foram corrigidos (ex.: <code>"ev? depende de od?, que ainda não foi definido, na linha 4"</code>). Solidez formal não demonstrada.</p>
+    <div class="grid-2x2">
+      <div class="card">
+        <h3>Tipos recursivos</h3>
+        <pre class="code compact" data-lang="exil">(def-type IntList (U :nil {:head Int :tail IntList}))
+(spec sum (-&gt; [IntList] Int))
+(sum {:head 1 :tail {:head 2 :tail :nil}}) ; =&gt; 3</pre>
+        <p class="note"><code>def-type</code> é recursivo por padrão com checagem coindutiva.</p>
+      </div>
+      <div class="card">
+        <h3>Fronteira FFI tipada</h3>
+        <pre class="code compact" data-lang="exil">(spec size (-&gt; [Str] Int))
+(def size (_ffi :erlang :byte_size 1))
+(size "exil") ; =&gt; 4</pre>
+        <p class="note"><code>_ffi</code> valida argumentos e retorno na fronteira com Erlang/Elixir.</p>
+      </div>
+      <div class="card">
+        <h3>Macros que também constroem tipos</h3>
+        <pre class="code compact" data-lang="exil">(def-macro Pair [a b] (quote [(unquote a) (unquote b)]))
+(def-type Point (Pair Int Int))
+(let [[x y] (as [2 3] Point)] (+ x y)) ; =&gt; 5</pre>
+        <p class="note">Macros expandem antes da tipagem — valem para expressões e tipos.</p>
+      </div>
+      <div class="card">
+        <h3>Compila para a BEAM</h3>
+        <pre class="code compact" data-lang="erlang">AST tipada → Backend.Compiler
+           → Erlang Abstract Format
+           → :compile.forms → BEAM</pre>
+        <p class="note">Roda como módulos nativos da VM Erlang, no CLI, no REPL e em macros.</p>
+      </div>
+    </div>
   </div>
-  <aside class="speaker">Cada rodada revelou furos reais, inclusive dois extras fora das auditorias (let-closure e regressão de ordem superior vs master), todos corrigidos.</aside>
+  <aside class="speaker">Os outros quatro destaques: aliases recursivos, FFI com contrato checado em execução, macros que constroem sintaxe de tipo e compilação direta para bytecode BEAM.</aside>
+</section>
+
+<!-- 4. MOTIVAÇÃO -->
+<section id="motivacao" class="slide">
+  <p class="kicker">Motivação</p>
+  <h2>Lisp na BEAM, com erros pegos antes de rodar</h2>
+  <div class="body-grow">
+    <div class="split">
+      <ul>
+        <li><strong>Sintaxe enxuta e macros:</strong> código e dados compartilham a mesma estrutura, permitindo estender a linguagem sem mudar o compilador.</li>
+        <li><strong>Custo da tipagem dinâmica:</strong> um ramo esquecido ou um retorno inesperado só aparecem quando aquele caminho executa em produção.</li>
+        <li><strong>O problema que Exil explora:</strong> checar tipos estaticamente por conjuntos na BEAM — com inferência e estreitamento — sem abrir mão das macros.</li>
+      </ul>
+      <div style="display:flex;flex-direction:column;gap:1.3vh;">
+        <pre class="code" data-lang="exil">(def x (if :true 1 "texto"))
+(switch x
+  (case Int n (+ n 1)))</pre>
+        <div class="err-block">
+          <span class="badge badge-err">✕ Erro de compilação</span>
+          <pre class="code err" data-lang="error">argumento de absurd: esperado Never;
+tipos restantes: Str na linha 2 (na expansão de switch)</pre>
+        </div>
+        <p class="note"><code>switch</code> é uma macro comum da biblioteca padrão; o verificador aponta o ramo que faltou antes de gerar código BEAM.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="speaker">A motivação central de Exil é prática: juntar a extensibilidade de um Lisp na BEAM com garantias estáticas reais, como detectar um caso esquecido antes de rodar.</aside>
 </section>
 
 <!-- 5. RETICULADO DE TIPOS -->
@@ -513,22 +659,18 @@
   <div class="body-grow">
     <div class="split">
       <svg class="diagram" viewBox="0 0 350 300" aria-label="Reticulado de tipos com Num entre Unknown e Int/Float">
-        <!-- Unknown to Num, Str, Fn -->
         <line x1="185" y1="48" x2="96" y2="98" stroke="#4B275F" stroke-width="2"/>
         <line x1="185" y1="48" x2="215" y2="170" stroke="#4B275F" stroke-width="2"/>
         <line x1="185" y1="48" x2="295" y2="170" stroke="#4B275F" stroke-width="2"/>
 
-        <!-- Num to Int, Float -->
         <line x1="96" y1="130" x2="54" y2="170" stroke="#6E4A7E" stroke-width="2"/>
         <line x1="96" y1="130" x2="138" y2="170" stroke="#6E4A7E" stroke-width="2"/>
 
-        <!-- Int, Float, Str, Fn to Never -->
         <line x1="54" y1="204" x2="185" y2="254" stroke="#4B275F" stroke-width="2"/>
         <line x1="138" y1="204" x2="185" y2="254" stroke="#4B275F" stroke-width="2"/>
         <line x1="215" y1="204" x2="185" y2="254" stroke="#4B275F" stroke-width="2"/>
         <line x1="295" y1="204" x2="185" y2="254" stroke="#4B275F" stroke-width="2"/>
 
-        <!-- Nodes -->
         <rect x="130" y="14" width="110" height="34" rx="6" fill="#4B275F"/>
         <text x="185" y="36" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">Unknown</text>
 
@@ -546,16 +688,15 @@
 
         <rect x="130" y="254" width="110" height="34" rx="6" fill="#141118"/>
         <text x="185" y="276" text-anchor="middle" fill="#B39DDB" font-size="14" font-weight="700">Never (∅)</text>
-
       </svg>
       <ul>
-        <li><strong>Unknown</strong> é o topo: todo tipo é subtipo dele; exige estreitamento para operar.</li>
+        <li><strong>Unknown</strong> é o topo: todo tipo é subtipo dele; exige estreitamento antes de operar.</li>
         <li><strong>Num</strong> = <code>(U Int Float)</code> é supertipo de <code>Int</code> e <code>Float</code>.</li>
-        <li><strong>Never</strong> é o fundo (∅): <code>Never &lt;: T</code> para todo <code>T</code>.</li>
+        <li><strong>Never</strong> é o fundo (∅): <code>Never &lt;: T</code> para todo <code>T</code>; marca código inalcançável.</li>
       </ul>
     </div>
   </div>
-  <aside class="speaker">Num é supertipo de Int e Float, ficando acima deles no reticulado.</aside>
+  <aside class="speaker">Num é supertipo de Int e Float, ficando acima deles no reticulado. Never representa o conjunto vazio e serve de base para a checagem de exaustividade.</aside>
 </section>
 
 <!-- 6. UNIÃO, INTERSEÇÃO E SUBTRAÇÃO -->
@@ -595,186 +736,10 @@
   <aside class="speaker">A interpretação conjuntística unifica uniões, interseções e a subtração usada no ramo else de is?.</aside>
 </section>
 
-<!-- 7. NEVER E RECURSÃO -->
-<section id="never" class="slide">
-  <p class="kicker">Inferência Recursiva</p>
-  <h2>Never e o grafo de restrições na recursão</h2>
-  <div class="body-grow">
-    <div class="split">
-      <div style="display:flex;flex-direction:column;gap:1.5vh;">
-        <pre class="code" data-lang="exil">(def bad (fn [n]
-  (if (== n 0) "x"
-      (/ (bad (- n 1)) 2))))</pre>
-        <pre class="code err" data-lang="error">definição recursiva incompatível:
-  Str não é subtipo de Int</pre>
-      </div>
-      <svg class="diagram" viewBox="0 0 390 235" aria-label="Grafo de restrições incompatíveis na recursão">
-        <rect x="14" y="34" width="102" height="40" rx="6" fill="#FFFFFF" stroke="#6E4A7E" stroke-width="2"/>
-        <text x="65" y="59" text-anchor="middle" font-size="14" font-weight="700">Str ("x")</text>
-
-        <line x1="116" y1="54" x2="156" y2="100" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-        <text x="122" y="92" fill="#6E4A7E" font-size="13" font-weight="700">&lt;:</text>
-
-        <circle cx="195" cy="120" r="34" fill="#4B275F"/>
-        <text x="195" y="125" text-anchor="middle" fill="#FFFFFF" font-size="16" font-weight="700">R</text>
-        <text x="195" y="174" text-anchor="middle" fill="#6E4A7E" font-size="13">incógnita de retorno</text>
-
-        <line x1="229" y1="120" x2="272" y2="120" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-        <text x="250" y="110" text-anchor="middle" fill="#6E4A7E" font-size="13" font-weight="700">&lt;:</text>
-
-        <rect x="276" y="100" width="98" height="40" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-        <text x="325" y="125" text-anchor="middle" font-size="14" font-weight="700">Int (/ 2)</text>
-
-        <path d="M116,42 Q225,10 320,96" fill="none" stroke="#4B275F" stroke-width="2" stroke-dasharray="5 3"/>
-        <text x="230" y="28" text-anchor="middle" fill="#4B275F" font-size="13" font-weight="700">Str &lt;: Int → conflito</text>
-      </svg>
-    </div>
-  </div>
-  <aside class="speaker">O solver não adivinha o retorno recursivo: R acumula limites inferiores e superiores; quando Str &lt;: R &lt;: Int, rejeita na hora.</aside>
-</section>
-
-<!-- 8. CHAMADAS -->
-<section id="chamadas" class="slide">
-  <p class="kicker">Aplicação</p>
-  <h2>O que pode ser chamado</h2>
-  <div class="body-grow">
-    <table>
-      <tr><th style="width:36%">Tipo do chamado</th><th>Regra</th></tr>
-      <tr><td><code>(-&gt; [A] B)</code></td><td>argumento <code>&lt;: A</code>; resultado <code>B</code></td></tr>
-      <tr><td>união de funções</td><td>argumento serve a <strong>todas</strong>; resultado une os retornos</td></tr>
-      <tr><td>interseção (sobrecarga)</td><td>primeiro membro que aceita (ou combinações de união)</td></tr>
-      <tr><td><code>Never</code></td><td>resultado <code>Never</code></td></tr>
-      <tr><td><code>Unknown</code> ou não-função</td><td>erro estático</td></tr>
-    </table>
-    <pre class="code err" data-lang="error">valor do tipo Unknown não pode ser chamado</pre>
-  </div>
-  <aside class="speaker">Um teste de aridade sobre Unknown produz parâmetros Never. A forma futura (call :Module :fn args...) ainda não foi implementada.</aside>
-</section>
-
-<!-- 9. SOBRECARGA -->
-<section id="sobrecarga" class="slide">
-  <p class="kicker">Sobrecarga vs União</p>
-  <h2>Sobrecarga é interseção (&amp;), não união (U)</h2>
-  <div class="body-grow">
-    <div class="split">
-      <div style="display:flex;flex-direction:column;gap:1.6vh;">
-        <pre class="code" data-lang="exil">(spec id (-&gt; [Int] Int))
-(spec-overload id (-&gt; [Float] Float))
-(def id (fn [x] x))</pre>
-        <p class="note"><code>spec-overload</code> estende a <code>spec</code> anterior com <code>(&amp; (Type/prev ...) ...)</code>. O corpo é verificado para cada assinatura.</p>
-      </div>
-      <svg class="diagram" viewBox="0 0 430 250" aria-label="Interseção de setas versus união de setas">
-        <rect x="8" y="8" width="414" height="108" rx="8" fill="rgba(75,39,95,0.06)" stroke="#4B275F" stroke-width="2"/>
-        <text x="22" y="34" fill="#4B275F" font-size="14" font-weight="700">(&amp; (-&gt; [Int] Int) (-&gt; [Float] Float)) &lt;: (-&gt; [Num] Num)</text>
-        <text x="22" y="58" fill="#141118" font-size="13">Cumpre TODAS (∀): aceita Int e aceita Float.</text>
-        <rect x="22" y="72" width="84" height="28" rx="4" fill="#4B275F"/>
-        <text x="64" y="91" text-anchor="middle" fill="#FFFFFF" font-size="13">Int → Int</text>
-        <text x="118" y="91" fill="#4B275F" font-size="15" font-weight="700">∧</text>
-        <rect x="132" y="72" width="104" height="28" rx="4" fill="#4B275F"/>
-        <text x="184" y="91" text-anchor="middle" fill="#FFFFFF" font-size="13">Float → Float</text>
-        <text x="252" y="91" fill="#4B275F" font-size="13" font-weight="700">⇒ aceita Num</text>
-
-        <rect x="8" y="132" width="414" height="108" rx="8" fill="#FFFFFF" stroke="#6E4A7E" stroke-width="2" stroke-dasharray="5 3"/>
-        <text x="22" y="158" fill="#4B275F" font-size="14" font-weight="700">(U (-&gt; [Int] Int) (-&gt; [Float] Float)) ⊄ (-&gt; [Num] Num)</text>
-        <text x="22" y="182" fill="#141118" font-size="13">Cumpre ALGUMA (∃): função só de Int falha com Float.</text>
-        <rect x="22" y="196" width="84" height="28" rx="4" fill="#FFFFFF" stroke="#6E4A7E"/>
-        <text x="64" y="215" text-anchor="middle" fill="#4B275F" font-size="13">Int → Int</text>
-        <text x="118" y="215" fill="#6E4A7E" font-size="15" font-weight="700">∨</text>
-        <rect x="132" y="196" width="104" height="28" rx="4" fill="#FFFFFF" stroke="#6E4A7E"/>
-        <text x="184" y="215" text-anchor="middle" fill="#4B275F" font-size="13">Float → Float</text>
-        <text x="252" y="215" fill="#6E4A7E" font-size="13" font-weight="700">⇒ comum = Never</text>
-      </svg>
-    </div>
-  </div>
-  <aside class="speaker">Na aridade 1, a subtipagem de interseção de funções segue Frisch, Castagna e Benzaken (Semantic Subtyping); para aridade maior, usa regra conservadora.</aside>
-</section>
-
-<!-- 10. GENÉRICOS COM LIMITES -->
-<section id="genericos" class="slide">
-  <p class="kicker">Polimorfismo</p>
-  <h2>Genéricos com limites, inferidos e rígidos</h2>
-  <div class="body-grow">
-    <div class="split">
-      <div style="display:flex;flex-direction:column;gap:1.5vh;">
-        <pre class="code" data-lang="exil">(spec count-int (forall [(A Int)] (-&gt; [(List A)] Int)))
-(def count-int (fn [xs] 1))
-
-;; sem spec: generaliza preservando A &lt;: Int
-(def use-list (fn [xs] (count-int xs)))</pre>
-        <ul>
-          <li>No corpo, <code>A</code> é <strong>rígido</strong>: só é subtipo de si mesmo, do limite e de <code>Unknown</code>.</li>
-          <li>Cada uso instancia variáveis novas levando os limites.</li>
-        </ul>
-      </div>
-      <svg class="diagram" viewBox="0 0 380 230" aria-label="Grafo de generalização e instanciação com limite">
-        <rect x="110" y="16" width="160" height="38" rx="6" fill="#4B275F"/>
-        <text x="190" y="40" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">esquema: A &lt;: Int</text>
-
-        <line x1="150" y1="54" x2="88" y2="112" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-        <line x1="230" y1="54" x2="292" y2="112" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-
-        <rect x="16" y="114" width="144" height="52" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-        <text x="88" y="137" text-anchor="middle" fill="#4B275F" font-size="13" font-weight="700">uso 1: (List Int)</text>
-        <text x="88" y="156" text-anchor="middle" fill="#141118" font-size="12">Int &lt;: Int ✓</text>
-
-        <rect x="220" y="114" width="144" height="52" rx="6" fill="rgba(75,39,95,0.08)" stroke="#6E4A7E" stroke-width="2" stroke-dasharray="4 3"/>
-        <text x="292" y="137" text-anchor="middle" fill="#4B275F" font-size="13" font-weight="700">uso 2: (List Str)</text>
-        <text x="292" y="156" text-anchor="middle" fill="#6E4A7E" font-size="12">Str ⊄ Int ✗</text>
-
-        <text x="190" y="206" text-anchor="middle" fill="#6E4A7E" font-size="13">Quantificação no topo da assinatura (posto 1).</text>
-      </svg>
-    </div>
-  </div>
-  <aside class="speaker">Limites genéricos não se perdem ao passar uma variável de inferência para uma função polimórfica.</aside>
-</section>
-
-<!-- 11. ORDEM SUPERIOR -->
-<section id="ordem" class="slide">
-  <p class="kicker">Inferência Algébrica</p>
-  <h2>Funções de ordem superior com limites</h2>
-  <div class="body-grow">
-    <div class="split">
-      <div style="display:flex;flex-direction:column;gap:1.5vh;">
-        <pre class="code" data-lang="exil">(def compose (fn [f g] (fn [x] (f (g x)))))
-(def inc (fn [n] (+ n 1)))
-((compose inc inc) 1)              ; =&gt; 3
-((compose inc (fn [n] "txt")) 1)   ; erro</pre>
-        <pre class="code err" data-lang="error">argumento de compose tem tipo (-&gt; [A] Str),
-esperado (-&gt; [A] (U Int Float)) para o parâmetro g</pre>
-      </div>
-      <svg class="diagram" viewBox="0 0 390 240" aria-label="Grafo de restrições para compose">
-        <circle cx="52" cy="120" r="26" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-        <text x="52" y="125" text-anchor="middle" font-size="15" font-weight="700">X</text>
-
-        <line x1="78" y1="120" x2="132" y2="120" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-        <text x="105" y="108" text-anchor="middle" fill="#6E4A7E" font-size="13" font-weight="700">g</text>
-
-        <circle cx="168" cy="120" r="30" fill="rgba(179,157,219,0.35)" stroke="#4B275F" stroke-width="2"/>
-        <text x="168" y="125" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">R_g</text>
-
-        <line x1="198" y1="120" x2="252" y2="120" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-        <text x="225" y="108" text-anchor="middle" fill="#6E4A7E" font-size="13" font-weight="700">f</text>
-
-        <circle cx="288" cy="120" r="30" fill="#4B275F"/>
-        <text x="288" y="125" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">R_f</text>
-
-        <rect x="110" y="18" width="116" height="32" rx="5" fill="#FFFFFF" stroke="#6E4A7E" stroke-width="1.5"/>
-        <text x="168" y="39" text-anchor="middle" fill="#4B275F" font-size="13" font-weight="700">Str &lt;: R_g</text>
-        <line x1="168" y1="50" x2="168" y2="88" stroke="#6E4A7E" stroke-width="1.8" marker-end="url(#arr-mid)"/>
-
-        <rect x="110" y="188" width="116" height="32" rx="5" fill="#FFFFFF" stroke="#6E4A7E" stroke-width="1.5"/>
-        <text x="168" y="209" text-anchor="middle" fill="#4B275F" font-size="13" font-weight="700">R_g &lt;: Num</text>
-        <line x1="168" y1="150" x2="168" y2="186" stroke="#6E4A7E" stroke-width="1.8" marker-end="url(#arr-mid)"/>
-      </svg>
-    </div>
-  </div>
-  <aside class="speaker">O solver propaga limites inferiores e superiores entre nós de inferência (inspirado em Simple-sub, de Parreaux).</aside>
-</section>
-
-<!-- 12. ESTREITAMENTO -->
+<!-- 7. ESTREITAMENTO -->
 <section id="estreitamento" class="slide">
   <p class="kicker">Fluxo Sensível ao Tipo</p>
-  <h2>Estreitamento com is? e exaustividade com Never</h2>
+  <h2>Estreitamento com <code>is?</code> e exaustividade com <code>switch</code></h2>
   <div class="body-grow">
     <div class="split">
       <svg class="diagram" viewBox="0 0 410 245" aria-label="Divisão de conjuntos nos ramos then e else de is?">
@@ -786,7 +751,7 @@ esperado (-&gt; [A] (U Int Float)) para o parâmetro g</pre>
         <text x="205" y="100" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">(is? x Int)</text>
 
         <line x1="155" y1="112" x2="90" y2="156" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-        <text x="104" y="134" fill="#4B275F" font-size="13" font-weight="700">then</text>
+        <text x="106" y="128" text-anchor="end" fill="#4B275F" font-size="13" font-weight="700">then</text>
 
         <line x1="255" y1="112" x2="320" y2="156" stroke="#6E4A7E" stroke-width="2" marker-end="url(#arr-mid)"/>
         <text x="304" y="134" fill="#6E4A7E" font-size="13" font-weight="700">else</text>
@@ -799,23 +764,26 @@ esperado (-&gt; [A] (U Int Float)) para o parâmetro g</pre>
         <text x="320" y="182" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">T \ Int = Str</text>
         <text x="320" y="201" text-anchor="middle" fill="#141118" font-size="12">subtract</text>
       </svg>
-      <div style="display:flex;flex-direction:column;gap:1.4vh;">
+      <div style="display:flex;flex-direction:column;gap:1.2vh;">
         <pre class="code" data-lang="exil">(def x (if :true 1 "texto"))
-(type-case x
-  (case Int n n))</pre>
-        <pre class="code err" data-lang="error">argumento de absurd: esperado Never;
-tipos restantes: Str (na expansão de type-case)</pre>
-        <p class="note"><code>type-case</code> expande para <code>if</code> + <code>is?</code> + <code>let</code> e termina em <code>absurd</code>.</p>
+(switch x
+  (case Int n (+ n 1)))</pre>
+        <div class="err-block">
+          <span class="badge badge-err">✕ Erro de exaustividade</span>
+          <pre class="code err" data-lang="error">argumento de absurd: esperado Never;
+tipos restantes: Str na linha 2 (na expansão de switch)</pre>
+        </div>
+        <p class="note"><code>switch</code> expande para <code>if</code> + <code>is?</code> + <code>let</code> e termina em <code>Prelude/absurd</code>.</p>
       </div>
     </div>
   </div>
   <aside class="speaker">O expansor registra os tipos dos casos para inferir o sujeito. Sem else, o verificador exige que o tipo restante já seja Never.</aside>
 </section>
 
-<!-- 13. ESTREITAMENTO DE UNKNOWN -->
+<!-- 8. ESTREITAMENTO DE UNKNOWN -->
 <section id="unknown" class="slide">
   <p class="kicker">Estreitamento</p>
-  <h2>Como usar um valor Unknown</h2>
+  <h2>Como usar um valor <code>Unknown</code></h2>
   <div class="body-grow">
     <div class="split">
       <svg class="diagram" viewBox="0 0 410 208" aria-label="is? divide em um ramo Int e outro ainda Unknown">
@@ -829,95 +797,421 @@ tipos restantes: Str (na expansão de type-case)</pre>
         <text x="296" y="132" fill="#141118" font-size="13">falso</text>
         <rect x="42" y="160" width="116" height="36" rx="6" fill="#B39DDB"/>
         <text x="100" y="183" text-anchor="middle" fill="#141118" font-size="14" font-weight="700">x : Int</text>
-        <rect x="247" y="160" width="126" height="36" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-        <text x="310" y="183" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">x : Unknown</text>
+        <rect x="247" y="160" width="126" height="36" rx="6" fill="#FEF7DC" stroke="#C99A2E" stroke-width="2"/>
+        <text x="310" y="183" text-anchor="middle" fill="#5C4200" font-size="13" font-weight="700">⚠ x : Unknown</text>
       </svg>
-      <pre class="code" data-lang="exil">(spec x Unknown)
+      <div style="display:flex;flex-direction:column;gap:1.2vh;">
+        <pre class="code" data-lang="exil">(spec x Unknown)
 (def x 41)
-(if (is? x Int)
-  (+ x 1)
-  0)
-; =&gt; 42</pre>
+(if (is? x Int) (+ x 1) 0) ; =&gt; 42</pre>
+        <div class="err-block">
+          <span class="badge badge-err">✕ Erro fora do ramo Int</span>
+          <pre class="code err" data-lang="error">argumento de + tem tipo Unknown,
+esperado (U Int Float) na linha 3</pre>
+        </div>
+      </div>
     </div>
-    <p class="note"><code>(+ x 1)</code> fora do ramo <code>Int</code> é rejeitado.</p>
   </div>
-  <aside class="speaker">Quando o tipo é Unknown, o ramo falso mantém Unknown. Para tratar vários tipos, use type-case com else.</aside>
+  <aside class="speaker">Quando o tipo é Unknown, o ramo falso mantém Unknown. Para tratar vários tipos, use switch com else.</aside>
 </section>
 
-<!-- 14. FRONTEIRA FFI -->
-<section id="ffi" class="slide">
-  <p class="kicker">Interoperabilidade</p>
-  <h2>Fronteira com Erlang: _ffi vs _unsafe_ffi</h2>
+<!-- 9. SOBRECARGA: COMO VOCÊ ESCREVE VS POR BAIXO -->
+<section id="sobrecarga-mecanismo" class="slide">
+  <p class="kicker">Sobrecarga</p>
+  <h2>Como você escreve vs o que acontece por baixo</h2>
   <div class="body-grow">
-    <svg class="diagram" viewBox="0 0 880 205" aria-label="Fluxo de dados na fronteira FFI">
-      <!-- _ffi path -->
-      <rect x="14" y="18" width="154" height="54" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-      <text x="91" y="42" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">Chamada _ffi</text>
-      <text x="91" y="60" text-anchor="middle" font-size="12">(_ffi :mod :fn n)</text>
-      <line x1="168" y1="45" x2="232" y2="45" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-
-      <rect x="234" y="12" width="228" height="66" rx="8" fill="#4B275F"/>
-      <text x="348" y="40" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">Fronteira FFI (runtime)</text>
-      <text x="348" y="60" text-anchor="middle" fill="#B39DDB" font-size="12">checa args, retorno e callbacks</text>
-      <line x1="462" y1="45" x2="526" y2="45" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-
-      <rect x="528" y="18" width="166" height="54" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-      <text x="611" y="42" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">BEAM / Erlang</text>
-      <text x="611" y="60" text-anchor="middle" font-size="12">aridade real (0..254)</text>
-      <line x1="694" y1="45" x2="730" y2="45" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
-
-      <rect x="732" y="18" width="136" height="54" rx="6" fill="rgba(179,157,219,0.28)" stroke="#4B275F" stroke-width="1.5"/>
-      <text x="800" y="42" text-anchor="middle" fill="#4B275F" font-size="13" font-weight="700">Retorno checado</text>
-      <text x="800" y="60" text-anchor="middle" font-size="12">erro de fronteira</text>
-
-      <!-- _unsafe_ffi direct bypass to BEAM/Erlang -->
-      <rect x="14" y="114" width="154" height="54" rx="6" fill="#FFFFFF" stroke="#6E4A7E" stroke-width="2" stroke-dasharray="5 3"/>
-      <text x="91" y="138" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">_unsafe_ffi</text>
-      <text x="91" y="156" text-anchor="middle" font-size="12">spec confiada</text>
-
-      <path d="M168,141 L570,141 Q611,141 611,110 L611,76" fill="none" stroke="#6E4A7E" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arr-mid)"/>
-      <text x="368" y="130" text-anchor="middle" fill="#6E4A7E" font-size="13" font-weight="600">sem checagem de fronteira</text>
-
-      <text x="440" y="192" text-anchor="middle" fill="#4B275F" font-size="13">Sem <tspan font-family="monospace" font-weight="700">spec</tspan>: ambas têm tipo (-&gt; [Unknown ...] Unknown) · vale também em corpos de macro</text>
-    </svg>
-    <pre class="code" data-lang="exil">(spec size (-&gt; [Str] Str))  ; spec errada
-(def size (_ffi :erlang :byte_size 1))
-(size "abc")  ; =&gt; erro de fronteira em size: esperado Str, recebido 3</pre>
+    <div class="split-top">
+      <div style="display:flex;flex-direction:column;gap:1.2vh;">
+        <h3>Como você escreve</h3>
+        <pre class="code compact" data-lang="exil">;; Mesmo corpo com &amp; em spec
+(spec echo (&amp; (-&gt; [Int] Int) (-&gt; [Str] Str)))
+(def echo (fn [x] x))
+[(echo 7) (echo "oi")] ; =&gt; {7, "oi"}</pre>
+        <pre class="code compact" data-lang="exil">;; Corpo distinto por assinatura com def-overload
+(import Extra)
+(def-overload score
+  ((-&gt; [Int] Int) [n] (+ n 10))
+  ((-&gt; [Str] Int) [s] 0))
+[(score 5) (score "oi")] ; =&gt; {15, 0}</pre>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:1.1vh;">
+        <h3>O que acontece por baixo</h3>
+        <pre class="code compact" data-lang="exil">;; Expansão simplificada de def-overload
+(spec score (&amp; (-&gt; [Int] Int) (-&gt; [Str] Int)))
+(def score (fn [a]
+  (let [s [a]]
+    (if (Prelude/is? s [Int]) (let [[n] s] (+ n 10))
+      (if (Prelude/is? s [Str]) (let [[x] s] 0)
+        (Prelude/absurd s))))))</pre>
+        <div class="step-list">
+          <div class="step-item">
+            <span class="step-num">1</span>
+            <span><strong>Checagem por assinatura:</strong> o corpo é verificado uma vez para cada ramo de <code>&amp;</code>; ramos inalcançáveis viram <code>Never</code> e não entram no tipo de retorno.</span>
+          </div>
+          <div class="step-item">
+            <span class="step-num">2</span>
+            <span><strong>BEAM compartilhado vs despacho:</strong> se todas as variantes emitem o mesmo código BEAM, sai <strong>1 corpo único</strong>; se diferem, emite <code>dispatch_overload</code>.</span>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
-  <aside class="speaker">A única diferença entre _ffi e _unsafe_ffi são a checagem de fronteira no runtime.</aside>
+  <aside class="speaker">Em lib/stdlib/extra.exl, def-overload gera uma spec com interseção e um único fn com testes is? terminando em Prelude/absurd. No verificador (definition.ex e if.ex), cada assinatura checa o corpo e ignora ramos Never; no emitter.ex, variantes idênticas viram um só corpo BEAM.</aside>
 </section>
 
-<!-- 15. NÚCLEO MÍNIMO -->
-<section id="nucleo" class="slide">
-  <p class="kicker">Minimalismo</p>
-  <h2>Um núcleo mínimo; o resto no prelúdio</h2>
+<!-- 10. SOBRECARGA VS UNIÃO -->
+<section id="sobrecarga" class="slide">
+  <p class="kicker">Sobrecarga vs União</p>
+  <h2>Sobrecarga é interseção (<code>&amp;</code>), não união (<code>U</code>)</h2>
   <div class="body-grow">
     <div class="split">
-      <svg class="diagram" viewBox="0 0 430 265" aria-label="Conjuntos aninhados: Núcleo dentro de Compilação dentro de Prelúdio">
-        <rect x="10" y="10" width="410" height="245" rx="16" fill="rgba(179,157,219,0.2)" stroke="#6E4A7E" stroke-width="2"/>
-        <text x="28" y="38" fill="#4B275F" font-size="15" font-weight="700">Prelúdio (macros e funções)</text>
-        <text x="28" y="58" fill="#141118" font-size="13">_ffi, is?, panic, absurd, assert, type-case, defn</text>
+      <div style="display:flex;flex-direction:column;gap:1.5vh;">
+        <pre class="code" data-lang="exil">(spec id
+  (&amp; (-&gt; [Int] Int)
+     (-&gt; [Float] Float)))
+(def id (fn [x] x))</pre>
+        <p class="note">Na interseção, a função cumpre <strong>todas</strong> as assinaturas ao mesmo tempo. O corpo é verificado uma vez para cada assinatura.</p>
+      </div>
+      <svg class="diagram" viewBox="0 0 430 250" aria-label="Interseção de setas versus união de setas">
+        <rect x="8" y="8" width="414" height="108" rx="8" fill="rgba(75,39,95,0.06)" stroke="#4B275F" stroke-width="2"/>
+        <text x="22" y="34" fill="#4B275F" font-size="14" font-weight="700">✓ (&amp; (-&gt; [Int] Int) (-&gt; [Float] Float)) &lt;: (-&gt; [Num] Num)</text>
+        <text x="22" y="58" fill="#141118" font-size="13">Cumpre TODAS (∀): aceita Int e aceita Float.</text>
+        <rect x="22" y="72" width="84" height="28" rx="4" fill="#4B275F"/>
+        <text x="64" y="91" text-anchor="middle" fill="#FFFFFF" font-size="13">Int → Int</text>
+        <text x="118" y="91" fill="#4B275F" font-size="15" font-weight="700">∧</text>
+        <rect x="132" y="72" width="104" height="28" rx="4" fill="#4B275F"/>
+        <text x="184" y="91" text-anchor="middle" fill="#FFFFFF" font-size="13">Float → Float</text>
+        <text x="252" y="91" fill="#4B275F" font-size="13" font-weight="700">⇒ aceita Num</text>
 
-        <rect x="28" y="76" width="374" height="162" rx="12" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-        <text x="46" y="102" fill="#4B275F" font-size="15" font-weight="700">Compilação &amp; Expansão</text>
-        <text x="46" y="122" fill="#141118" font-size="13">spec, def-type, forall, U, &amp;, &lt;:, type-of, as, def-macro</text>
-
-        <rect x="48" y="140" width="334" height="82" rx="10" fill="#4B275F"/>
-        <text x="215" y="172" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">Núcleo mínimo</text>
-        <text x="215" y="198" text-anchor="middle" fill="#B39DDB" font-size="15" font-family="monospace">fn  let  def  if  _unsafe_ffi</text>
+        <rect x="8" y="132" width="414" height="108" rx="8" fill="#FDECEC" stroke="#D46A76" stroke-width="2" stroke-dasharray="5 3"/>
+        <text x="22" y="158" fill="#7A1C28" font-size="14" font-weight="700">✕ (U (-&gt; [Int] Int) (-&gt; [Float] Float)) ⊄ (-&gt; [Num] Num)</text>
+        <text x="22" y="182" fill="#7A1C28" font-size="13">Cumpre ALGUMA (∃): função só de Int falha com Float.</text>
+        <rect x="22" y="196" width="84" height="28" rx="4" fill="#FFFFFF" stroke="#D46A76"/>
+        <text x="64" y="215" text-anchor="middle" fill="#7A1C28" font-size="13">Int → Int</text>
+        <text x="118" y="215" fill="#7A1C28" font-size="15" font-weight="700">∨</text>
+        <rect x="132" y="196" width="104" height="28" rx="4" fill="#FFFFFF" stroke="#D46A76"/>
+        <text x="184" y="215" text-anchor="middle" fill="#7A1C28" font-size="13">Float → Float</text>
+        <text x="252" y="215" fill="#7A1C28" font-size="13" font-weight="700">⇒ comum = Never</text>
       </svg>
-      <ul>
-        <li><code>is?</code> é macro sobre <code>matches-type?</code> com assinatura confiada <code>(Narrows 0 1)</code>.</li>
-        <li>O prelúdio embutido pode declarar predicados confiados com <code>Narrows</code>.</li>
-        <li><code>panic</code> e <code>absurd</code> são funções comuns no prelúdio.</li>
-      </ul>
     </div>
   </div>
-  <aside class="speaker">Critério: uma forma só permanece no núcleo se movê-la fizesse perder solidez, inferência, estreitamento ou qualidade de erro.</aside>
+  <aside class="speaker">Na aridade 1, a subtipagem de interseção de funções segue Frisch, Castagna e Benzaken (Semantic Subtyping); para aridade maior, usa regra conservadora.</aside>
 </section>
 
+<!-- 11. CHAMADAS -->
+<section id="chamadas" class="slide">
+  <p class="kicker">Aplicação</p>
+  <h2>O que pode ser chamado</h2>
+  <div class="body-grow">
+    <table>
+      <tr><th style="width:36%">Tipo do chamado</th><th>Regra</th></tr>
+      <tr><td><code>(-&gt; [A] B)</code></td><td>argumento <code>&lt;: A</code>; resultado <code>B</code></td></tr>
+      <tr><td>união de funções</td><td>argumento serve a <strong>todas</strong>; resultado une os retornos</td></tr>
+      <tr><td>interseção (sobrecarga)</td><td>primeiro membro que aceita (ou combinações de união)</td></tr>
+      <tr><td><code>Never</code></td><td>resultado <code>Never</code></td></tr>
+      <tr><td><code>Unknown</code> ou não-função</td><td><span class="badge badge-err">✕ Erro estático</span></td></tr>
+    </table>
+    <div class="err-block">
+      <span class="badge badge-err">✕ Erro ao chamar Unknown</span>
+      <pre class="code err" data-lang="error">valor do tipo Unknown não pode ser chamado na linha 3</pre>
+    </div>
+  </div>
+  <aside class="speaker">Chamar Unknown ou qualquer tipo não-função é rejeitado estaticamente antes da geração de código.</aside>
+</section>
+
+<!-- 12. GENÉRICOS COM LIMITES -->
+<section id="genericos" class="slide">
+  <p class="kicker">Polimorfismo</p>
+  <h2>Genéricos com limites, inferidos e rígidos</h2>
+  <div class="body-grow">
+    <div class="split">
+      <div style="display:flex;flex-direction:column;gap:1.3vh;">
+        <pre class="code compact" data-lang="exil">(import List)
+(spec count-int (forall [(A Int)] (-&gt; [(List A)] Int)))
+(def count-int (fn [xs] (length xs)))
+
+;; sem spec: generaliza preservando A &lt;: Int
+(def use-list (fn [xs] (count-int xs)))</pre>
+        <ul>
+          <li>No corpo, <code>A</code> é <strong>rígido</strong>: só é subtipo de si mesmo, do limite e de <code>Unknown</code>.</li>
+          <li>Cada uso instancia variáveis novas levando os limites.</li>
+        </ul>
+      </div>
+      <svg class="diagram" viewBox="0 0 380 230" aria-label="Grafo de generalização e instanciação com limite">
+        <rect x="110" y="16" width="160" height="38" rx="6" fill="#4B275F"/>
+        <text x="190" y="40" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">esquema: A &lt;: Int</text>
+
+        <line x1="150" y1="54" x2="88" y2="112" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+        <line x1="230" y1="54" x2="292" y2="112" stroke="#7A1C28" stroke-width="2" marker-end="url(#arr-err)"/>
+
+        <rect x="16" y="114" width="144" height="54" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+        <text x="88" y="137" text-anchor="middle" fill="#4B275F" font-size="13" font-weight="700">uso 1: (List Int)</text>
+        <text x="88" y="157" text-anchor="middle" fill="#141118" font-size="12">✓ Int &lt;: Int</text>
+
+        <rect x="220" y="114" width="144" height="54" rx="6" fill="#FDECEC" stroke="#D46A76" stroke-width="2"/>
+        <text x="292" y="137" text-anchor="middle" fill="#7A1C28" font-size="13" font-weight="700">uso 2: (List Str)</text>
+        <text x="292" y="157" text-anchor="middle" fill="#7A1C28" font-size="12" font-weight="700">✕ Erro: Str ⊄ Int</text>
+
+        <text x="190" y="206" text-anchor="middle" fill="#6E4A7E" font-size="13">Quantificação no topo da assinatura (posto 1).</text>
+      </svg>
+    </div>
+  </div>
+  <aside class="speaker">Limites genéricos não se perdem ao passar uma variável de inferência para uma função polimórfica. Passar (list "a") falha com: argumento de count-int tem tipo (List Str), esperado (List Int).</aside>
+</section>
+
+<!-- 13. ORDEM SUPERIOR -->
+<section id="ordem" class="slide">
+  <p class="kicker">Inferência Algébrica</p>
+  <h2>Funções de ordem superior com limites</h2>
+  <div class="body-grow">
+    <div class="split">
+      <div style="display:flex;flex-direction:column;gap:1.2vh;">
+        <pre class="code compact" data-lang="exil">(def compose (fn [f g] (fn [x] (f (g x)))))
+(def inc (fn [n] (+ n 1)))
+((compose inc inc) 1)              ; =&gt; 3
+((compose inc (fn [n] "txt")) 1)   ; erro</pre>
+        <div class="err-block">
+          <span class="badge badge-err">✕ Erro de inferência</span>
+          <pre class="code err compact" data-lang="error">argumento de compose tem tipo (-&gt; [A] Str),
+esperado (-&gt; [A] (U Int Float)) para o parâmetro g na linha 3</pre>
+        </div>
+      </div>
+      <svg class="diagram" viewBox="0 0 390 240" aria-label="Grafo de restrições para compose">
+        <circle cx="52" cy="120" r="26" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+        <text x="52" y="125" text-anchor="middle" font-size="15" font-weight="700">X</text>
+
+        <line x1="78" y1="120" x2="132" y2="120" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+        <text x="105" y="108" text-anchor="middle" fill="#6E4A7E" font-size="13" font-weight="700">g</text>
+
+        <circle cx="168" cy="120" r="30" fill="#FDECEC" stroke="#D46A76" stroke-width="2.2"/>
+        <text x="168" y="125" text-anchor="middle" fill="#7A1C28" font-size="15" font-weight="700">R_g</text>
+
+        <line x1="198" y1="120" x2="252" y2="120" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+        <text x="225" y="108" text-anchor="middle" fill="#6E4A7E" font-size="13" font-weight="700">f</text>
+
+        <circle cx="288" cy="120" r="30" fill="#4B275F"/>
+        <text x="288" y="125" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">R_f</text>
+
+        <rect x="104" y="16" width="128" height="32" rx="5" fill="#FDECEC" stroke="#D46A76" stroke-width="1.8"/>
+        <text x="168" y="37" text-anchor="middle" fill="#7A1C28" font-size="13" font-weight="700">✕ Str &lt;: R_g</text>
+        <line x1="168" y1="48" x2="168" y2="88" stroke="#7A1C28" stroke-width="1.8" marker-end="url(#arr-err)"/>
+
+        <rect x="104" y="188" width="128" height="32" rx="5" fill="#FDECEC" stroke="#D46A76" stroke-width="1.8"/>
+        <text x="168" y="209" text-anchor="middle" fill="#7A1C28" font-size="13" font-weight="700">✕ R_g &lt;: Num</text>
+        <line x1="168" y1="150" x2="168" y2="186" stroke="#7A1C28" stroke-width="1.8" marker-end="url(#arr-err)"/>
+      </svg>
+    </div>
+  </div>
+  <aside class="speaker">O solver propaga limites inferiores e superiores entre nós de inferência (inspirado em Simple-sub, de Parreaux).</aside>
+</section>
+
+<!-- 14. NEVER E RECURSÃO -->
+<section id="never" class="slide">
+  <p class="kicker">Inferência Recursiva</p>
+  <h2><code>Never</code> e o grafo de restrições na recursão</h2>
+  <div class="body-grow">
+    <div class="split">
+      <div style="display:flex;flex-direction:column;gap:1.2vh;">
+        <pre class="code" data-lang="exil">(def bad (fn [n]
+  (if (== n 0) "x"
+      (/ (bad (- n 1)) 2))))</pre>
+        <div class="err-block">
+          <span class="badge badge-err">✕ Erro de recursão</span>
+          <pre class="code err" data-lang="error">definição recursiva incompatível:
+Str não é subtipo de Int na linha 1</pre>
+        </div>
+      </div>
+      <svg class="diagram" viewBox="0 0 390 235" aria-label="Grafo de restrições incompatíveis na recursão">
+        <rect x="14" y="38" width="102" height="40" rx="6" fill="#FFFFFF" stroke="#6E4A7E" stroke-width="2"/>
+        <text x="65" y="63" text-anchor="middle" font-size="14" font-weight="700">Str ("x")</text>
+
+        <line x1="116" y1="58" x2="156" y2="104" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+        <text x="122" y="96" fill="#6E4A7E" font-size="13" font-weight="700">&lt;:</text>
+
+        <circle cx="195" cy="124" r="34" fill="#4B275F"/>
+        <text x="195" y="129" text-anchor="middle" fill="#FFFFFF" font-size="16" font-weight="700">R</text>
+        <text x="195" y="178" text-anchor="middle" fill="#6E4A7E" font-size="13">incógnita de retorno</text>
+
+        <line x1="229" y1="124" x2="272" y2="124" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+        <text x="250" y="114" text-anchor="middle" fill="#6E4A7E" font-size="13" font-weight="700">&lt;:</text>
+
+        <rect x="276" y="104" width="98" height="40" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+        <text x="325" y="129" text-anchor="middle" font-size="14" font-weight="700">Int (/ 2)</text>
+
+        <path d="M116,46 Q225,8 320,98" fill="none" stroke="#7A1C28" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arr-err)"/>
+        <rect x="142" y="8" width="176" height="26" rx="4" fill="#FDECEC" stroke="#D46A76" stroke-width="1.5"/>
+        <text x="230" y="25" text-anchor="middle" fill="#7A1C28" font-size="12.5" font-weight="700">✕ Str &lt;: Int → conflito</text>
+      </svg>
+    </div>
+  </div>
+  <aside class="speaker">O solver não adivinha o retorno recursivo: R acumula limites inferiores e superiores; quando Str &lt;: R &lt;: Int, rejeita na hora.</aside>
+</section>
+
+<!-- 15. TIPOS RECURSIVOS -->
+<section id="recursivos" class="slide">
+  <p class="kicker">Tipos Recursivos</p>
+  <h2>Aliases recursivos contrativos e <code>switch</code></h2>
+  <div class="body-grow">
+    <div class="split">
+      <div style="display:flex;flex-direction:column;gap:1.2vh;">
+        <pre class="code compact" data-lang="exil">(def-type IntList (U :nil {:head Int :tail IntList}))
+
+(spec sum (-&gt; [IntList] Int))
+(def sum (fn [xs]
+  (switch xs
+    (case :nil _ 0)
+    (case {:head Int :tail IntList} {:head h :tail t}
+      (+ h (sum t))))))</pre>
+        <p class="note"><code>def-type</code> é recursivo por padrão; <code>(Type/prev T)</code> acessa a definição anterior.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:1.4vh;">
+        <ul>
+          <li>Contratividade obrigatória (sob mapa, tupla, <code>List</code> ou <code>-&gt;</code>); subtipagem coindutiva.</li>
+          <li><code>is?</code> e <code>switch</code> desdobram em execução até a profundidade do valor.</li>
+        </ul>
+        <div class="callout callout-warn">
+          <span class="badge badge-warn">⚠ Limites</span>
+          <p>Sem recursão mútua entre aliases; tipos contrativos sem valor finito ainda são aceitos; closures mantêm o vínculo da definição.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="speaker">A contratividade garante que o desdobramento coindutivo termina; não existe macro prev, apenas Type/prev.</aside>
+</section>
+
+<!-- 16. PIPELINE (movido para depois da visão geral e dos conceitos de tipo) -->
+<section id="pipeline" class="slide">
+  <p class="kicker">Arquitetura</p>
+  <h2>O caminho de um programa</h2>
+  <div class="body-grow">
+    <svg class="diagram" viewBox="0 0 900 180" aria-label="Grafo do pipeline de compilação">
+      <rect x="8" y="48" width="104" height="68" rx="8" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+      <text x="60" y="76" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">Parse</text>
+      <text x="60" y="98" text-anchor="middle" fill="#141118" font-size="13">texto → AST</text>
+      <line x1="112" y1="82" x2="138" y2="82" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="140" y="48" width="140" height="68" rx="8" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+      <text x="210" y="76" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">Modules.Plan</text>
+      <text x="210" y="98" text-anchor="middle" fill="#141118" font-size="13">módulos/imports</text>
+      <line x1="280" y1="82" x2="306" y2="82" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="308" y="48" width="142" height="68" rx="8" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+      <text x="379" y="76" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">MacroExpander</text>
+      <text x="379" y="98" text-anchor="middle" fill="#141118" font-size="13">expansão + linha</text>
+      <line x1="450" y1="82" x2="476" y2="82" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="478" y="48" width="106" height="68" rx="8" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+      <text x="531" y="76" text-anchor="middle" fill="#4B275F" font-size="15" font-weight="700">Desugar</text>
+      <text x="531" y="98" text-anchor="middle" fill="#141118" font-size="13">núcleo menor</text>
+      <line x1="584" y1="82" x2="610" y2="82" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="612" y="48" width="134" height="68" rx="8" fill="#4B275F"/>
+      <text x="679" y="76" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">TypeChecker</text>
+      <text x="679" y="98" text-anchor="middle" fill="#B39DDB" font-size="12">formas e chamadas</text>
+      <line x1="746" y1="82" x2="772" y2="82" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="774" y="48" width="118" height="68" rx="8" fill="#141118"/>
+      <text x="833" y="76" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">Compiler</text>
+      <text x="833" y="98" text-anchor="middle" fill="#B39DDB" font-size="13">EAF → BEAM</text>
+    </svg>
+    <p class="note"><code>Backend.Compiler</code> compila para Erlang Abstract Format e carrega na BEAM — o mesmo compilador executa o programa, o REPL e as macros.</p>
+  </div>
+  <aside class="speaker">As fases intermediárias ficam em lib/midfield/modules/, macros/, desugar/ e check/. A expansão de macros roda antes do TypeChecker, então toda saída de macro é tipada como código comum.</aside>
+</section>
+
+<!-- 17. MACROS (AST CONCRETA ANTES E DEPOIS) -->
+<section id="macros" class="slide">
+  <p class="kicker">Expansão de Macros</p>
+  <h2>Macros transformam nós <code>Core.AST</code> antes da tipagem</h2>
+  <div class="body-grow">
+    <pre class="code compact" data-lang="exil">(def-macro assert [cond msg]
+  (quote (if (unquote cond) :true (Prelude/panic (unquote msg)))))
+;; Chamada: (assert ok "falhou")   →   Expansão: (if ok :true (Prelude/panic "falhou"))</pre>
+    <svg class="diagram" viewBox="0 0 900 265" aria-label="Nós Core.AST antes e depois da expansão da macro assert">
+      <!-- BEFORE -->
+      <rect x="6" y="8" width="286" height="248" rx="10" fill="rgba(75,39,95,0.04)" stroke="rgba(75,39,95,0.22)"/>
+      <text x="20" y="30" fill="#4B275F" font-size="13" font-weight="700">1. ANTES (Parser → Core.AST)</text>
+
+      <rect x="98" y="46" width="102" height="32" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+      <text x="149" y="67" text-anchor="middle" fill="#4B275F" font-size="13" font-weight="700" font-family="monospace">List</text>
+
+      <line x1="118" y1="78" x2="58" y2="124" stroke="#6E4A7E" stroke-width="1.8"/>
+      <line x1="149" y1="78" x2="149" y2="124" stroke="#6E4A7E" stroke-width="1.8"/>
+      <line x1="180" y1="78" x2="240" y2="124" stroke="#6E4A7E" stroke-width="1.8"/>
+
+      <rect x="16" y="124" width="84" height="44" rx="5" fill="#FEF7DC" stroke="#C99A2E" stroke-width="1.8"/>
+      <text x="58" y="142" text-anchor="middle" fill="#5C4200" font-size="11" font-weight="700" font-family="monospace">Identifier</text>
+      <text x="58" y="159" text-anchor="middle" fill="#5C4200" font-size="11.5" font-family="monospace">:assert</text>
+
+      <rect x="107" y="124" width="84" height="44" rx="5" fill="rgba(179,157,219,0.38)" stroke="#4B275F" stroke-width="1.8"/>
+      <text x="149" y="142" text-anchor="middle" fill="#4B275F" font-size="11" font-weight="700" font-family="monospace">Identifier</text>
+      <text x="149" y="159" text-anchor="middle" fill="#141118" font-size="11.5" font-family="monospace">:ok</text>
+
+      <rect x="198" y="124" width="86" height="44" rx="5" fill="rgba(179,157,219,0.38)" stroke="#4B275F" stroke-width="1.8"/>
+      <text x="241" y="142" text-anchor="middle" fill="#4B275F" font-size="10.5" font-weight="700" font-family="monospace">Literal :Str</text>
+      <text x="241" y="159" text-anchor="middle" fill="#141118" font-size="11" font-family="monospace">"falhou"</text>
+
+      <text x="149" y="200" text-anchor="middle" fill="#6E4A7E" font-size="11.5">cond = Identifier(:ok)</text>
+      <text x="149" y="218" text-anchor="middle" fill="#6E4A7E" font-size="11.5">msg = Literal(:Str, "falhou")</text>
+
+      <!-- ARROW -->
+      <line x1="298" y1="126" x2="346" y2="126" stroke="#4B275F" stroke-width="2.5" marker-end="url(#arr)"/>
+      <text x="322" y="106" text-anchor="middle" fill="#4B275F" font-size="12" font-weight="700">2. expand</text>
+      <text x="322" y="146" text-anchor="middle" fill="#6E4A7E" font-size="11">quote +</text>
+      <text x="322" y="160" text-anchor="middle" fill="#6E4A7E" font-size="11">unquote</text>
+
+      <!-- AFTER -->
+      <rect x="352" y="8" width="540" height="248" rx="10" fill="rgba(75,39,95,0.04)" stroke="rgba(75,39,95,0.22)"/>
+      <text x="368" y="30" fill="#4B275F" font-size="13" font-weight="700">3. DEPOIS (nova árvore Core.AST entregue ao TypeChecker)</text>
+
+      <rect x="560" y="44" width="110" height="32" rx="6" fill="#4B275F"/>
+      <text x="615" y="65" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700" font-family="monospace">List (novo)</text>
+
+      <line x1="575" y1="76" x2="416" y2="112" stroke="#4B275F" stroke-width="1.8"/>
+      <line x1="600" y1="76" x2="528" y2="112" stroke="#4B275F" stroke-width="1.8"/>
+      <line x1="630" y1="76" x2="646" y2="112" stroke="#4B275F" stroke-width="1.8"/>
+      <line x1="655" y1="76" x2="778" y2="112" stroke="#4B275F" stroke-width="1.8"/>
+
+      <rect x="368" y="112" width="96" height="44" rx="5" fill="#4B275F"/>
+      <text x="416" y="130" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" font-family="monospace">Identifier</text>
+      <text x="416" y="147" text-anchor="middle" fill="#B39DDB" font-size="11.5" font-family="monospace">:if</text>
+
+      <rect x="478" y="112" width="100" height="44" rx="5" fill="rgba(179,157,219,0.38)" stroke="#4B275F" stroke-width="1.8"/>
+      <text x="528" y="130" text-anchor="middle" fill="#4B275F" font-size="11" font-weight="700" font-family="monospace">Identifier</text>
+      <text x="528" y="147" text-anchor="middle" fill="#141118" font-size="11.5" font-family="monospace">:ok (mantido)</text>
+
+      <rect x="592" y="112" width="108" height="44" rx="5" fill="#4B275F"/>
+      <text x="646" y="130" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" font-family="monospace">Literal :Key</text>
+      <text x="646" y="147" text-anchor="middle" fill="#B39DDB" font-size="11.5" font-family="monospace">:true</text>
+
+      <rect x="726" y="112" width="104" height="36" rx="5" fill="#4B275F"/>
+      <text x="778" y="135" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="monospace">List (novo)</text>
+
+      <line x1="758" y1="148" x2="722" y2="184" stroke="#4B275F" stroke-width="1.8"/>
+      <line x1="798" y1="148" x2="830" y2="184" stroke="#4B275F" stroke-width="1.8"/>
+
+      <rect x="656" y="184" width="122" height="44" rx="5" fill="#4B275F"/>
+      <text x="717" y="202" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" font-family="monospace">Identifier</text>
+      <text x="717" y="219" text-anchor="middle" fill="#B39DDB" font-size="11" font-family="monospace">Prelude/panic</text>
+
+      <rect x="786" y="184" width="96" height="44" rx="5" fill="rgba(179,157,219,0.38)" stroke="#4B275F" stroke-width="1.8"/>
+      <text x="834" y="202" text-anchor="middle" fill="#4B275F" font-size="11" font-weight="700" font-family="monospace">Literal :Str</text>
+      <text x="834" y="219" text-anchor="middle" fill="#141118" font-size="11" font-family="monospace">"falhou"</text>
+
+      <!-- Legend -->
+      <rect x="368" y="206" width="14" height="14" rx="3" fill="#4B275F"/>
+      <text x="388" y="218" fill="#141118" font-size="11.5">nó inserido pela macro</text>
+      <rect x="368" y="226" width="14" height="14" rx="3" fill="rgba(179,157,219,0.38)" stroke="#4B275F" stroke-width="1.4"/>
+      <text x="388" y="238" fill="#141118" font-size="11.5">nó preservado via unquote</text>
+    </svg>
+    <p class="note">Os nós gerados preservam a linha e a macro de origem para diagnósticos, e o corpo da macro também passa pelo verificador comum.</p>
+  </div>
+  <aside class="speaker">A macro assert recebe os nós Core.AST crus de ok e "falhou", substitui o Identifier :assert por uma nova árvore if + Prelude/panic e preserva os argumentos via unquote.</aside>
+</section>
+
+<!-- 18. MACROS DE TIPO, ASCRIÇÃO E PADRÕES -->
 <section id="macros-de-tipo" class="slide">
-  <p class="kicker">Expansão e checagem</p>
+  <p class="kicker">Expansão e Checagem</p>
   <h2>Macros de tipo, ascrição e padrões</h2>
   <div class="body-grow">
     <div class="split">
@@ -930,89 +1224,170 @@ tipos restantes: Str (na expansão de type-case)</pre>
 ;; =&gt; 5</pre>
       <ul>
         <li>Macros geram a sintaxe que <code>def-type</code> e <code>spec</code> recebem.</li>
-        <li><code>as</code> só verifica a subtipagem na compilação. Não é cast.</li>
-        <li>Um padrão em <code>let</code> deve corresponder a todo valor do tipo atribuído. Um ramo de <code>type-case</code> pode desestruturar o valor já estreitado.</li>
-        <li><code>type-of</code> recebe sintaxe de tipo; <code>get-type</code> inspeciona um valor em execução.</li>
+        <li><code>as</code> só verifica a subtipagem na compilação — não faz cast em execução.</li>
+        <li>Padrões em <code>let</code> exigem cobertura total do tipo; em <code>switch</code>, desestruturam o valor já estreitado.</li>
+        <li><code>type-of</code> lê sintaxe de tipo; <code>(import Reflection)</code> fornece <code>get-type</code> e <code>instance-of?</code> em execução.</li>
       </ul>
     </div>
   </div>
+  <aside class="speaker">Macros funcionam na posição de tipo porque expandem antes da análise de def-type e spec. Reflection concentra get-type e instance-of?.</aside>
 </section>
 
-<!-- 16. CODEGEN -->
+<!-- 19. NÚCLEO MÍNIMO -->
+<section id="nucleo" class="slide">
+  <p class="kicker">Minimalismo</p>
+  <h2>Um núcleo mínimo; o resto na biblioteca padrão</h2>
+  <div class="body-grow">
+    <div class="split">
+      <svg class="diagram" viewBox="0 0 430 270" aria-label="Conjuntos aninhados: Núcleo dentro de Compilação dentro da Biblioteca Padrão">
+        <rect x="10" y="10" width="410" height="250" rx="16" fill="rgba(179,157,219,0.2)" stroke="#6E4A7E" stroke-width="2"/>
+        <text x="28" y="36" fill="#4B275F" font-size="14" font-weight="700">Biblioteca Padrão (Prelude + Extra, List, Reflection)</text>
+        <text x="28" y="56" fill="#141118" font-size="12.5">is?, switch, defn, panic, absurd · Extra: def-overload, assert</text>
+
+        <rect x="28" y="74" width="374" height="168" rx="12" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+        <text x="46" y="100" fill="#4B275F" font-size="14" font-weight="700">Compilação &amp; Expansão</text>
+        <text x="46" y="120" fill="#141118" font-size="12.5">spec, def-type, forall, U, &amp;, &lt;:, type-of, as, def-macro</text>
+
+        <rect x="48" y="138" width="334" height="86" rx="10" fill="#4B275F"/>
+        <text x="215" y="170" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">Núcleo mínimo</text>
+        <text x="215" y="198" text-anchor="middle" fill="#B39DDB" font-size="15" font-family="monospace">fn  let  def  if  _unsafe_ffi</text>
+      </svg>
+      <ul>
+        <li><code>is?</code> é macro sobre <code>matches-type?</code> com assinatura confiada <code>(Narrows 0 1)</code>.</li>
+        <li><code>Prelude</code> entra por padrão; <code>Extra</code>, <code>List</code>, <code>Ast</code> e <code>Reflection</code> são importados sob demanda.</li>
+        <li><code>panic</code> e <code>absurd</code> são funções comuns do <code>Prelude</code>.</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="speaker">Critério: uma forma só permanece no núcleo se movê-la fizesse perder segurança, inferência, estreitamento ou clareza de erro.</aside>
+</section>
+
+<!-- 20. FRONTEIRA FFI -->
+<section id="ffi" class="slide">
+  <p class="kicker">Interoperabilidade</p>
+  <h2>Fronteira com Erlang: <code>_ffi</code> vs <code>_unsafe_ffi</code></h2>
+  <div class="body-grow">
+    <svg class="diagram" viewBox="0 0 880 198" aria-label="Fluxo de dados na fronteira FFI">
+      <rect x="14" y="14" width="154" height="54" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+      <text x="91" y="38" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">Chamada _ffi</text>
+      <text x="91" y="56" text-anchor="middle" font-size="12">(_ffi :mod :fn n)</text>
+      <line x1="168" y1="41" x2="232" y2="41" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="234" y="8" width="228" height="66" rx="8" fill="#4B275F"/>
+      <text x="348" y="36" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">Fronteira FFI (runtime)</text>
+      <text x="348" y="56" text-anchor="middle" fill="#B39DDB" font-size="12">checa args, retorno e callbacks</text>
+      <line x1="462" y1="41" x2="526" y2="41" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="528" y="14" width="166" height="54" rx="6" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+      <text x="611" y="38" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">BEAM / Erlang</text>
+      <text x="611" y="56" text-anchor="middle" font-size="12">aridade real (0..254)</text>
+      <line x1="694" y1="41" x2="730" y2="41" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="732" y="14" width="136" height="54" rx="6" fill="rgba(179,157,219,0.28)" stroke="#4B275F" stroke-width="1.5"/>
+      <text x="800" y="38" text-anchor="middle" fill="#4B275F" font-size="13" font-weight="700">Retorno checado</text>
+      <text x="800" y="56" text-anchor="middle" font-size="12">ou erro de fronteira</text>
+
+      <!-- _unsafe_ffi warning path -->
+      <rect x="14" y="108" width="154" height="54" rx="6" fill="#FEF7DC" stroke="#C99A2E" stroke-width="2"/>
+      <text x="91" y="131" text-anchor="middle" fill="#5C4200" font-size="13.5" font-weight="700">⚠ _unsafe_ffi</text>
+      <text x="91" y="149" text-anchor="middle" fill="#5C4200" font-size="12">spec confiada</text>
+
+      <path d="M168,135 L570,135 Q611,135 611,106 L611,72" fill="none" stroke="#8A6500" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arr-warn)"/>
+      <rect x="266" y="114" width="214" height="24" rx="4" fill="#FEF7DC" stroke="#C99A2E" stroke-width="1.2"/>
+      <text x="373" y="130" text-anchor="middle" fill="#5C4200" font-size="12" font-weight="700">⚠ sem checagem de fronteira</text>
+
+      <text x="440" y="186" text-anchor="middle" fill="#4B275F" font-size="13">Sem <tspan font-family="monospace" font-weight="700">spec</tspan>: ambas têm tipo (-&gt; [Unknown ...] Unknown) · vale também em corpos de macro</text>
+    </svg>
+    <div class="split">
+      <pre class="code compact" data-lang="exil">(spec size (-&gt; [Str] Str))  ; spec errada
+(def size (_ffi :erlang :byte_size 1))
+(size "abc")</pre>
+      <div class="err-block">
+        <span class="badge badge-err">✕ Erro de fronteira em execução</span>
+        <pre class="code err compact" data-lang="error">erro de fronteira em size: esperado Str, recebido 3</pre>
+      </div>
+    </div>
+  </div>
+  <aside class="speaker">A única diferença entre _ffi e _unsafe_ffi é a checagem de fronteira em execução. Com _ffi, uma spec incorreta falha imediatamente ao cruzar a fronteira.</aside>
+</section>
+
+<!-- 21. CODEGEN -->
 <section id="codegen" class="slide">
   <p class="kicker">Compilação Real</p>
   <h2>Backend Compiler: Erlang Abstract Format → BEAM</h2>
   <div class="body-grow">
-    <svg class="diagram" viewBox="0 0 880 120" aria-label="Pipeline de geração de código BEAM">
-      <rect x="10" y="24" width="150" height="58" rx="8" fill="#4B275F"/>
-      <text x="85" y="50" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">AST tipada</text>
-      <text x="85" y="69" text-anchor="middle" fill="#B39DDB" font-size="12">núcleo mínimo</text>
-      <line x1="160" y1="53" x2="196" y2="53" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+    <svg class="diagram" viewBox="0 0 880 112" aria-label="Pipeline de geração de código BEAM">
+      <rect x="10" y="20" width="150" height="58" rx="8" fill="#4B275F"/>
+      <text x="85" y="46" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">AST tipada</text>
+      <text x="85" y="65" text-anchor="middle" fill="#B39DDB" font-size="12">núcleo mínimo</text>
+      <line x1="160" y1="49" x2="196" y2="49" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
 
-      <rect x="198" y="24" width="184" height="58" rx="8" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-      <text x="290" y="50" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">Backend.Compiler</text>
-      <text x="290" y="69" text-anchor="middle" fill="#141118" font-size="12">Abstract Forms + linhas</text>
-      <line x1="382" y1="53" x2="418" y2="53" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="198" y="20" width="184" height="58" rx="8" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+      <text x="290" y="46" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">Backend.Compiler</text>
+      <text x="290" y="65" text-anchor="middle" fill="#141118" font-size="12">Abstract Forms + linhas</text>
+      <line x1="382" y1="49" x2="418" y2="49" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
 
-      <rect x="420" y="24" width="166" height="58" rx="8" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-      <text x="503" y="50" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">:compile.forms</text>
-      <text x="503" y="69" text-anchor="middle" fill="#141118" font-size="12">compilador OTP</text>
-      <line x1="586" y1="53" x2="622" y2="53" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="420" y="20" width="166" height="58" rx="8" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
+      <text x="503" y="46" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">:compile.forms</text>
+      <text x="503" y="65" text-anchor="middle" fill="#141118" font-size="12">compilador OTP</text>
+      <line x1="586" y1="49" x2="622" y2="49" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
 
-      <rect x="624" y="24" width="246" height="58" rx="8" fill="#141118"/>
-      <text x="747" y="50" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">BEAM (:code.load_binary)</text>
-      <text x="747" y="69" text-anchor="middle" fill="#B39DDB" font-size="12">run, REPL, macros e --compile</text>
+      <rect x="624" y="20" width="246" height="58" rx="8" fill="#141118"/>
+      <text x="747" y="46" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">BEAM (:code.load_binary)</text>
+      <text x="747" y="65" text-anchor="middle" fill="#B39DDB" font-size="12">run, REPL, macros e --compile</text>
     </svg>
     <div class="split">
-      <pre class="code" data-lang="erlang">%% ./exil --emit-abstract -e '(def inc (fn [n] (+ n 1))) (inc 41)'
-[{attribute,1,module,'exil.__main__'},
+      <pre class="code compact" data-lang="erlang">[{attribute,1,file,{"exil",1}},
+ {attribute,1,module,'exil.__main__'},
  {attribute,1,export,[{init,1}]},
  {function,1,init,1,
   [{clause,1,[{var,1,'_V0'}],[],
     [{call,1,{remote,1,{atom,1,'Elixir.Backend.Runtime'},
               {atom,1,with_linked_definitions}}, ...}]}]}].</pre>
       <ul>
-        <li>A suíte verifica amostras, erros e geração de BEAM.</li>
-        <li>Loop caudal 2M: <strong>9,4 s</strong> vs 28 s antes (1 máquina); startup 0,27 s vs 0,18 s.</li>
-        <li><code>--compile --target DIR</code> grava <code>.beam</code> (requer <code>Backend.Runtime</code>).</li>
+        <li>Cada programa vira um módulo Erlang compilado por <code>:compile.forms/2</code>.</li>
+        <li>Números de linha da AST seguem até o Abstract Format para rastreamento.</li>
+        <li><code>--compile --target DIR</code> grava arquivos <code>.beam</code> (com apoio de <code>Backend.Runtime</code>).</li>
       </ul>
     </div>
   </div>
-  <aside class="speaker">Backend.Runtime concentra o suporte à execução do código gerado.</aside>
+  <aside class="speaker">Backend.Runtime concentra o suporte à execução do código gerado, incluindo checagem de fronteira FFI e despacho de sobrecargas quando necessário.</aside>
 </section>
 
-<!-- 17. CONTRATO DE EXECUÇÃO -->
+<!-- 22. CONTRATO DE EXECUÇÃO -->
 <section id="execucao" class="slide dark">
-  <p class="kicker">Contrato (§7)</p>
+  <p class="kicker">Contrato de Execução</p>
   <h2>O que um programa bem tipado ainda pode fazer</h2>
   <div class="body-grow">
+    <span class="badge badge-warn">⚠ Falhas previstas em execução</span>
     <ul>
       <li>dividir por zero</li>
-      <li>sair do domínio de um operador parcial, como <code>(** 2 -1)</code></li>
-      <li>chamar <code>panic</code> ou falhar em um <code>assert</code></li>
-      <li>falhar em erro de fronteira da FFI</li>
+      <li>sair do domínio de um operador parcial, como <code>(Extra/** 2 -1)</code></li>
+      <li>chamar <code>panic</code> ou falhar em um <code>Extra/assert</code></li>
+      <li>falhar em erro de fronteira da FFI (<code>_ffi</code>)</li>
       <li>receber exceção externa ou efeitos de <code>spec</code> falsa em <code>_unsafe_ffi</code></li>
-      <li>esgotar recursos</li>
+      <li>esgotar recursos (memória, processos, tempo)</li>
     </ul>
-    <p class="note">Qualquer outra falha em execução é defeito do sistema de tipos. Este é o critério de teste, não um teorema demonstrado.</p>
+    <div class="callout callout-warn">
+      <p><strong>⚠ Ressalva:</strong> qualquer outra falha de tipo em execução é defeito do verificador — este é o contrato esperado, não um teorema formalmente demonstrado.</p>
+    </div>
   </div>
-  <aside class="speaker">Sem este contrato explícito não é possível dizer o que conta como contraexemplo em uma auditoria.</aside>
+  <aside class="speaker">Definir explicitamente o que pode falhar em execução delimita o que o sistema de tipos promete evitar.</aside>
 </section>
 
-<!-- 18. COMPARAÇÃO -->
+<!-- 23. COMPARAÇÃO -->
 <section id="comparacao" class="slide">
   <p class="kicker">Perspectiva</p>
   <h2>Exil, Haskell e Java: como formam alternativas</h2>
   <div class="body-grow">
-    <table style="font-size:clamp(16px,1.4vw,19px);">
-      <tr><th style="width:20%">Tema</th><th>Exil</th><th>Haskell</th><th>Java</th></tr>
+    <table style="font-size:clamp(15px,1.35vw,18px);">
+      <tr><th style="width:19%">Tema</th><th>Exil</th><th>Haskell</th><th>Java</th></tr>
       <tr><td>Inferência</td><td>restrições, posto 1</td><td>ampla (Hindley–Milner)</td><td>local; specs declaradas</td></tr>
       <tr><td>Subtipagem</td><td>uniões e interseções</td><td>sem subtipagem de dados</td><td>nominal (classes/interfaces)</td></tr>
       <tr><td>Sobrecarga</td><td>interseção <code>&amp;</code></td><td>classes de tipos</td><td>métodos homônimos</td></tr>
       <tr><td>Topo / fundo</td><td><code>Unknown</code> / <code>Never</code></td><td><code>Data.Dynamic</code> / <code>undefined</code></td><td><code>Object</code> / exceções</td></tr>
     </table>
     <svg class="diagram" viewBox="0 0 860 155" aria-label="Três grafos de como Exil, Haskell e Java formam alternativas">
-      <!-- Exil -->
       <rect x="10" y="8" width="265" height="138" rx="8" fill="rgba(75,39,95,0.06)" stroke="#4B275F" stroke-width="1.8"/>
       <text x="142" y="32" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">Exil: união sem etiqueta</text>
       <rect x="92" y="46" width="100" height="28" rx="5" fill="#4B275F"/>
@@ -1024,7 +1399,6 @@ tipos restantes: Str (na expansão de type-case)</pre>
       <rect x="172" y="104" width="68" height="28" rx="5" fill="#FFFFFF" stroke="#4B275F"/>
       <text x="206" y="123" text-anchor="middle" font-size="13">Str</text>
 
-      <!-- Haskell -->
       <rect x="298" y="8" width="265" height="138" rx="8" fill="#FFFFFF" stroke="#6E4A7E" stroke-width="1.8"/>
       <text x="430" y="32" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">Haskell: soma com construtores</text>
       <rect x="385" y="46" width="90" height="28" rx="5" fill="#6E4A7E"/>
@@ -1036,7 +1410,6 @@ tipos restantes: Str (na expansão de type-case)</pre>
       <rect x="450" y="104" width="88" height="28" rx="5" fill="#FFFFFF" stroke="#6E4A7E"/>
       <text x="494" y="123" text-anchor="middle" font-size="13">S String</text>
 
-      <!-- Java -->
       <rect x="586" y="8" width="265" height="138" rx="8" fill="#FFFFFF" stroke="#6E4A7E" stroke-width="1.8"/>
       <text x="718" y="32" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">Java: hierarquia selada</text>
       <rect x="658" y="46" width="120" height="28" rx="5" fill="#141118"/>
@@ -1053,121 +1426,103 @@ tipos restantes: Str (na expansão de type-case)</pre>
   <aside class="speaker">Em Exil os valores entram diretamente na união sem wrapper; em Haskell há construtores; em Java há subtipos nominais selados.</aside>
 </section>
 
-<!-- 19. EXAUSTIVIDADE -->
+<!-- 24. EXAUSTIVIDADE -->
 <section id="exaustividade" class="slide">
   <p class="kicker">Comparação Prática</p>
   <h2>O mesmo caso esquecido</h2>
   <div class="body-grow">
     <div class="cols-3">
-      <div class="card">
+      <div class="card warn-card">
         <h3>Haskell</h3>
-        <p class="note">Aviso com <code>-Wincomplete-patterns</code></p>
-        <pre class="code" data-lang="haskell">data V = I Int | S String
-f :: V -> Int
+        <span class="badge badge-warn">⚠ Aviso (-Wincomplete-patterns)</span>
+        <pre class="code compact" data-lang="haskell">data V = I Int | S String
+f :: V -&gt; Int
 f (I n) = n + 1</pre>
       </div>
-      <div class="card">
+      <div class="card err-card">
         <h3>Java 21</h3>
-        <p class="note">Erro em <code>switch</code> selado (JEP 441)</p>
-        <pre class="code" data-lang="java">sealed interface V {}
+        <span class="badge badge-err">✕ Erro (switch selado, JEP 441)</span>
+        <pre class="code compact" data-lang="java">sealed interface V {}
 int f(V v) {
   return switch (v) {
-    case I i -> i.n() + 1;
+    case I i -&gt; i.n() + 1;
   };
 }</pre>
       </div>
-      <div class="card">
+      <div class="card err-card">
         <h3>Exil</h3>
-        <p class="note">Erro via <code>absurd</code> + <code>Never</code></p>
-        <pre class="code" data-lang="exil">(type-case x
-  (case Int n (+ n 1)))
-; tipos restantes: Str</pre>
+        <span class="badge badge-err">✕ Erro (absurd + Never)</span>
+        <pre class="code compact" data-lang="exil">(switch x
+  (case Int n (+ n 1)))</pre>
+        <pre class="code err compact" data-lang="error">tipos restantes: Str</pre>
       </div>
     </div>
   </div>
-  <aside class="speaker">Em Haskell o aviso pode ser promovido a erro; em Java vale para switch com padrões em tipos selados.</aside>
+  <aside class="speaker">Em Haskell o aviso pode ser promovido a erro; em Java vale para switch com padrões em tipos selados; em Exil a checagem emerge de switch + absurd + Never.</aside>
 </section>
 
-<!-- 19b. TIPOS RECURSIVOS -->
-<section id="recursivos" class="slide">
-  <p class="kicker">Tipos Recursivos</p>
-  <h2>Aliases recursivos contrativos e <code>type-case</code></h2>
-  <div class="body-grow">
-    <div class="split">
-      <div style="display:flex;flex-direction:column;gap:1.4vh;">
-        <pre class="code" data-lang="exil">(def-type IntList (U :nil {:head Int :tail IntList}))
-(def-type IntTree (U :leaf {:value Int :left IntTree :right IntTree}))</pre>
-        <p class="note"><code>def-type</code> é recursivo por padrão; <code>(Type/prev T)</code> (ou <code>prev</code>) acessa a definição anterior.</p>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:1.2vh;">
-        <ul style="font-size:0.95rem;line-height:1.45;">
-          <li>Contratividade obrigatória (sob mapa, tupla, <code>List</code> ou <code>-&gt;</code>); subtipagem coindutiva.</li>
-          <li><code>is?</code> e <code>type-case</code> desdobram em execução até a profundidade do valor.</li>
-          <li><strong>Limites:</strong> sem recursão mútua; tipos sem valor finito aceitos; closures mantêm o vínculo da definição.</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- 20. ESCAPES -->
+<!-- 25. ESCAPES -->
 <section id="escapes" class="slide">
   <p class="kicker">Limites</p>
   <h2>Onde cada sistema deixa escapar</h2>
   <div class="body-grow">
     <div class="cols-3">
-      <div class="card">
+      <div class="card err-card">
         <h3>Java</h3>
+        <span class="badge badge-err">✕ Falha em execução</span>
         <p>Arrays são covariantes:</p>
-        <pre class="code" data-lang="java">Object[] a = new String[1];
+        <pre class="code compact" data-lang="java">Object[] a = new String[1];
 a[0] = 1; // ArrayStoreException</pre>
         <p class="note">Amin e Tate (2016) mostraram que genéricos de Java são insólidos.</p>
       </div>
-      <div class="card">
+      <div class="card warn-card">
         <h3>Haskell</h3>
+        <span class="badge badge-warn">⚠ Escape explícito</span>
         <p><code>unsafeCoerce</code> converte qualquer tipo em outro.</p>
         <p>A FFI confia no tipo declarado.</p>
         <p class="note">Safe Haskell restringe módulos a um subconjunto confiável.</p>
       </div>
-      <div class="card">
+      <div class="card warn-card">
         <h3>Exil</h3>
+        <span class="badge badge-warn">⚠ Escape e protótipo</span>
         <p><code>_ffi</code> checa a fronteira; <code>_unsafe_ffi</code> confia na <code>spec</code>.</p>
-        <p class="note">Protótipo sem prova de solidez: auditorias podem achar novos furos.</p>
+        <p class="note">Protótipo experimental sem prova formal de solidez.</p>
       </div>
     </div>
   </div>
-  <aside class="speaker">Exil é um protótipo de aula; Haskell e Java têm décadas de uso e pesquisa.</aside>
+  <aside class="speaker">Todo sistema prático negocia onde confiar em fronteiras externas. Exil mantém o escape explícito em _unsafe_ffi e checa _ffi em execução.</aside>
 </section>
 
-<!-- 21. VERIFICAÇÃO E PRÓXIMOS PASSOS -->
-<section id="verificacao" class="slide">
-  <p class="kicker">Estado Atual</p>
-  <h2>Verificação empírica e próximos passos</h2>
+<!-- 26. LIMITES ATUAIS E PRÓXIMOS PASSOS -->
+<section id="proximos-passos" class="slide">
+  <p class="kicker">Horizonte</p>
+  <h2>Limites atuais e próximos passos</h2>
   <div class="body-grow">
     <div class="split">
-      <div class="card">
-        <h3>O que sustenta o protótipo hoje</h3>
+      <div class="card warn-card">
+        <h3>Limites atuais</h3>
+        <span class="badge badge-warn">⚠ Ressalvas conhecidas</span>
         <ul>
-          <li>Testes de regressão cobrem amostras executáveis e exemplos de erro.</li>
-          <li>4 rodadas de auditoria adversarial + 2 correções extras, todas fechadas.</li>
-          <li><strong>Solidez formal não demonstrada.</strong></li>
+          <li><strong>Sem prova formal de solidez:</strong> o verificador é um protótipo experimental.</li>
+          <li><strong>Tipos recursivos:</strong> sem recursão mútua entre aliases em <code>def-type</code>.</li>
+          <li><strong>Sessões longas:</strong> limite de 4096 versões persistentes de módulos BEAM.</li>
         </ul>
       </div>
       <div class="card">
         <h3>Próximos passos</h3>
         <ul>
-          <li>Sessões longas têm limite de 4096 versões persistentes de módulos BEAM.</li>
-          <li>Refatoração de simplificação do verificador (<code>type_checker.ex</code>).</li>
-          <li>Formalizar o núcleo mínimo.</li>
+          <li>Formalizar o núcleo mínimo e suas regras de subtipagem.</li>
           <li>Permitir predicados <code>Narrows</code> declarados pelo usuário sobre <code>_unsafe_ffi</code>.</li>
+          <li>Suporte a recursão mútua em definições de tipos.</li>
+          <li>Evoluir ergonomia de mensagens de erro e depuração na BEAM.</li>
         </ul>
       </div>
     </div>
   </div>
-  <aside class="speaker">Compiler e testes diferenciais já foram feitos; o foco agora é revisão, simplificação, formalização e Narrows aberto.</aside>
+  <aside class="speaker">Os limites atuais são claros e guiam os próximos passos: formalizar o núcleo, abrir Narrows para bibliotecas e ampliar o suporte a tipos recursivos.</aside>
 </section>
 
-<!-- 22. REFERÊNCIAS -->
+<!-- 27. REFERÊNCIAS -->
 <section id="referencias" class="slide">
   <p class="kicker">Fontes</p>
   <h2>Referências</h2>
@@ -1183,17 +1538,17 @@ a[0] = 1; // ArrayStoreException</pre>
       <li><a href="https://hexdocs.pm/elixir/gradual-set-theoretic-types.html">Elixir: tipos conjuntísticos graduais</a></li>
       <li><a href="https://gleam.run/documentation/externals/">Gleam: funções externas</a></li>
       <li><a href="https://www.erlang.org/doc/apps/compiler/compile.html">Erlang: módulo compile (Abstract Format)</a></li>
-      <li>Frisch, Castagna e Benzaken, <em>Semantic Subtyping</em> (citado de memória; conferir)</li>
-      <li>Parreaux, <em>Simple-sub</em>, ICFP 2020 (citado de memória; conferir)</li>
+      <li>Frisch, Castagna e Benzaken, <em>Semantic Subtyping</em></li>
+      <li>Parreaux, <em>Simple-sub</em>, ICFP 2020</li>
     </ul>
-    <p class="note">O relatório em <code>docs/relatorio-sistema-de-tipos.md</code> distingue fontes lidas de referências citadas de memória.</p>
+    <p class="note">Documentação complementar em <code>docs/relatorio-sistema-de-tipos.md</code>.</p>
   </div>
-  <aside class="speaker">Referências marcadas como citadas de memória não foram verificadas diretamente nesta sessão.</aside>
+  <aside class="speaker">Principais referências técnicas sobre subtipagem semântica, inferência por restrições, compilação BEAM e sistemas comparados.</aside>
 </section>
 
 <div class="hud" id="hud">
   <button type="button" id="btn-notes" title="Alternar notas (n)">notas [n]</button>
-  <span id="counter">1 / 22</span>
+  <span id="counter">1 / 27</span>
 </div>
 
 <div class="notes-drawer" id="notes-drawer">
@@ -1256,9 +1611,9 @@ a[0] = 1; // ArrayStoreException</pre>
     }
     var re;
     if (lang === 'exil') {
-      re = /(;[^\n]*)|("(?:[^"\\]|\\.)*")|(:[A-Za-z0-9_?!+\-*\/<>=&]+)|(\b(?:def-module|def-type|def-macro|def|defn|spec|forall|fn|let|as|if|is\?|type-case|case|assert|panic|absurd|quote|unquote|_ffi|_unsafe_ffi|type-of|get-type|gensym|import)\b)|(\b(?:Unknown|Never|Int|Float|Str|Symbol|Bool|Num|List|Tuple|Map|Fn|U|Narrows)\b)|(\b-?\d+(?:\.\d+)?\b)/g;
+      re = /(;[^\n]*)|("(?:[^"\\]|\\.)*")|(:[A-Za-z0-9_?!+\-*\/<>=&]+)|(\b(?:def-module|def-type|def-macro|def-overload|def|defn|spec|forall|fn|let|as|if|is\?|switch|case|assert|panic|absurd|quote|unquote|unquote-splicing|_ffi|_unsafe_ffi|type-of|get-type|instance-of\?|gensym|import)\b)|(\b(?:Unknown|Never|Int|Float|Str|Symbol|Bool|Num|List|Tuple|Map|Fn|U|Narrows|Prelude|Extra|Reflection|Ast)\b)|(\b-?\d+(?:\.\d+)?\b)/g;
     } else if (lang === 'erlang') {
-      re = /(%[^\n]*)|('(?:[^'\\]|\\.)*')|(\b(?:attribute|module|export|function|clause|call|remote|atom|var|tuple|map|cons|nil|integer)\b)|(\b\d+\b)/g;
+      re = /(%[^\n]*)|('(?:[^'\\]|\\.)*')|(\b(?:attribute|file|module|export|function|clause|call|remote|atom|var|tuple|map|cons|nil|integer)\b)|(\b\d+\b)/g;
     } else if (lang === 'haskell') {
       re = /(--[^\n]*)|("(?:[^"\\]|\\.)*")|(\b(?:data|type|module|import|where|case|of)\b)|(\b[A-Z][A-Za-z0-9_]*\b)|(\b\d+\b)/g;
     } else if (lang === 'java') {

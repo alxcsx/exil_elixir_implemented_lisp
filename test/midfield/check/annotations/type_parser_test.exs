@@ -8,12 +8,12 @@ defmodule Midfield.Check.Annotations.TypeParserTest do
   describe "união, interseção e tipos estruturais" do
     test "switch refina os ramos e aponta os tipos ausentes" do
       source = "(def x (if :true 1 \"a\")) "
-      env = checked!(source <> "(def result (switch x (case Int n (+ n 1)) (case Str s s)))")
+      env = checked!(source <> "(def result (switch x (case [Int n] (+ n 1)) (case [Str s] s)))")
       assert %{type: {:Union, [:Int, :Str]}} = Env.get_var(env, :result)
-      assert_error(source <> "(switch x (case Int n n))", "Str")
+      assert_error(source <> "(switch x (case [Int n] n))", "Str")
 
       assert_error(
-        source <> "(switch x (case Int n n) (case Str s s)) n",
+        source <> "(switch x (case [Int n] n) (case [Str s] s)) n",
         "identificador não declarado: n"
       )
     end

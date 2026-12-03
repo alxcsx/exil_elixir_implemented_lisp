@@ -6,16 +6,16 @@
 (def sum-list
   (fn [xs]
     (switch xs
-      (case :nil _ 0)
-      (case {:head Int :tail IntList} {:head h :tail t}
+      (case [:nil _] 0)
+      (case [{:head Int :tail IntList} {:head h :tail t}]
         (+ h (sum-list t))))))
 
 (spec sum-tree (-> [IntTree] Int))
 (def sum-tree
   (fn [tree]
     (switch tree
-      (case :leaf _ 0)
-      (case {:value Int :left IntTree :right IntTree} {:value value :left left :right right}
+      (case [:leaf _] 0)
+      (case [{:value Int :left IntTree :right IntTree} {:value value :left left :right right}]
         (+ value (+ (sum-tree left) (sum-tree right)))))))
 
 (def my-list {:head 1 :tail {:head 2 :tail {:head 3 :tail :nil}}})

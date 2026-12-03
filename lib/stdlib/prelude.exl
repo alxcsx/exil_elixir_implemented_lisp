@@ -50,9 +50,182 @@
   (spec gensym (-> [] Unknown))
   (def gensym (_ffi :Elixir.Core.AST :gensym 0))
 
-  (spec expand-switch (-> [Unknown Unknown] Unknown))
-  (def expand-switch (_ffi :Elixir.Midfield.Macros.Switch :expand 2))
+  (spec switch-raw-map? (-> [Unknown] Bool))
+  (def switch-raw-map? (_unsafe_ffi :erlang :is_map 1))
+  (spec switch-raw-field (-> [Symbol Unknown Unknown] Unknown))
+  (def switch-raw-field (_unsafe_ffi :maps :get 3))
+  (spec switch-raw-equal? (-> [Unknown Symbol] Bool))
+  (def switch-raw-equal? (_unsafe_ffi :erlang :=:= 2))
+
+  (spec switch-node-kind? (-> [Unknown Symbol] Bool))
+  (defn switch-node-kind? [node kind]
+    (if (switch-raw-map? node)
+      (switch-raw-equal? (switch-raw-field :__struct__ node :nil) kind)
+      :false))
+
+  (def switch-list (fn [| xs] xs))
+  (spec switch-elements (-> [Unknown] Unknown))
+  (def switch-elements (_ffi :Elixir.Core.AST :node_elements 1))
+  (spec switch-pairs (-> [Unknown] Unknown))
+  (def switch-pairs (_ffi :Elixir.Core.AST :node_pairs 1))
+  (spec switch-name (-> [Unknown] Unknown))
+  (def switch-name (_ffi :Elixir.Core.AST :node_name 1))
+  (spec switch-map (-> [Unknown] Unknown))
+  (def switch-map (_ffi :Elixir.Core.AST :map 1))
+  (spec switch-length (-> [Unknown] Int))
+  (def switch-length (_ffi :erlang :length 1))
+  (spec switch-head (-> [Unknown] Unknown))
+  (def switch-head (_ffi :erlang :hd 1))
+  (spec switch-tail (-> [Unknown] Unknown))
+  (def switch-tail (_ffi :erlang :tl 1))
+  (spec switch-append (-> [Unknown Unknown] Unknown))
+  (def switch-append (_ffi :erlang :++ 2))
+  (spec switch-tuple-list (-> [Unknown] Unknown))
+  (def switch-tuple-list (_ffi :erlang :tuple_to_list 1))
+
+  (spec switch-never-list (-> [Unknown] Unknown))
+  (defn switch-never-list [items]
+    (if (== (switch-length items) 0)
+      (switch-elements (quote ()))
+      (switch-append (switch-elements (quote (Never))) (switch-never-list (switch-tail items)))))
+
+  (spec switch-map-list (-> [(-> [Unknown] Unknown) Unknown] Unknown))
+  (defn switch-map-list [f items]
+    (if (== (switch-length items) 0)
+      (switch-elements (quote ()))
+      (switch-append
+        (switch-elements (quote ((unquote (f (switch-head items))))))
+        (switch-map-list f (switch-tail items)))))
+
+  (spec switch-map-pairs (-> [(-> [Unknown] Unknown) Unknown] Unknown))
+  (defn switch-map-pairs [f pairs]
+    (if (== (switch-length pairs) 0)
+      (switch-list)
+      (let [pair (switch-tuple-list (switch-head pairs))
+            key (switch-head pair)
+            val (switch-head (switch-tail pair))]
+        (switch-append
+          (switch-list [key (f val)])
+          (switch-map-pairs f (switch-tail pairs))))))
+
+  (spec switch-testable-type (-> [Unknown] Unknown))
+  (defn switch-testable-type [type]
+    (if (switch-node-kind? type :Elixir.Core.AST.List)
+      (let [parts (switch-elements type)]
+        (if (== (switch-length parts) 0)
+          type
+          (let [head-name (switch-name (switch-head parts))]
+            (if (== head-name :->)
+              (if (== (switch-length parts) 3)
+                (let [args (switch-elements (switch-head (switch-tail parts)))]
+                  (quote (-> [(unquote-splicing (switch-never-list args))] Unknown)))
+                type)
+              (if (== head-name :U)
+                (quote (U (unquote-splicing (switch-map-list switch-testable-type (switch-tail parts)))))
+                (if (== head-name :List)
+                  (if (== (switch-length parts) 2)
+                    (quote (List (unquote (switch-testable-type (switch-head (switch-tail parts))))))
+                    type)
+                  type))))))
+      (if (switch-node-kind? type :Elixir.Core.AST.Tuple)
+        (quote [(unquote-splicing (switch-map-list switch-testable-type (switch-elements type)))])
+        (if (switch-node-kind? type :Elixir.Core.AST.Map)
+          (switch-map (switch-map-pairs switch-testable-type (switch-pairs type)))
+          type))))
+
+  (spec switch-unqualified-id? (-> [Unknown Symbol] Bool))
+  (defn switch-unqualified-id? [node expected]
+    (if (switch-node-kind? node :Elixir.Core.AST.Identifier)
+      (if (== (switch-raw-field :module node :nil) :nil)
+        (== (switch-name node) expected)
+        :false)
+      :false))
+
+  (spec switch-valid-pattern? (-> [Unknown] Bool))
+  (defn switch-valid-pattern? [pattern]
+    (if (switch-node-kind? pattern :Elixir.Core.AST.Tuple)
+      :true
+      (if (switch-node-kind? pattern :Elixir.Core.AST.Map)
+        :true
+        (if (switch-node-kind? pattern :Elixir.Core.AST.Identifier)
+          (== (switch-raw-field :module pattern :nil) :nil)
+          :false))))
+
+  (spec switch-parse-case (-> [Unknown] [Unknown Unknown Unknown]))
+  (defn switch-parse-case [branch]
+    (if (switch-node-kind? branch :Elixir.Core.AST.List)
+      (let [parts (switch-elements branch)]
+        (if (>= (switch-length parts) 3)
+          (if (switch-unqualified-id? (switch-head parts) :case)
+            (let [binding (switch-head (switch-tail parts))]
+              (if (switch-node-kind? binding :Elixir.Core.AST.Tuple)
+                (let [pair (switch-elements binding)]
+                  (if (== (switch-length pair) 2)
+                    (let [type (switch-head pair)
+                          pattern (switch-head (switch-tail pair))
+                          body (switch-tail (switch-tail parts))]
+                      (if (switch-valid-pattern? pattern)
+                        [type pattern body]
+                        (panic "ramo de switch exige case, [tipo padrão] e corpo")))
+                    (panic "ramo de switch exige case, [tipo padrão] e corpo")))
+                (panic "ramo de switch exige case, [tipo padrão] e corpo")))
+            (panic "ramo de switch exige case, [tipo padrão] e corpo"))
+          (panic "ramo de switch exige case, [tipo padrão] e corpo")))
+      (panic "ramo de switch exige case, [tipo padrão] e corpo")))
+
+  (spec switch-else? (-> [Unknown] Bool))
+  (defn switch-else? [branch]
+    (if (switch-node-kind? branch :Elixir.Core.AST.List)
+      (let [parts (switch-elements branch)]
+        (if (>= (switch-length parts) 2)
+          (switch-unqualified-id? (switch-head parts) :else)
+          :false))
+      :false))
+
+  (spec switch-split-branches (-> [Unknown] [Unknown Unknown Bool]))
+  (defn switch-split-branches [branches]
+    (if (== (switch-length branches) 0)
+      (panic "switch exige pelo menos um ramo")
+      (let [head-branch (switch-head branches)
+            rest-branches (switch-tail branches)]
+        (if (== (switch-length rest-branches) 0)
+          (if (switch-else? head-branch)
+            [(switch-elements (quote ())) (switch-tail (switch-elements head-branch)) :true]
+            [branches (switch-elements (quote ())) :false])
+          (let [[rest-cases else-body has-else] (switch-split-branches rest-branches)]
+            [(switch-append (switch-elements (quote ((unquote head-branch)))) rest-cases) else-body has-else])))))
+
+  (spec switch-collect-types (-> [Unknown] Unknown))
+  (defn switch-collect-types [cases]
+    (if (== (switch-length cases) 0)
+      (switch-elements (quote ()))
+      (let [[type _ _] (switch-parse-case (switch-head cases))]
+        (switch-append
+          (switch-elements (quote ((unquote (switch-testable-type type)))))
+          (switch-collect-types (switch-tail cases))))))
+
+  (spec switch-build-chain (-> [Unknown Unknown Unknown] Unknown))
+  (defn switch-build-chain [cases tmp fallback]
+    (if (== (switch-length cases) 0)
+      fallback
+      (let [[type pattern body] (switch-parse-case (switch-head cases))
+            rest (switch-build-chain (switch-tail cases) tmp fallback)]
+        (quote (if (Prelude/is? (unquote tmp) (unquote type))
+                 (let [(unquote pattern) (unquote tmp)] (unquote-splicing body))
+                 (unquote rest))))))
 
   (def-macro switch [value | branches]
-    (expand-switch value branches))
+    (let [tmp (gensym)
+          [cases else-body has-else] (switch-split-branches (switch-elements branches))
+          fallback (if has-else
+                     (quote (let [] (unquote-splicing else-body)))
+                     (quote (Prelude/absurd (unquote tmp))))
+          chain (switch-build-chain cases tmp fallback)]
+      (if has-else
+        (quote (let [(unquote tmp) (unquote value)]
+                 (unquote chain)))
+        (let [types (switch-collect-types cases)]
+          (quote (let [(unquote tmp) (unquote value)
+                       _ (as (unquote tmp) (U (unquote-splicing types)))]
+                   (unquote chain)))))))
 )

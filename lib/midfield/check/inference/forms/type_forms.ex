@@ -46,8 +46,16 @@ defmodule Midfield.Check.Inference.Forms.TypeForms do
            }, next_env}
 
         {:error, _} ->
+          actual_described = Infer.describe(actual)
+          remaining = Type.subtract(actual_described, expected)
+
+          detail =
+            if remaining != actual_described and remaining != :Never,
+              do: "; tipos restantes: #{Type.format(remaining)}",
+              else: ""
+
           error(
-            "as exige #{Type.format(expected)}, recebeu #{Type.format(Infer.describe(actual))}",
+            "as exige #{Type.format(expected)}, recebeu #{Type.format(actual_described)}#{detail}",
             meta
           )
       end

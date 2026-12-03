@@ -27,12 +27,6 @@ defmodule Midfield.Check.Inference.Calls.Arguments do
     {:ok, %{node | elements: [head | args], meta: Map.put(node.meta, :result_type, result)}, env}
   end
 
-  def constrain_arguments([{actual, :Never}], %{exhaustiveness_check: true}) do
-    if Infer.coalesce(actual, :negative) == :Never,
-      do: :ok,
-      else: {:error, {actual, :Never, {actual, :Never}}}
-  end
-
   def constrain_arguments(pairs, meta) do
     Enum.reduce_while(pairs, :ok, fn {actual, required}, :ok ->
       if match?({:Fn, _, _}, required), do: Infer.note_use(actual, Map.get(meta, :line, "?"))

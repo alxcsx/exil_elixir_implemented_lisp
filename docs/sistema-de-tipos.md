@@ -54,7 +54,7 @@ Exemplo executável ([`samples/unknown_narrowing.exl`](../samples/unknown_narrow
 (spec value Unknown)
 (def value 6)
 
-[(switch external (case Int n (+ n 1)) (else 0))
+[(switch external (case [Int n] (+ n 1)) (else 0))
  (if (is? value Int) (+ value 1) 0)]
  ;; => {5, 7}
 ```
@@ -232,7 +232,7 @@ Compiler Error: ".../unsolved_non_covariant.exl: variável de tipo sem solução
 - `Prelude/matches-type?` possui a assinatura confiada `(-> [Unknown Unknown] (Narrows 0 1))`: o verificador sabe que, se o resultado for verdadeiro, o argumento `0` tem o tipo descrito no argumento `1` (e, no ramo falso, o tipo é subtraído). **Apenas o `Prelude` embutido pode declarar `Narrows`.**
 - Tipos testáveis em `is?`: `Int`, `Float`, `Str`, `Symbol`, `List`, `Tuple`, `Map`, símbolo literal, listas, tuplas, mapas e uniões de tipos testáveis, aliases recursivos testáveis e funções. Em funções, o teste só observa a aridade. A partir de `Unknown` ele produz `(-> [Never ...] Unknown)`, sem habilitar a passagem de argumentos. `Unknown`, `Never`, interseções e variáveis de tipo não são testáveis diretamente.
 - `(assert cond msg)`, do módulo `Extra`, expande para `if` + `Prelude/panic` e estreita o identificador nas expressões seguintes.
-- `(switch valor (case T padrão corpo...) ...)` expande para `if` + `is?` + `let`. Aceita um ramo final `(else corpo...)`; sem `else`, termina em `absurd` exigindo exaustividade estática.
+- `(switch valor (case [T padrão] corpo...) ...)` expande para `if` + `is?` + `let`. Sem `else`, verifica exaustividade via `(as tmp (U ...))` e termina em `absurd`; com `else`, usa `(else corpo...)` como ramo final.
 
 Exemplo executável ([`samples/narrowing.exl`](../samples/narrowing.exl)):
 
@@ -245,7 +245,7 @@ Exemplo executável ([`samples/narrowing.exl`](../samples/narrowing.exl)):
 (def value (if :true 2 "texto"))
 [(describe 4)
  (add-one 6)
- (switch value (case Int n (+ n 1)) (case Str s s))]
+ (switch value (case [Int n] (+ n 1)) (case [Str s] s))]
 ;; => {5, 7, 3}
 ```
 
@@ -281,7 +281,7 @@ Compiler Error: ".../samples/errors/is_untestable_type.exl: tipo não testável:
 **`switch` incompleto** ([`samples/errors/incomplete_switch.exl`](../samples/errors/incomplete_switch.exl)):
 
 ```text
-Compiler Error: ".../samples/errors/incomplete_switch.exl: argumento de absurd: esperado Never; tipos restantes: Str na linha 3 (na expansão de switch)"
+Compiler Error: ".../samples/errors/incomplete_switch.exl: as exige Int, recebeu (U Int Str); tipos restantes: Str na linha 3 (na expansão de switch)"
 ```
 
 **Tentativa de declarar `Narrows` fora do `Prelude`:**

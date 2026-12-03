@@ -69,7 +69,7 @@ defmodule MacroInspectionTest do
     source = """
     (spec __generated_1 Unknown)
     (def __generated_1 5)
-    (switch __generated_1 (case Int n (/ n 2)) (else 0))
+    (switch __generated_1 (case [Int n] (/ n 2)) (else 0))
     (panic "mostre sem executar")
     """
 

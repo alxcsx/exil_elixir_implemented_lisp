@@ -74,7 +74,7 @@ defmodule Midfield.Check.Inference.Calls.NarrowingInferenceTest do
   end
 
   test "exhaustive switch infers the union of the input cases" do
-    source = "(def visit (fn [x] (switch x (case Int n n) (case Str s 0))))"
+    source = "(def visit (fn [x] (switch x (case [Int n] n) (case [Str s] 0))))"
     assert {:ok, [{3, 0}], _} = Pipeline.run(source <> ~S| [(visit 3) (visit "text")]|)
     assert {:error, message} = Pipeline.run(source <> " (visit :ok)")
     assert message =~ "esperado (U Int Str)"

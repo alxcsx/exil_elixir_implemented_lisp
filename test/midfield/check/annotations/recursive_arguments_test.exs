@@ -10,9 +10,9 @@ defmodule Midfield.Check.Annotations.RecursiveArgumentsTest do
     (def use-rec
       (fn [x]
         (switch x
-          (case Int n (+ n 1))
-          (case :nil _ 0)
-          (case [(-> [Int] Int) RecFn] pair
+          (case [Int n] (+ n 1))
+          (case [:nil _] 0)
+          (case [[(-> [Int] Int) RecFn] pair]
             ((fst 1 pair) 10)))))
     (spec source (-> [] Unknown))
     (def source (fn [] [(fn [s] "not-an-int") :nil]))

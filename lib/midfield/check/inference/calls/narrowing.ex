@@ -41,19 +41,6 @@ defmodule Midfield.Check.Inference.Calls.Narrowing do
     end
   end
 
-  def testable_patterns(types, meta) do
-    Enum.reduce_while(types, {:ok, []}, fn type, {:ok, acc} ->
-      case testable_type(type, meta) do
-        {:ok, test} -> {:cont, {:ok, [test | acc]}}
-        error -> {:halt, error}
-      end
-    end)
-    |> case do
-      {:ok, tests} -> {:ok, Enum.reverse(tests)}
-      error -> error
-    end
-  end
-
   def branch_envs(%List{meta: %{narrows: {name, pattern}}}, env) do
     binding = Binding.binding_for(name, env)
     domain = Infer.coalesce(binding.type, :negative)
