@@ -8,11 +8,18 @@ defmodule Midfield.Binding do
   alias Core.Env
   alias Core.Infer
   alias Core.Type
+  alias Midfield.Binding.{FFI, Inference}
   alias Midfield.{Language, TypeParser}
 
   @unknown_binding %{type: :Unknown, arity: :unknown}
 
   def unknown_binding, do: @unknown_binding
+
+  defdelegate ffi_target(node), to: FFI
+  defdelegate public_ffi_name(name), to: FFI
+  defdelegate invalid_ffi(name, meta), to: FFI
+  defdelegate annotate_ffi_binding(binding, value), to: FFI
+  defdelegate unwrap_ffi_argument(type, unwrap), to: FFI
 
   def bind_fn_params(%Tuple{elements: params, meta: tuple_meta}, env) do
     case tuple_meta[:variadic] do
@@ -80,140 +87,25 @@ defmodule Midfield.Binding do
   def binding_for(
         %List{elements: [%Identifier{name: :fn} | _], meta: %{inferred_signature: signature}},
         _env
-      ) do
-    binding = binding_with_signature(@unknown_binding, signature)
+      ),
+      do: fn_signature_binding(signature)
 
-    case signature do
-      %{variadic_fixed: count} -> %{binding | arity: {:at_least, count}}
-      _ -> binding
-    end
-  end
+  def binding_for(%List{elements: [%Identifier{name: :fn}, %Tuple{} = tup | body]}, env),
+    do: Inference.fn_binding(tup, body, env)
 
   def binding_for(
-        %List{
-          elements: [%Identifier{name: :fn}, %Tuple{elements: params, meta: tmeta} = tup | body]
-        },
+        %List{elements: [%Identifier{name: :let}, %Tuple{elements: bindings} | body]},
         env
-      ) do
-    result =
-      case bind_fn_params(tup, Env.new(env)) do
-        {:ok, fn_env} ->
-          body |> Elixir.List.last() |> binding_for(fn_env) |> Map.fetch!(:type)
+      ),
+      do: Inference.let_binding(bindings, body, env)
 
-        {:error, _} ->
-          :Unknown
-      end
-
-    case tmeta[:variadic] do
-      nil ->
-        %{
-          type: {:Fn, Elixir.List.duplicate(:Unknown, length(params)), result},
-          arity: length(params)
-        }
-
-      fixed_count ->
-        param_types = Elixir.List.duplicate(:Unknown, fixed_count) ++ [{:List, :Unknown}]
-
-        %{
-          type: {:Fn, param_types, result},
-          arity: {:at_least, fixed_count}
-        }
-    end
-  end
-
-  def binding_for(
-        %List{elements: [%Identifier{name: :let}, %Tuple{elements: []} | body]},
-        env
-      ) do
-    binding_for(Elixir.List.last(body), Env.new(env))
-  end
-
-  def binding_for(
-        %List{
-          elements: [
-            %Identifier{name: :let},
-            %Tuple{elements: bindings} | body
-          ]
-        },
-        env
-      ) do
-    pairs = Enum.chunk_every(bindings, 2)
-
-    let_env =
-      Enum.reduce_while(pairs, {:ok, Env.new(env)}, fn
-        [%Identifier{} = name, value], {:ok, current_env} ->
-          case bind_name(name, current_env, binding_for(value, current_env)) do
-            {:ok, next_env} -> {:cont, {:ok, next_env}}
-            {:error, _} -> {:halt, :error}
-          end
-
-        _, _acc ->
-          {:halt, :error}
-      end)
-
-    case let_env do
-      {:ok, final_let_env} -> binding_for(Elixir.List.last(body), final_let_env)
-      :error -> @unknown_binding
-    end
-  end
-
-  def binding_for(
-        %List{elements: [%Identifier{name: :if}, _condition, yes, no], meta: meta},
-        env
-      )
-      when not is_map_key(meta, :result_type) do
-    yes_binding = binding_for(yes, env)
-    no_binding = binding_for(no, env)
-
-    if yes_binding == no_binding do
-      yes_binding
-    else
-      type = list_element_type([yes_binding.type, no_binding.type])
-
-      %{type: type, arity: arity_for_type(type)}
-    end
-  end
+  def binding_for(%List{elements: [%Identifier{name: :if}, _condition, yes, no], meta: meta}, env)
+      when not is_map_key(meta, :result_type),
+      do: Inference.if_binding(yes, no, env)
 
   def binding_for(%List{elements: [%Identifier{name: name} | _]} = node, _env)
-      when name in [:_ffi, :_unsafe_ffi] do
-    case ffi_target(node) do
-      {:ok, _, _, arity} ->
-        %{type: {:Fn, Elixir.List.duplicate(:Unknown, arity), :Unknown}, arity: arity}
-
-      :error ->
-        @unknown_binding
-    end
-  end
-
-  def binding_for(%AST.Literal{type: :Key, value: value}, _env),
-    do: %{type: {:Symbol, value}, arity: :unknown}
-
-  def binding_for(%AST.Literal{type: :Type}, _env),
-    do: %{type: :Unknown, arity: :unknown}
-
-  def binding_for(%AST.Literal{type: type}, _env) when type in [:Int, :Float, :Str],
-    do: %{type: type, arity: :unknown}
-
-  def binding_for(%Tuple{elements: elements}, env) do
-    types = Enum.map(elements, &tuple_element_type(&1, env))
-    %{type: {:Tuple, types}, arity: :unknown}
-  end
-
-  def binding_for(%AST.Map{pairs: pairs}, env) do
-    pairs
-    |> Enum.reduce_while({:ok, %{}}, fn
-      {%AST.Literal{type: :Key, value: key}, value}, {:ok, fields} ->
-        value_type = value |> binding_for(env) |> Map.fetch!(:type)
-        {:cont, {:ok, Map.put(fields, key, value_type)}}
-
-      _, {:ok, _} ->
-        {:halt, :unknown}
-    end)
-    |> case do
-      {:ok, fields} -> %{type: {:Map, fields}, arity: :unknown}
-      :unknown -> %{type: :Map, arity: :unknown}
-    end
-  end
+      when name in [:_ffi, :_unsafe_ffi],
+      do: FFI.ffi_binding(node)
 
   def binding_for(
         %List{elements: [%Identifier{name: :"Type/prev"}, _], meta: %{checked_binding: binding}},
@@ -227,9 +119,38 @@ defmodule Midfield.Binding do
       ),
       do: Map.get(env.prev_bindings, {:var, name}, @unknown_binding)
 
-  def binding_for(%Identifier{meta: %{checked_binding: binding}}, _env), do: binding
+  def binding_for(%List{elements: [%Identifier{name: :"<:"}, type1, type2]}, env),
+    do: Inference.subtype_binding(type1, type2, env)
 
-  def binding_for(%Identifier{name: name}, env) do
+  def binding_for(%AST.Literal{type: :Key, value: value}, _env),
+    do: %{type: {:Symbol, value}, arity: :unknown}
+
+  def binding_for(%AST.Literal{type: :Type}, _env),
+    do: %{type: :Unknown, arity: :unknown}
+
+  def binding_for(%AST.Literal{type: type}, _env) when type in [:Int, :Float, :Str],
+    do: %{type: type, arity: :unknown}
+
+  def binding_for(%Tuple{elements: elements}, env),
+    do: %{type: {:Tuple, Enum.map(elements, &tuple_element_type(&1, env))}, arity: :unknown}
+
+  def binding_for(%AST.Map{pairs: pairs}, env),
+    do: Inference.map_binding(pairs, env)
+
+  def binding_for(%Identifier{meta: %{checked_binding: binding}}, _env), do: binding
+  def binding_for(%Identifier{name: name}, env), do: identifier_binding(name, env)
+  def binding_for(_value, _env), do: @unknown_binding
+
+  defp fn_signature_binding(signature) do
+    binding = binding_with_signature(@unknown_binding, signature)
+
+    case signature do
+      %{variadic_fixed: count} -> %{binding | arity: {:at_least, count}}
+      _ -> binding
+    end
+  end
+
+  defp identifier_binding(name, env) do
     if env.defining == name and is_nil(Env.lookup(env, :vars, name)) do
       @unknown_binding
     else
@@ -239,22 +160,6 @@ defmodule Midfield.Binding do
       end
     end
   end
-
-  def binding_for(
-        %List{elements: [%Identifier{name: :"<:"}, type1, type2]},
-        env
-      ) do
-    case {TypeParser.parse_type(type1, env), TypeParser.parse_type(type2, env)} do
-      {{:ok, t1}, {:ok, t2}} ->
-        val = Type.subtype?(t1, t2)
-        %{type: {:Symbol, val}, arity: :unknown}
-
-      _ ->
-        %{type: {:Union, [{:Symbol, true}, {:Symbol, false}]}, arity: :unknown}
-    end
-  end
-
-  def binding_for(_value, _env), do: @unknown_binding
 
   def arity_for_type({:Fn, arguments, _result}), do: length(arguments)
   def arity_for_type(_type), do: :unknown
@@ -389,57 +294,4 @@ defmodule Midfield.Binding do
         )
     end
   end
-
-  def ffi_target(%List{
-        elements: [
-          %Identifier{name: name},
-          %AST.Literal{type: :Key, value: mod},
-          %AST.Literal{type: :Key, value: fun},
-          %AST.Literal{type: :Int, value: arity}
-        ]
-      })
-      when name in [:_ffi, :_unsafe_ffi] and is_atom(mod) and is_atom(fun) and arity in 0..255,
-      do: {:ok, mod, fun, arity}
-
-  def ffi_target(_), do: :error
-
-  def public_ffi_name(name), do: name
-
-  def invalid_ffi(name, meta),
-    do:
-      error(
-        "forma #{name} inválida: esperado módulo, função e aridade não negativa",
-        meta
-      )
-
-  def annotate_ffi_binding(binding, value) do
-    case ffi_target(value) do
-      {:ok, Core.AST, function, 1} ->
-        literal_type = Map.get(%{int: :Int, float: :Float, str: :Str, key: :Symbol}, function)
-
-        case {binding.type, binding[:signature], literal_type} do
-          {{:Fn, args, _}, %{} = signature, type} when not is_nil(type) ->
-            result = {:AstLiteral, type}
-            %{binding | type: {:Fn, args, result}, signature: %{signature | result: result}}
-
-          _ ->
-            binding
-        end
-
-      {:ok, module, _, _} when module not in [Core.AST, Midfield.TypeCase] ->
-        case value do
-          %List{elements: [%Identifier{name: :_ffi} | _]} ->
-            Map.put(binding, :ffi_unwrap, true)
-
-          _ ->
-            binding
-        end
-
-      _ ->
-        binding
-    end
-  end
-
-  def unwrap_ffi_argument({:AstLiteral, type}, true), do: type
-  def unwrap_ffi_argument(type, _), do: type
 end
