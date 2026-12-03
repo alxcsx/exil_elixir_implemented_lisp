@@ -3,6 +3,8 @@
 ;; Execute com: ./exil samples/types.exl
 ;; =============================================================================
 
+(import List)
+
 ;; 1. Aliases e Tipos Primitivos / Uniões (U)
 (def-type Status (U :ok :error :pending))
 (def-type Identifier (U Int Str))

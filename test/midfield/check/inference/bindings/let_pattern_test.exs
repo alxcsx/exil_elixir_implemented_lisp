@@ -15,8 +15,9 @@ defmodule Midfield.Check.Inference.Bindings.LetPatternTest do
   end
 
   test "usa a união dos campos e desdobra um alias recursivo" do
-    env =
-      checked!("""
+    {:ok, _, env} =
+      Pipeline.run("""
+      (import List)
       (spec input (U {:value Int} {:value Str}))
       (def input {:value 42})
       (def result (let [{:value x} input] x))

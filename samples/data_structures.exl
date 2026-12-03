@@ -3,6 +3,8 @@
 ;; Execute com: ./exil samples/data_structures.exl
 ;; =============================================================================
 
+(import List)
+
 ;; Definição de tipos estruturais
 (def-type Coordinate3D [Float Float Float])
 (def-type User {:id Int :name Str :active Bool})

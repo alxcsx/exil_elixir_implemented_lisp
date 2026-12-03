@@ -39,8 +39,9 @@ defmodule PipelineTest do
 
     assert message =~ "fronteira" and message =~ "tamanho" and message =~ "Str" and message =~ "3"
 
-    assert {:ok, [[2, 3, 4]], _} =
+    assert {:ok, [_, [2, 3, 4]], _} =
              Pipeline.run("""
+             (import List)
              (spec map-list (-> [(-> [Int] Int) (List Int)] (List Int)))
              (def map-list (_ffi :lists :map 2))
              (map-list (fn [x] (+ x 1)) (list 1 2 3))
@@ -48,6 +49,7 @@ defmodule PipelineTest do
 
     assert {:error, message} =
              Pipeline.run("""
+             (import List)
              (spec map-list (-> [(-> [Int] Int) (List Str)] (List Int)))
              (def map-list (_ffi :lists :map 2))
              (map-list (fn [x] (+ x 1)) (list "ruim"))
@@ -84,8 +86,9 @@ defmodule PipelineTest do
              (f 5)
              """)
 
-    assert {:ok, [6], _} =
+    assert {:ok, [_, 6], _} =
              Pipeline.run("""
+             (import List)
              (spec make-map (-> [(List [:f (-> [Int] Int)])] {:f (-> [Int] Int)}))
              (def make-map (_ffi :maps :from_list 1))
              (spec get-f (-> [Symbol {:f (-> [Int] Int)}] (-> [Int] Int)))
@@ -245,6 +248,7 @@ defmodule PipelineTest do
              """)
 
     assert {:error, message} = Pipeline.run(~S|
+    (import List)
     (spec apply-int (forall [(A Int)] (-> [(List A)] Int)))
     (def apply-int (fn [xs] 1))
     (def bad (fn [x] (apply-int x)))
@@ -258,7 +262,7 @@ defmodule PipelineTest do
   end
 
   test "amostra de tipos executa" do
-    assert {:ok, [_, _], _} = Pipeline.run_file("samples/types.exl")
+    assert {:ok, [_, _, _], _} = Pipeline.run_file("samples/types.exl")
   end
 
   test "runs a file with loose expressions end to end" do
@@ -537,8 +541,8 @@ defmodule PipelineTest do
       assert {:ok, [_, {:Tuple, [:Int, :Int]}], _} =
                Pipeline.run("(import Reflection) (get-type [1 2])")
 
-      assert {:ok, [_, {:List, :Int}], _} =
-               Pipeline.run("(import Reflection) (get-type (list 1 2 3))")
+      assert {:ok, [_, _, {:List, :Int}], _} =
+               Pipeline.run("(import Reflection) (import List) (get-type (list 1 2 3))")
 
       assert {:ok, [_, {:Map, %{a: :Int, b: :Str}}], _} =
                Pipeline.run("(import Reflection) (get-type {:a 1 :b \"hi\"})")
@@ -575,36 +579,39 @@ defmodule PipelineTest do
     test "instance-of? with custom records and structural subtyping" do
       code = """
       (import Reflection)
+      (import List)
       (def-type Plane {:id Int :model Str})
       (def p {:id 1 :model "737" :airline "Gol"})
       (def incomplete {:model "737"})
       (list (instance-of? p Plane) (instance-of? incomplete Plane))
       """
 
-      assert {:ok, [_, [true, false]], _} = Pipeline.run(code)
+      assert {:ok, [_, _, [true, false]], _} = Pipeline.run(code)
     end
 
     test "instance-of? with generic def-type" do
       code = """
       (import Reflection)
+      (import List)
       (def-type Box (forall [T] {:val T}))
       (def b {:val 42})
       (list (instance-of? b (Box Int)) (instance-of? b (Box Str)))
       """
 
-      assert {:ok, [_, [true, false]], _} = Pipeline.run(code)
+      assert {:ok, [_, _, [true, false]], _} = Pipeline.run(code)
     end
 
     test "instance-of? inside functions and conditionals" do
       code = """
       (import Reflection)
+      (import List)
       (def classify (fn [x]
         (if (instance-of? x Int) :is_int
         (if (instance-of? x Str) :is_str :other))))
       (list (classify 10) (classify "hello") (classify :foo))
       """
 
-      assert {:ok, [_, [:is_int, :is_str, :other]], _} = Pipeline.run(code)
+      assert {:ok, [_, _, [:is_int, :is_str, :other]], _} = Pipeline.run(code)
     end
   end
 
@@ -684,13 +691,14 @@ defmodule PipelineTest do
 
     test "switch da lista vazia usa primeiro ramo quando tipos são incomparáveis" do
       source = """
+      (import List)
       (spec ints (-> [] (List Int))) (def ints (fn [] (list)))
       (spec strs (-> [] (List Str))) (def strs (fn [] (list)))
       (def xs (if :true (ints) (strs)))
       (switch xs (case (List Str) s :str) (case (List Int) i :int))
       """
 
-      assert {:ok, [:str], _} = Pipeline.run(source)
+      assert {:ok, [_, :str], _} = Pipeline.run(source)
     end
   end
 
@@ -756,6 +764,7 @@ defmodule PipelineTest do
   describe "Prelude operators and functions" do
     test "comparison operators !=, >, <=, >=" do
       code = """
+      (import List)
       (list
         (!= 1 2)
         (!= 2 2)
@@ -770,12 +779,13 @@ defmodule PipelineTest do
       )
       """
 
-      assert {:ok, [[true, false, true, false, true, true, false, true, true, false]], _} =
+      assert {:ok, [_, [true, false, true, false, true, true, false, true, true, false]], _} =
                Pipeline.run(code)
     end
 
     test "structural equality on nested structures" do
       code = """
+      (import List)
       (list
         (== [1 {:a [2 3]}] [1 {:a [2 3]}])
         (== [1 {:a [2 3]}] [1 {:a [2 4]}])
@@ -783,7 +793,7 @@ defmodule PipelineTest do
       )
       """
 
-      assert {:ok, [[true, false, false]], _} = Pipeline.run(code)
+      assert {:ok, [_, [true, false, false]], _} = Pipeline.run(code)
     end
   end
 end

@@ -97,7 +97,10 @@ defmodule Midfield.Check.Inference.Forms.FormsTest do
     end
 
     test "list aceita zero ou mais elementos e infere união para tipos diferentes" do
-      env = checked!("(def empty (list)) (def ints (list 1 2 3)) (def mixed (list 1 \"a\" 2))")
+      {:ok, _, env} =
+        Pipeline.run(
+          "(import List) (def empty (list)) (def ints (list 1 2 3)) (def mixed (list 1 \"a\" 2))"
+        )
 
       assert %{type: {:List, :Never}} = Env.get_var(env, :empty)
       assert %{type: {:List, :Int}} = Env.get_var(env, :ints)
@@ -105,12 +108,15 @@ defmodule Midfield.Check.Inference.Forms.FormsTest do
     end
 
     test "assinatura de lista aceita os tipos declarados e rejeita outro elemento" do
-      prefix = "(spec consume (-> [(List (U Int Str))] Int)) (def consume (fn [xs] 1))"
-      checked!(prefix <> " (consume (list 1 \"a\"))")
+      prefix =
+        "(import List) (spec consume (-> [(List (U Int Str))] Int)) (def consume (fn [xs] 1))"
 
-      int_only = "(spec consume (-> [(List Int)] Int)) (def consume (fn [xs] 1))"
-      checked!(int_only <> " (consume (list))")
-      assert_error(int_only <> " (consume (list 1 \"a\"))", "argumento de consume")
+      assert {:ok, _, _} = Pipeline.run(prefix <> " (consume (list 1 \"a\"))")
+
+      int_only = "(import List) (spec consume (-> [(List Int)] Int)) (def consume (fn [xs] 1))"
+      assert {:ok, _, _} = Pipeline.run(int_only <> " (consume (list))")
+      assert {:error, msg} = Pipeline.run(int_only <> " (consume (list 1 \"a\"))")
+      assert msg =~ "argumento de consume"
     end
   end
 end

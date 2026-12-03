@@ -1,6 +1,7 @@
 {<<"samples/basics.exl">>,{ok,[{15,12,42,25,256,<<"igual">>,50}]}}.
 {<<"samples/data_structures.exl">>,
- {ok,[{[1,2,3,4,5],
+ {ok,[{function,<<"(-> [Unknown Unknown] Unknown)">>},
+      {[1,2,3,4,5],
        {ok,200},
        {12.5,30.0,5.0},
        #{active => true,id => 101,name => <<"Ana Silva">>},
@@ -14,7 +15,7 @@
 {<<"samples/errors/audit_function_union.exl">>,
  {error,<<"{ROOT}/samples/errors/audit_function_union.exl: argumento de f tem tipo Str, esperado (U Int Float) para o parâmetro x (argumentos incompatíveis com um membro da união) na linha 3"/utf8>>}}.
 {<<"samples/errors/audit_generic_bound.exl">>,
- {error,<<"{ROOT}/samples/errors/audit_generic_bound.exl: argumento de bad tem tipo (List Str), esperado (List Int) para o parâmetro x na linha 5"/utf8>>}}.
+ {error,<<"{ROOT}/samples/errors/audit_generic_bound.exl: argumento de bad tem tipo (List Str), esperado (List Int) para o parâmetro x na linha 6"/utf8>>}}.
 {<<"samples/errors/audit_nested_rigid_variable.exl">>,
  {error,<<"{ROOT}/samples/errors/audit_nested_rigid_variable.exl: valor do tipo A não pode ser chamado na linha 2"/utf8>>}}.
 {<<"samples/errors/audit_non_callable_union.exl">>,
@@ -74,7 +75,8 @@
 {<<"samples/ffi.exl">>,{ok,[{<<"EXIL TYPED LISP">>,5.0,99,2}]}}.
 {<<"samples/ffi_in_macro.exl">>,{ok,[5]}}.
 {<<"samples/functions.exl">>,{ok,[{15,14,15,16,{1,[2,3,4,5]}}]}}.
-{<<"samples/generics.exl">>,{ok,[{42,<<"oi">>,1}]}}.
+{<<"samples/generics.exl">>,
+ {ok,[{function,<<"(-> [Unknown Unknown] Unknown)">>},{42,<<"oi">>,1}]}}.
 {<<"samples/unknown_narrowing.exl">>,{ok,[{5,7}]}}.
 {<<"samples/higher_order.exl">>,{ok,[2]}}.
 {<<"samples/macro_errors.exl">>,{ok,"*"}}.
@@ -90,6 +92,7 @@
 {<<"samples/never_and_recursion.exl">>,{ok,[{120,2}]}}.
 {<<"samples/overload.exl">>,
  {ok,[{function,<<"(-> [Unknown] Unknown)">>},
+      {function,<<"(-> [Unknown Unknown] Unknown)">>},
       {function,<<"(-> [Unknown Int Unknown] [Unknown Unknown])">>},
       {42,<<"oi">>,7,<<"exil">>}]}}.
 {<<"samples/parity.exl">>,
@@ -98,10 +101,12 @@
       {true,true,true,true}]}}.
 {<<"samples/recursion.exl">>,{ok,[{120,13,55,true}]}}.
 {<<"samples/recursive_types.exl">>,{ok,[{6,20}]}}.
-{<<"samples/safe_ffi.exl">>,{ok,[{4,[2,3,4]}]}}.
+{<<"samples/safe_ffi.exl">>,
+ {ok,[{function,<<"(-> [Unknown Unknown] Unknown)">>},{4,[2,3,4]}]}}.
 {<<"samples/type_macros.exl">>,{ok,[{{1,2},{3,4,5}}]}}.
 {<<"samples/types.exl">>,
- {ok,[{function,<<"(-> [Unknown] Unknown)">>},
+ {ok,[{function,<<"(-> [Unknown Unknown] Unknown)">>},
+      {function,<<"(-> [Unknown] Unknown)">>},
       {true,true,true,true,true,<<"generico-str">>,30,42,
             <<"ponto renderizado com sucesso">>}]}}.
 {<<"test/fixtures/codegen/destructuring.exls">>,{ok,[{40,2,42}]}}.

@@ -1,0 +1,15 @@
+(def-module List
+  (def list (fn [| xs] xs))
+
+  (spec length (-> [Unknown] Int))
+  (def length (_ffi :erlang :length 1))
+
+  (spec head (-> [Unknown] Unknown))
+  (def head (_ffi :erlang :hd 1))
+
+  (spec tail (-> [Unknown] Unknown))
+  (def tail (_ffi :erlang :tl 1))
+
+  (spec append (-> [Unknown Unknown] Unknown))
+  (def append (_ffi :erlang :++ 2))
+)

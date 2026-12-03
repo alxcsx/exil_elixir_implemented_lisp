@@ -71,6 +71,7 @@ defmodule Stdlib.AstTest do
     test "predicados leem a marca do nó sem desembrulhar literais" do
       code = """
       (import Ast as ast)
+      (import List)
       [(ast/module? (ast/module :Demo (list (ast/int 1))))
        (ast/module? (ast/id :Demo))
        (ast/literal? (ast/int 42))

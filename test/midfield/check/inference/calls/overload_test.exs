@@ -34,10 +34,10 @@ defmodule Midfield.Check.Inference.Calls.OverloadTest do
   describe "genéricos com limites inferidos" do
     test "propaga limites por listas e mapas" do
       list =
-        ~S|(spec apply-int (forall [(A Int)] (-> [(List A)] Int))) (def apply-int (fn [xs] 1)) (def bad (fn [x] (apply-int x)))|
+        ~S|(import List) (spec apply-int (forall [(A Int)] (-> [(List A)] Int))) (def apply-int (fn [xs] 1)) (def bad (fn [x] (apply-int x)))|
 
-      checked!(list <> " (bad (list 1))")
-      assert {:error, _} = check(list <> ~S| (bad (list "not-int"))|)
+      assert {:ok, _, _} = Pipeline.run(list <> " (bad (list 1))")
+      assert {:error, _} = Pipeline.run(list <> ~S| (bad (list "not-int"))|)
 
       map =
         ~S|(spec pega (forall [(A Int)] (-> [{:v A}] Int))) (def pega (fn [m] 1)) (def f (fn [x] (pega {:v x})))|

@@ -1,4 +1,5 @@
 ;; forall preserva o tipo de cada argumento em cada chamada.
+(import List)
 (spec identity (forall [A] (-> [A] A)))
 (def identity (fn [x] x))
 ;; O limite Int restringe os elementos da lista; a função seguinte o infere.

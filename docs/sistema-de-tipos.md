@@ -198,6 +198,7 @@ Compiler Error: "ramos de def-overload devem ter a mesma aridade na linha 2 (na 
 Exemplo executável ([`samples/generics.exl`](../samples/generics.exl)):
 
 ```lisp
+(import List)
 (spec identity (forall [A] (-> [A] A)))
 (def identity (fn [x] x))
 
@@ -308,6 +309,7 @@ Não há proibição especial contra FFI sem `spec`: sem assinatura, ambas retor
 Exemplo executável ([`samples/safe_ffi.exl`](../samples/safe_ffi.exl) e [`samples/ffi_in_macro.exl`](../samples/ffi_in_macro.exl)):
 
 ```lisp
+(import List)
 (spec size (-> [Str] Int))
 (def size (_ffi :erlang :byte_size 1))
 
@@ -377,6 +379,7 @@ Para reduzir formas especiais no compilador e no runtime, grande parte dos recur
 | `_ffi` | Núcleo | Verifica a fronteira FFI conforme a assinatura. |
 | `assert`, `switch`, `defn` | `Prelude` (macros) | Compostas sobre `if`, `is?`, `let`, `panic` e `absurd`. |
 | `instance-of?` | `Reflection` (macro) | Verifica em execução se `(<: (Reflection/get-type val) target-type)`. |
+| `list`, `head`, `tail`, `length`, `append` | `List` (funções) | Constroem e manipulam listas. |
 
 ---
 

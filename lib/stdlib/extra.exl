@@ -1,54 +1,46 @@
 (def-module Extra
   (import Ast)
-
-  (spec overload-size (-> [Unknown] Int))
-  (def overload-size (_ffi :erlang :length 1))
-  (spec overload-head (-> [Unknown] Unknown))
-  (def overload-head (_ffi :erlang :hd 1))
-  (spec overload-tail (-> [Unknown] Unknown))
-  (def overload-tail (_ffi :erlang :tl 1))
-  (spec overload-prepend (-> [Unknown Unknown] Unknown))
-  (def overload-prepend (_ffi :erlang :++ 2))
+  (import List)
 
   (spec overload-fresh-arguments (-> [Int] Unknown))
   (defn overload-fresh-arguments [arity]
     (if (== arity 0)
       (list)
-      (overload-prepend (list (gensym)) (overload-fresh-arguments (- arity 1)))))
+      (append (list (gensym)) (overload-fresh-arguments (- arity 1)))))
 
   (spec overload-expand-clauses (-> [Unknown Int Unknown] [Unknown Unknown]))
   (defn overload-expand-clauses [clauses arity subject]
     (if (== clauses (list))
       [(list) (quote (Prelude/absurd (unquote subject)))]
-      (let [clause (Ast/elements (overload-head clauses))]
-        (assert (>= (overload-size clause) 3) "ramo de def-overload exige assinatura, parâmetros e corpo")
-        (let [signature (overload-head clause)
-              tail (overload-tail clause)
-              params (overload-head tail)
-              body (overload-tail tail)
+      (let [clause (Ast/elements (head clauses))]
+        (assert (>= (length clause) 3) "ramo de def-overload exige assinatura, parâmetros e corpo")
+        (let [signature (head clause)
+              tail-items (tail clause)
+              params (head tail-items)
+              body (tail tail-items)
               arrow (Ast/elements signature)]
-          (assert (== (overload-size arrow) 3) "def-overload exige assinatura (-> [tipos] retorno)")
-          (assert (== (Ast/name (overload-head arrow)) :->) "def-overload exige assinatura (-> [tipos] retorno)")
-          (let [types (overload-head (overload-tail arrow))]
+          (assert (== (length arrow) 3) "def-overload exige assinatura (-> [tipos] retorno)")
+          (assert (== (Ast/name (head arrow)) :->) "def-overload exige assinatura (-> [tipos] retorno)")
+          (let [types (head (tail arrow))]
             (assert (Ast/tuple? types) "def-overload exige uma tupla de tipos")
             (assert (Ast/tuple? params) "def-overload exige uma tupla de parâmetros")
-            (assert (== (overload-size (Ast/elements params)) (overload-size (Ast/elements types)))
+            (assert (== (length (Ast/elements params)) (length (Ast/elements types)))
               "parâmetros de def-overload devem ter a mesma aridade da assinatura")
-            (assert (== (overload-size (Ast/elements params)) arity)
+            (assert (== (length (Ast/elements params)) arity)
               "ramos de def-overload devem ter a mesma aridade")
-            (let [[signatures fallback] (overload-expand-clauses (overload-tail clauses) arity subject)]
-              [(overload-prepend (list signature) signatures)
+            (let [[signatures fallback] (overload-expand-clauses (tail clauses) arity subject)]
+              [(append (list signature) signatures)
                (quote (if (Prelude/is? (unquote subject) (unquote types))
                         (let [(unquote params) (unquote subject)] (unquote-splicing body))
                         (unquote fallback)))]))))))
 
   (def-macro def-overload [name first | rest]
     (let [first-elements (Ast/elements first)]
-      (assert (>= (overload-size first-elements) 3) "ramo de def-overload exige assinatura, parâmetros e corpo")
-      (let [arity (overload-size (Ast/elements (overload-head (overload-tail first-elements))))
+      (assert (>= (length first-elements) 3) "ramo de def-overload exige assinatura, parâmetros e corpo")
+      (let [arity (length (Ast/elements (head (tail first-elements))))
             args (overload-fresh-arguments arity)
             subject (gensym)
-            clauses (overload-prepend (list first) (Ast/elements rest))
+            clauses (append (list first) (Ast/elements rest))
             [signatures dispatch] (overload-expand-clauses clauses arity subject)]
         (Ast/module :nil
           (list

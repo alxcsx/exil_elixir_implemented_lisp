@@ -39,6 +39,7 @@ Importe `Ast` para usar seus construtores e acessores ou use `quote` com `unquot
 | [`prelude.exl`](prelude.exl) | `Prelude` | Define operações e macros apoiadas no núcleo e na FFI. |
 | [`ast.exl`](ast.exl) | `Ast` | Usa `Core.AST` para construir e consultar nós. Os predicados são escritos em Exil. |
 | [`extra.exl`](extra.exl) | `Extra` | Define `def-overload` com testes de tipo e vínculos locais por cláusula. |
+| [`list.exl`](list.exl) | `List` | Define `list`, `length`, `head`, `tail` e `append`. |
 | [`reflection.exl`](reflection.exl) | `Reflection` | Define `get-type` e `instance-of?` para reflexão em execução. |
 
 ## Exemplo

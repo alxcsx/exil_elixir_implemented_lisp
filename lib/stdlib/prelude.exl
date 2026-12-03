@@ -14,8 +14,6 @@
   (def-macro is? [value type]
     (quote (Prelude/matches-type? (unquote value) (type-of (unquote type)))))
 
-  (def list (fn [| xs] xs))
-
   (spec + (forall [(A Num)] (-> [A A] A)))
   (def + (_ffi :erlang :+ 2))
 
