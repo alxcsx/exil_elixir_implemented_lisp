@@ -1,8 +1,8 @@
 # Backend BEAM
 
-`Backend.Beam.CodeGen` baixa a AST tipada para o
+`Backend.Emitter` baixa a AST tipada para o
 [formato abstrato Erlang](https://www.erlang.org/docs/25/apps/erts/absform.html).
-`Backend.CodeGen` compila as formas com `:compile.forms`, carrega o módulo
+`Backend.Compiler` compila as formas com `:compile.forms`, carrega o módulo
 e executa a inicialização na ordem da fonte. Os corpos das funções Exil são
 funções BEAM, com captura léxica. `Backend.Runtime` concentra os valores função,
 as chamadas, as guardas e a fronteira Elixir/Erlang.

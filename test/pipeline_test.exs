@@ -100,6 +100,37 @@ defmodule PipelineTest do
     assert message =~ "erro de fronteira em cap: esperado Str, recebido 5"
   end
 
+  test "aritmética com Dynamic usa o retorno da assinatura" do
+    assert {:ok, [4], _} =
+             Pipeline.run("""
+             (spec x Dynamic)
+             (def x 8)
+             (spec result Int)
+             (def result (/ x 2))
+             result
+             """)
+  end
+
+  test "_ffi é uma forma do núcleo com contrato de fronteira" do
+    assert [
+             %List{
+               elements: [
+                 %Identifier{name: :def},
+                 _,
+                 %List{elements: [%Identifier{name: :_ffi} | _]}
+               ]
+             }
+           ] =
+             main_body("(def size (_ffi :erlang :byte_size 1))")
+
+    assert {:error, message} =
+             Pipeline.run(
+               "(spec size (-> [Str] Str)) (def size (_ffi :erlang :byte_size 1)) (size \"abc\")"
+             )
+
+    assert message =~ "fronteira"
+  end
+
   test "_unsafe_ffi confia na spec e mantém Unknown quando não há spec" do
     assert {:ok, [3], _} =
              Pipeline.run("""

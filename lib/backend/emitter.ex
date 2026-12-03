@@ -1,4 +1,4 @@
-defmodule Backend.Beam.CodeGen do
+defmodule Backend.Emitter do
   @moduledoc "Baixa a AST Exil para o formato abstrato Erlang."
   alias Core.AST
   alias Core.AST.{Identifier, List, Literal, Tuple}
@@ -141,7 +141,7 @@ defmodule Backend.Beam.CodeGen do
   defp expression(
          %List{
            elements: [
-             %Identifier{name: :_unsafe_ffi},
+             %Identifier{name: form},
              %Literal{value: mod},
              %Literal{value: fun},
              %Literal{value: arity}
@@ -152,10 +152,10 @@ defmodule Backend.Beam.CodeGen do
          _locals,
          next
        )
-       when is_atom(mod) and is_atom(fun) and arity in 0..255 do
+       when form in [:_ffi, :_unsafe_ffi] and is_atom(mod) and is_atom(fun) and arity in 0..255 do
     options = Map.take(meta, [:ffi_signature, :ffi_name])
     args = Enum.map([mod, fun, arity, options], &literal/1)
-    {runtime(:unsafe_ffi, args, line(meta)), next}
+    {runtime(if(form == :_ffi, do: :ffi, else: :unsafe_ffi), args, line(meta)), next}
   end
 
   defp expression(%List{elements: [head | args], meta: meta}, env, locals, next) do

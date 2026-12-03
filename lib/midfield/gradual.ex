@@ -2,7 +2,7 @@ defmodule Midfield.Gradual do
   @moduledoc false
 
   alias Core.{Infer, Type}
-  alias Midfield.Narrow
+  alias Midfield.RuntimeCast
 
   def gradual?(type) do
     Type.gradual?(type) or Type.gradual?(Infer.coalesce(type)) or
@@ -158,7 +158,7 @@ defmodule Midfield.Gradual do
     narrow_explicitly(node, :Dynamic, {:Intersection, signatures})
   end
 
-  def narrow_explicitly(node, source, target), do: Narrow.lower(node, source, target)
+  def narrow_explicitly(node, source, target), do: RuntimeCast.lower(node, source, target)
 
   def dynamic_value?(:Dynamic), do: true
 

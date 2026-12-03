@@ -1,4 +1,4 @@
-defmodule Midfield.Narrow do
+defmodule Midfield.RuntimeCast do
   @moduledoc false
 
   alias Core.AST

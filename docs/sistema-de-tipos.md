@@ -11,7 +11,7 @@ Para a especificação técnica (§1–§12), consulte [`docs/especificacao.md`]
 Exil possui tipagem estática estrutural verificada antes da execução, com tipagem gradual explícita (`Dynamic`):
 
 - **Primitivos:** `Int`, `Float`, `Str`, `Symbol`, `Unknown` (topo), `Dynamic` (gradual) e `Never` (fundo).
-- **Símbolos literais:** `:true`, `:false`, `:ok`, etc. No prelúdio, `Bool` é `(U :true :false)` e `Num` é `(U Int Float)`.
+- **Símbolos literais:** `:true`, `:false`, `:ok`, etc. No prelúdio, `Bool` é `(U :true :false)` e `Num` é `(U Int Float)`. Os operadores `/` e `**` aceitam somente `Int`.
 - **Coleções e estruturas:** `(List T)`, `[T1 T2 ...]`, `{:chave Tipo ...}` (subtipagem estrutural por largura: campos extras são aceitos).
 - **Combinadores:** união `(U T1 T2 ...)`, interseção `(& T1 T2 ...)` e aliases/tipos parametrizados com `def-type` e `forall`.
 - **Funções:** `(-> [A B] R)` e polimorfismo paramétrico de posto 1 com `forall`.
@@ -47,7 +47,7 @@ O antigo tipo `Any` acumulava dois papéis incompatíveis: topo da hierarquia e 
 |---|---|---|
 | Passar `T` onde se espera ele | sempre aceito | sempre aceito |
 | Passá-lo onde se espera `T` | **erro**; exige estreitamento | aceito com **checagem inserida** em execução |
-| Chamar como função / somar | **erro**; exige estreitamento | aceito com checagem; resultado `Dynamic` |
+| Chamar como função / somar | **erro**; exige estreitamento | aceito com checagem; resultado conforme a assinatura |
 | Estreitar com `is?` / `type-case` | produz tipo estático | produz tipo estático (em função por aridade, mantém interseção gradual) |
 | Como surge | anotação, FFI sem `spec`, `==`, `type-of` | **apenas** anotação explícita (nunca inferido) |
 
@@ -305,7 +305,7 @@ Não há proibição especial contra FFI sem `spec`: sem assinatura, ambas retor
 
 | Forma | Sem `spec` | Com `spec` | Guardas em execução |
 |---|---|---|---|
-| `_ffi` (macro do prelúdio) | `(-> [Unknown ...] Unknown)` | usa a assinatura | **sim** (`Prelude/guard-boundary`: verifica retorno, estruturas aninhadas e callbacks com aridade real) |
+| `_ffi` (forma do núcleo) | `(-> [Unknown ...] Unknown)` | usa a assinatura | **sim** (verifica retorno, estruturas aninhadas e callbacks com aridade real) |
 | `_unsafe_ffi` (primitiva do núcleo) | `(-> [Unknown ...] Unknown)` | assinatura **confiada** | **não** (erros de contrato podem surgir mais adiante) |
 
 Exemplo executável ([`samples/safe_ffi.exl`](../samples/safe_ffi.exl) e [`samples/ffi_in_macro.exl`](../samples/ffi_in_macro.exl)):
@@ -374,7 +374,7 @@ Para reduzir formas especiais no compilador e no runtime, grande parte dos recur
 | `def-macro`, `quote`, `unquote`, `unquote-splicing` | Expansão | Manipulam sintaxe não avaliada; corpos de macro são verificados pelo `TypeChecker`. |
 | `panic`, `absurd`, `macro-error` | `Prelude` (funções) | `panic : Str -> Never` via `_unsafe_ffi`; `absurd : Never -> Never`; `macro-error` é alias de `panic`. |
 | `is?` | `Prelude` (macro) | Expande para `Prelude/matches-type?` (com assinatura confiada `(Narrows 0 1)`) + `_type`. |
-| `_ffi` | `Prelude` (macro) | Expande para `Prelude/guard-boundary` aplicado a `_unsafe_ffi`. |
+| `_ffi` | Núcleo | Verifica a fronteira FFI conforme a assinatura. |
 | `assert`, `type-case`, `instance-of?`, `defn` | `Prelude` (macros) | Compostas sobre `if`, `is?`, `let`, `panic` e `absurd`. |
 | `_cast`, `_ffi_boundary`, `typecase` | Removidas | Conversões graduais geram `let`, `if`, `matches-type?`, `panic` e `fn` comuns. |
 
@@ -460,7 +460,7 @@ Mesmo em um programa bem tipado, podem ocorrer em tempo de execução:
 
 - **Sem prova formal de solidez:** novas brechas podem existir.
 - **Artefatos BEAM:** `--compile --target DIR` grava `.beam` exportando `init/1`; o chamador fornece o ambiente Exil com Prelude e imports inicializados e precisa de `Backend.Runtime` na BEAM.
-- **Sessões longas (REPL/macros):** módulos/átomos persistentes gerados pelo `Backend.CodeGen` são limitados a 4096 versões na VM.
+- **Sessões longas (REPL/macros):** módulos/átomos persistentes gerados pelo `Backend.Compiler` são limitados a 4096 versões na VM.
 - **`Narrows` restrito ao `Prelude`:** módulos de usuário não podem declarar predicados de estreitamento próprios.
 - **Regra de referências antecipadas:** recursão mútua entre `fn` com `spec` é aceita, mas qualquer chamada de topo antes que todas as definições dependentes existam é erro de compilação.
 - **Callbacks FFI até aridade 254:** a conversão para funções nativas da BEAM cobre aridades `0..254`; aridade `255` não é suportada.

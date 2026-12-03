@@ -398,12 +398,12 @@
       <line x1="746" y1="82" x2="772" y2="82" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
 
       <rect x="774" y="48" width="118" height="68" rx="8" fill="#141118"/>
-      <text x="833" y="76" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">CodeGen</text>
+      <text x="833" y="76" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">Compiler</text>
       <text x="833" y="98" text-anchor="middle" fill="#B39DDB" font-size="13">EAF → BEAM</text>
     </svg>
-    <p class="note"><code>Backend.CodeGen</code> compila para Erlang Abstract Format e carrega na BEAM; o interpretador foi removido.</p>
+    <p class="note"><code>Backend.Compiler</code> compila para Erlang Abstract Format e carrega na BEAM; o interpretador foi removido.</p>
   </div>
-  <aside class="speaker">CodeGen substituiu o interpretador como caminho único de execução, REPL e expansão de macros.</aside>
+  <aside class="speaker">Compiler substituiu o interpretador como caminho único de execução, REPL e expansão de macros.</aside>
 </section>
 
 <!-- 3. MACROS -->
@@ -872,7 +872,7 @@ tipos restantes: Str (na expansão de type-case)</pre>
       <line x1="168" y1="45" x2="232" y2="45" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
 
       <rect x="234" y="12" width="228" height="66" rx="8" fill="#4B275F"/>
-      <text x="348" y="40" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">guard-boundary (Prelude)</text>
+      <text x="348" y="40" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">Fronteira FFI (runtime)</text>
       <text x="348" y="60" text-anchor="middle" fill="#B39DDB" font-size="12">checa args, retorno e callbacks</text>
       <line x1="462" y1="45" x2="526" y2="45" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
 
@@ -891,7 +891,7 @@ tipos restantes: Str (na expansão de type-case)</pre>
       <text x="91" y="156" text-anchor="middle" font-size="12">spec confiada</text>
 
       <path d="M168,141 L570,141 Q611,141 611,110 L611,76" fill="none" stroke="#6E4A7E" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arr-mid)"/>
-      <text x="368" y="130" text-anchor="middle" fill="#6E4A7E" font-size="13" font-weight="600">desvia de guard-boundary (sem checagem)</text>
+      <text x="368" y="130" text-anchor="middle" fill="#6E4A7E" font-size="13" font-weight="600">sem checagem de fronteira</text>
 
       <text x="440" y="192" text-anchor="middle" fill="#4B275F" font-size="13">Sem <tspan font-family="monospace" font-weight="700">spec</tspan>: ambas têm tipo (-&gt; [Unknown ...] Unknown) · vale também em corpos de macro</text>
     </svg>
@@ -899,7 +899,7 @@ tipos restantes: Str (na expansão de type-case)</pre>
 (def size (_ffi :erlang :byte_size 1))
 (size "abc")  ; =&gt; erro de fronteira em size: esperado Str, recebido 3</pre>
   </div>
-  <aside class="speaker">A única diferença entre _ffi e _unsafe_ffi são as guardas inseridas por guard-boundary no prelúdio.</aside>
+  <aside class="speaker">A única diferença entre _ffi e _unsafe_ffi são a checagem de fronteira no runtime.</aside>
 </section>
 
 <!-- 15. NÚCLEO MÍNIMO -->
@@ -934,7 +934,7 @@ tipos restantes: Str (na expansão de type-case)</pre>
 <!-- 16. CODEGEN -->
 <section id="codegen" class="slide">
   <p class="kicker">Compilação Real</p>
-  <h2>Backend CodeGen: Erlang Abstract Format → BEAM</h2>
+  <h2>Backend Compiler: Erlang Abstract Format → BEAM</h2>
   <div class="body-grow">
     <svg class="diagram" viewBox="0 0 880 120" aria-label="Pipeline de geração de código BEAM">
       <rect x="10" y="24" width="150" height="58" rx="8" fill="#4B275F"/>
@@ -943,7 +943,7 @@ tipos restantes: Str (na expansão de type-case)</pre>
       <line x1="160" y1="53" x2="196" y2="53" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
 
       <rect x="198" y="24" width="184" height="58" rx="8" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
-      <text x="290" y="50" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">Backend.CodeGen</text>
+      <text x="290" y="50" text-anchor="middle" fill="#4B275F" font-size="14" font-weight="700">Backend.Compiler</text>
       <text x="290" y="69" text-anchor="middle" fill="#141118" font-size="12">Abstract Forms + linhas</text>
       <line x1="382" y1="53" x2="418" y2="53" stroke="#4B275F" stroke-width="2" marker-end="url(#arr)"/>
 
@@ -971,7 +971,7 @@ tipos restantes: Str (na expansão de type-case)</pre>
       </ul>
     </div>
   </div>
-  <aside class="speaker">CodeGen é o único caminho de execução hoje. O interpretador foi removido e Backend.Runtime concentra o suporte em execução.</aside>
+  <aside class="speaker">Compiler é o único caminho de execução hoje. O interpretador foi removido e Backend.Runtime concentra o suporte em execução.</aside>
 </section>
 
 <!-- 17. CONTRATO DE EXECUÇÃO -->
@@ -1127,7 +1127,7 @@ a[0] = 1; // ArrayStoreException</pre>
       <div class="card">
         <h3>Próximos passos</h3>
         <ul>
-          <li>Limitar o crescimento de módulos BEAM em sessões longas (achado da revisão do <code>CodeGen</code>).</li>
+          <li>Sessões longas têm limite de 4096 versões persistentes de módulos BEAM.</li>
           <li>Refatoração de simplificação do verificador (<code>type_checker.ex</code>).</li>
           <li>Formalizar o núcleo mínimo.</li>
           <li>Permitir predicados <code>Narrows</code> declarados pelo usuário sobre <code>_unsafe_ffi</code>.</li>
@@ -1135,7 +1135,7 @@ a[0] = 1; // ArrayStoreException</pre>
       </div>
     </div>
   </div>
-  <aside class="speaker">CodeGen e testes diferenciais já foram feitos; o foco agora é revisão, simplificação, formalização e Narrows aberto.</aside>
+  <aside class="speaker">Compiler e testes diferenciais já foram feitos; o foco agora é revisão, simplificação, formalização e Narrows aberto.</aside>
 </section>
 
 <!-- 22. REFERÊNCIAS -->

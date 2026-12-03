@@ -86,7 +86,7 @@ defmodule MacroInspectionTest do
     assert {:ok, expanded} = Pipeline.expand_file(path)
     output = Core.SourceFormatter.format(expanded)
     assert output =~ "(def increment (fn [value] (+ value 1)))"
-    assert output =~ "Prelude/guard-boundary"
+    assert output =~ "(_ffi :erlang :byte_size 1)"
     assert output =~ "Prelude/matches-type?"
     assert output =~ "esperava Int"
     assert output =~ "__generated_1"

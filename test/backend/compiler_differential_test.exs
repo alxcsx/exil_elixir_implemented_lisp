@@ -1,4 +1,4 @@
-defmodule Backend.CodeGenDifferentialTest do
+defmodule Backend.CompilerDifferentialTest do
   use ExUnit.Case, async: true
 
   alias Core.Type

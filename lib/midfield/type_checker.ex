@@ -18,14 +18,13 @@ defmodule Midfield.TypeChecker do
     :_type,
     :spec,
     :"def-type",
+    :_ffi,
     :_unsafe_ffi
   ]
-  @foreign_guard :"Prelude/guard-boundary"
   @prelude_file Path.expand("../stdlib/prelude.exl", __DIR__)
   @primitive_types Type.primitive_types()
   @type_operators [:U, :&]
   @reserved_names @compiler_keywords ++ @special_forms ++ @primitive_types ++ @type_operators
-  @arithmetic [:+, :-, :*, :/, :**]
   @unknown_binding %{type: :Unknown, arity: :unknown}
 
   def run(%AST.Module{} = module, env) do
@@ -377,7 +376,7 @@ defmodule Midfield.TypeChecker do
   end
 
   defp check(%List{elements: [%Identifier{name: name} | _]} = node, env, _scope)
-       when name == :_unsafe_ffi do
+       when name in [:_ffi, :_unsafe_ffi] do
     case ffi_target(node) do
       {:ok, _module, _function, _arity} -> {:ok, node, env}
       :error -> invalid_ffi(public_ffi_name(name), node.meta)
@@ -604,7 +603,6 @@ defmodule Midfield.TypeChecker do
                  ) do
                 error("variável de tipo sem solução no retorno de #{call_name(head)}", meta)
               else
-                result = if gradual_arithmetic?(head, pairs, env), do: :Dynamic, else: result
                 args = narrow_call_arguments(checked_args, expected, signature, env, binding)
 
                 with {:ok, narrowed_node, args} <- apply_type_predicate(node, args, signature) do
@@ -682,13 +680,6 @@ defmodule Midfield.TypeChecker do
     target = {:Fn, Elixir.List.duplicate(:Dynamic, length(args)), :Dynamic}
     checked_call(node, Gradual.narrow_explicitly(head, :Dynamic, target), args, :Dynamic, env)
   end
-
-  defp gradual_arithmetic?(%Identifier{name: name}, pairs, env) when name in @arithmetic do
-    Env.get_var(env, name) == Env.lookup(env, :defs, {:Prelude, name}) and
-      Enum.any?(pairs, fn {actual, _} -> Gradual.dynamic_value?(Infer.coalesce(actual)) end)
-  end
-
-  defp gradual_arithmetic?(_head, _pairs, _env), do: false
 
   defp narrow_call_arguments(nodes, expected, signature, env, binding) do
     targets =
@@ -1008,7 +999,7 @@ defmodule Midfield.TypeChecker do
     end
   end
 
-  defp check_gradual_overload(node, head, checked_head, args, members, env, meta) do
+  defp check_gradual_overload(node, _head, checked_head, args, members, env, meta) do
     candidates =
       Enum.flat_map(members, fn member ->
         binding = %{type: {:Fn, member.args, member.result}, signature: member}
@@ -1034,7 +1025,7 @@ defmodule Midfield.TypeChecker do
 
       [{signature, pairs, _}] ->
         :ok = constrain_arguments(pairs, meta)
-        result = if gradual_arithmetic?(head, pairs, env), do: :Dynamic, else: signature.result
+        result = signature.result
         args = narrow_call_arguments(args, signature.args, signature, env, %{})
         checked_call(node, checked_head, args, result, env)
 
@@ -1424,7 +1415,7 @@ defmodule Midfield.TypeChecker do
   end
 
   defp binding_for(%List{elements: [%Identifier{name: name} | _]} = node, _env)
-       when name == :_unsafe_ffi do
+       when name in [:_ffi, :_unsafe_ffi] do
     case ffi_target(node) do
       {:ok, _, _, arity} ->
         %{type: {:Fn, Elixir.List.duplicate(:Unknown, arity), :Unknown}, arity: arity}
@@ -1564,25 +1555,18 @@ defmodule Midfield.TypeChecker do
     |> Map.drop([:scheme, :signature])
   end
 
-  defp ffi_target(%List{elements: [%Identifier{name: @foreign_guard}, raw]}),
-    do: raw_ffi_target(raw)
-
-  defp ffi_target(value), do: raw_ffi_target(value)
-
-  defp raw_ffi_target(%List{
+  defp ffi_target(%List{
          elements: [
-           %Identifier{name: :_unsafe_ffi},
+           %Identifier{name: name},
            %AST.Literal{type: :Key, value: mod},
            %AST.Literal{type: :Key, value: fun},
            %AST.Literal{type: :Int, value: arity}
          ]
        })
-       when is_atom(mod) and is_atom(fun) and arity in 0..255,
+       when name in [:_ffi, :_unsafe_ffi] and is_atom(mod) and is_atom(fun) and arity in 0..255,
        do: {:ok, mod, fun, arity}
 
-  defp raw_ffi_target(_), do: :error
-
-  defp public_ffi_name(@foreign_guard), do: :_ffi
+  defp ffi_target(_), do: :error
   defp public_ffi_name(name), do: name
 
   defp invalid_ffi(name, meta),
@@ -1604,7 +1588,7 @@ defmodule Midfield.TypeChecker do
 
       {:ok, module, _, _} when module not in [Core.AST, Midfield.TypeCase] ->
         case value do
-          %List{elements: [%Identifier{name: @foreign_guard}, _]} ->
+          %List{elements: [%Identifier{name: :_ffi} | _]} ->
             Map.put(binding, :ffi_unwrap, true)
 
           _ ->
@@ -1928,18 +1912,12 @@ defmodule Midfield.TypeChecker do
   end
 
   defp annotate_foreign_contract(
-         %List{elements: [%Identifier{name: :_unsafe_ffi} | _]} = node,
+         %List{elements: [%Identifier{name: form} | _]} = node,
          signature,
          name
-       ),
+       )
+       when form in [:_ffi, :_unsafe_ffi],
        do: %{node | meta: Map.merge(node.meta, %{ffi_signature: signature, ffi_name: name})}
-
-  defp annotate_foreign_contract(
-         %List{elements: [%Identifier{name: @foreign_guard} = head, raw]} = node,
-         signature,
-         name
-       ),
-       do: %{node | elements: [head, annotate_foreign_contract(raw, signature, name)]}
 
   defp annotate_foreign_contract(node, _signature, _name), do: node
 
@@ -1959,7 +1937,7 @@ defmodule Midfield.TypeChecker do
          %{args: argument_types},
          meta
        )
-       when name in [@foreign_guard, :_unsafe_ffi] do
+       when name in [:_ffi, :_unsafe_ffi] do
     public_name = public_ffi_name(name)
 
     case ffi_target(value) do
@@ -1980,7 +1958,7 @@ defmodule Midfield.TypeChecker do
          {:Fn, args, result},
          meta
        )
-       when name in [@foreign_guard, :_unsafe_ffi],
+       when name in [:_ffi, :_unsafe_ffi],
        do: check_declared_value(value, env, %{args: args, result: result}, meta)
 
   defp check_declared_value(
@@ -1989,7 +1967,7 @@ defmodule Midfield.TypeChecker do
          _type,
          meta
        )
-       when name in [@foreign_guard, :_unsafe_ffi],
+       when name in [:_ffi, :_unsafe_ffi],
        do: error("spec de FFI exige uma assinatura de função", meta)
 
   defp check_declared_value(

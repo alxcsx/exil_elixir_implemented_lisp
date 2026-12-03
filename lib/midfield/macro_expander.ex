@@ -388,7 +388,7 @@ defmodule Midfield.MacroExpander do
       {:error, message} -> raise message
     end
 
-    {result, _} = Backend.CodeGen.eval(compiled_body, child_env)
+    {result, _} = Backend.Compiler.eval(compiled_body, child_env)
     Core.AST.to_ast(result)
   end
 

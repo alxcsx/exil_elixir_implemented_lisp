@@ -39,7 +39,7 @@ A execução usa código BEAM gerado a partir da AST tipada, inclusive na expans
 | `(-> [A] B)` | argumento `<: A`; resultado `B` |
 | união de funções de mesma aridade | argumento serve a **todas**; resultado é a união dos retornos |
 | interseção de funções (sobrecarga) | usa o primeiro membro que aceita os argumentos; ver abaixo para argumentos união |
-| `Dynamic` | aceito com checagem em execução; resultado `Dynamic` (§10) |
+| `Dynamic` | aceito com checagem em execução; resultado conforme a assinatura (§10) |
 | `Never` | aceito; resultado `Never` |
 | `Unknown`, união com não-função, aridades diferentes | **erro** |
 
@@ -144,7 +144,7 @@ Várias `spec` do mesmo nome, no mesmo módulo, formam uma **sobrecarga**:
 
 ## 6. FFI com checagem de fronteira
 
-- `_ffi` é uma macro do prelúdio sobre `_unsafe_ffi` + `Prelude/guard-boundary` (§9, §11).
+- `_ffi` é uma forma do núcleo com checagem de fronteira (§9, §11).
 - Uma definição `_ffi` usa a `spec` quando declarada. Sem `spec`, os argumentos e o
   retorno têm tipo `Unknown`. Isso também vale dentro de corpos de macros.
 - A `spec` gera checagens em tempo de execução: o **resultado** de cada chamada (incluindo
@@ -207,7 +207,7 @@ usar FFI sem anotação vem do próprio sistema de tipos (`Unknown`), não de um
 - As duas valem em qualquer lugar, inclusive no corpo de macros.
 - Corpos de macro são código comum: o verificador de tipos os confere, e usar um `Unknown`
   exige estreitamento também ali. O retorno da macro continua validado como AST na expansão.
-- `_ffi` é uma macro do prelúdio sobre `_unsafe_ffi` mais a checagem de fronteira.
+- `_ffi` é uma forma do núcleo com checagem de fronteira.
 - **Guia de estilo (não é regra):** prefira declarar `spec` + `_ffi` no topo, fora do lugar de
   uso.
 
@@ -239,8 +239,7 @@ Estado: implementado.
   estreitado e o argumento que contém o tipo. Só o `Prelude` embutido pode declarar essa
   assinatura. `_type` permanece como bloco de compilação que converte a sintaxe de tipos em
   um descritor. Testar função observa apenas aridade.
-- FFI verificada (`_ffi`) expande para uma chamada comum (`Prelude/guard-boundary`) que
-  instala a fronteira sobre a função de `_unsafe_ffi`. A assinatura declarada é metadado
+- FFI verificada (`_ffi`) instala diretamente a fronteira sobre a função externa. A assinatura declarada é metadado
   dessa função externa, inclusive em sobrecargas. O adaptador de fronteira trata callbacks
   no ABI nativo.
 - Conversões graduais geram `let`, testes (`Prelude/matches-type?` + `_type`), `panic` e
@@ -255,7 +254,9 @@ Estado: implementado.
 Estado: implementado.
 
 - Identificadores são em inglês: Elixir e Exil, formas internas (`_type`, `Narrows`,
-  `guard-boundary`, `matches-type?`, `expand-type-case`), nomes de tipos e nomes de
+  `matches-type?`, `expand-type-case`), nomes de tipos e nomes de
   arquivos de amostra e teste.
 - Mensagens de erro continuam em português (preservando redações que já existiam na `master`).
 - Português aparece também em comentários e na documentação.
+
+Os operadores `/` e `**` aceitam somente `Int`. Sessões longas de REPL ou expansão de macros têm limite de 4096 versões persistentes de módulos na VM.

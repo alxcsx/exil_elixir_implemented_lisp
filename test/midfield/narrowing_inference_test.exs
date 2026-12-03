@@ -1,4 +1,4 @@
-defmodule Midfield.NarrowingInferenceTest do
+defmodule Midfield.RuntimeCastingInferenceTest do
   use ExUnit.Case, async: true
 
   alias Core.Type

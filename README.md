@@ -10,7 +10,7 @@ Projeto desenvolvido na disciplina de Compiladores do Centro de Informática (CI
 
 ## Recursos
 
-- **Básico:** inteiros, decimais, strings, operadores aritméticos e de comparação, `not`, `if` e `let`.
+- **Básico:** inteiros, decimais, strings, operadores aritméticos e de comparação, `not`, `if` e `let`. `/` e `**` aceitam apenas `Int`.
 - **Tipos:** `def-type` com aliases, `Unknown` (topo), `Dynamic` (tipagem gradual verificada), `Never` (fundo), uniões (`U`), tipos estruturais de mapa, interseções (`&`) e tipos parametrizados.
 - **Assinaturas e inferência:** `spec` com genéricos limitados (`forall`), sobrecarga via `&` ou múltiplas `spec`, inferência de funções de ordem superior baseada em restrições (`Core.Infer`), recursão mútua com `spec` e listas tipadas.
 - **Subtipagem e estreitamento:** operador `<:`, predicado `is?` (sobre `Prelude/matches-type?`, `_type` e `Narrows`), `assert`, `type-case` (exaustivo ou com `else`), `panic`, `absurd` e `instance-of?`.
@@ -127,16 +127,16 @@ Código-fonte
    ▼  3. Macros       Midfield.MacroExpander
    ▼  4. Desugar      Midfield.Desugar
    ▼  5. Tipos        Midfield.TypeChecker (+ Core.Infer, Midfield.Gradual, Midfield.Narrow)
-   ▼  6. Backend      Backend.CodeGen → formato abstrato Erlang → BEAM
+   ▼  6. Backend      Backend.Compiler → formato abstrato Erlang → BEAM
 ```
 
-Antes de qualquer programa, o pipeline carrega `lib/stdlib/prelude.exl`. Esse arquivo, escrito na própria linguagem, atua como base confiável: define operadores, `panic`, `absurd`, `macro-error`, `matches-type?` (com `(Narrows 0 1)`), `guard-boundary`, e macros como `_ffi`, `is?`, `assert`, `type-case`, `defn` e `instance-of?`.
+Antes de qualquer programa, o pipeline carrega `lib/stdlib/prelude.exl`. Esse arquivo, escrito na própria linguagem, atua como base confiável: define operadores, `panic`, `absurd`, `macro-error`, `matches-type?` (com `(Narrows 0 1)`), e macros como `is?`, `assert`, `type-case`, `defn` e `instance-of?`.
 
 ```text
 .
 ├── docs/              # Guia do sistema de tipos, especificação e relatório histórico
 ├── lib/
-│   ├── backend/       # CodeGen (formato abstrato Erlang → BEAM) e Runtime
+│   ├── backend/       # Compiler e Emitter (formato abstrato Erlang → BEAM) e Runtime
 │   ├── core/          # AST, tipos, inferência, formatador e ambientes
 │   ├── midfield/      # Módulos, macros, desugar, type-case, gradual/narrow e verificação de tipos
 │   ├── parser/        # Lexer e analisador sintático

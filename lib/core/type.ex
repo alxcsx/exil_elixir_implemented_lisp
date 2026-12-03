@@ -569,27 +569,22 @@ defmodule Core.Type do
   def substitute({:type_var, name}, substitutions),
     do: Map.get(substitutions, name, {:type_var, name})
 
-  def substitute({:List, element}, substitutions),
-    do: {:List, substitute(element, substitutions)}
+  def substitute(type, substitutions),
+    do: map_children(type, &substitute(&1, substitutions))
 
-  def substitute({:Tuple, elements}, substitutions),
-    do: {:Tuple, Enum.map(elements, &substitute(&1, substitutions))}
+  @doc "Aplica uma função aos filhos imediatos de um tipo estrutural."
+  def map_children({:List, element}, fun), do: {:List, fun.(element)}
 
-  def substitute({:Map, fields}, substitutions) do
-    {:Map, Map.new(fields, fn {key, type} -> {key, substitute(type, substitutions)} end)}
-  end
+  def map_children({:Fn, arguments, result}, fun),
+    do: {:Fn, Enum.map(arguments, fun), fun.(result)}
 
-  def substitute({:Fn, arguments, result}, substitutions) do
-    {:Fn, Enum.map(arguments, &substitute(&1, substitutions)), substitute(result, substitutions)}
-  end
+  def map_children({:Map, fields}, fun),
+    do: {:Map, Map.new(fields, fn {key, type} -> {key, fun.(type)} end)}
 
-  def substitute({:Union, types}, substitutions),
-    do: {:Union, Enum.map(types, &substitute(&1, substitutions))}
+  def map_children({tag, types}, fun) when tag in [:Tuple, :Union, :Intersection],
+    do: {tag, Enum.map(types, fun)}
 
-  def substitute({:Intersection, types}, substitutions),
-    do: {:Intersection, Enum.map(types, &substitute(&1, substitutions))}
-
-  def substitute(type, _substitutions), do: type
+  def map_children(type, _fun), do: type
 
   @doc """
   Inspeciona um valor Elixir em tempo de execução e devolve seu tipo canônico.

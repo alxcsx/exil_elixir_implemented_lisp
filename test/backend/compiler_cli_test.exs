@@ -1,4 +1,4 @@
-defmodule Backend.CodeGenCLITest do
+defmodule Backend.CompilerCLITest do
   use ExUnit.Case, async: true
 
   import ExUnit.CaptureIO

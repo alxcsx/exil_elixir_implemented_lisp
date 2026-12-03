@@ -78,7 +78,7 @@ defmodule CLI do
       {:ok, modules} ->
         if opts[:emit_abstract] do
           Enum.each(modules, fn module ->
-            IO.write(:io_lib.format(~c"~tp.~n", [Backend.CodeGen.abstract(module)]))
+            IO.write(:io_lib.format(~c"~tp.~n", [Backend.Compiler.abstract(module)]))
           end)
         else
           case write_artifacts(modules, opts[:target] || File.cwd!()) do
@@ -122,7 +122,7 @@ defmodule CLI do
 
   defp collect_artifacts(modules) do
     Enum.reduce_while(modules, {:ok, []}, fn module, {:ok, acc} ->
-      case Backend.CodeGen.artifact(module) do
+      case Backend.Compiler.artifact(module) do
         {:ok, artifact} -> {:cont, {:ok, [artifact | acc]}}
         {:error, _} = error -> {:halt, error}
       end

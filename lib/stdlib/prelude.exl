@@ -2,13 +2,6 @@
   (def-type Bool (U :true :false))
   (def-type Num (U Int Float))
 
-  (spec guard-boundary (forall [F] (-> [F] F)))
-  (def guard-boundary (_unsafe_ffi :Elixir.Backend.Runtime :guard_foreign 1))
-
-  (def-macro _ffi [mod func arity]
-    (quote (Prelude/guard-boundary
-            (_unsafe_ffi (unquote mod) (unquote func) (unquote arity)))))
-
   (spec panic (-> [Str] Never))
   (def panic (_unsafe_ffi :Elixir.Backend.Runtime :panic 1))
 

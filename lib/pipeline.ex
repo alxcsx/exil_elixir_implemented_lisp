@@ -19,7 +19,7 @@ defmodule Pipeline do
           ▼  5. Type Check (Midfield.TypeChecker)
       AST Tipada
           │
-          ▼  6. Backend (Backend.CodeGen)
+          ▼  6. Backend (Backend.Compiler)
       Resultado da Execução / Bytecode
   """
 
@@ -143,7 +143,7 @@ defmodule Pipeline do
     with {:ok, expanded, module_env} <- Midfield.MacroExpander.run(module, module_env),
          {:ok, desugared} <- Midfield.Desugar.run(expanded),
          {:ok, typed_ast, module_env} <- Midfield.TypeChecker.run(desugared, module_env),
-         {:ok, result, module_env} <- Backend.CodeGen.run(typed_ast, module_env) do
+         {:ok, result, module_env} <- Backend.Compiler.run(typed_ast, module_env) do
       {:ok, result, module_env}
     end
   end

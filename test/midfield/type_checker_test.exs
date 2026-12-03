@@ -371,7 +371,7 @@ defmodule Midfield.TypeCheckerTest do
                       %AST.Identifier{name: :def},
                       %AST.Identifier{name: :eq},
                       %AST.List{
-                        elements: [%AST.Identifier{name: :"Prelude/guard-boundary"} | _]
+                        elements: [%AST.Identifier{name: :_ffi} | _]
                       }
                     ]
                   },

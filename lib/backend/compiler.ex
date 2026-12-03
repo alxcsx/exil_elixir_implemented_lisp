@@ -1,6 +1,6 @@
-defmodule Backend.CodeGen do
+defmodule Backend.Compiler do
   @moduledoc "Compila a AST tipada para BEAM e inicializa o módulo."
-  alias Backend.{Beam, Runtime}
+  alias Backend.{Beam, Emitter, Runtime}
   alias Core.{AST, Env, RuntimeEnv}
 
   def new_context(env \\ nil), do: RuntimeEnv.from_compile_env(env || Pipeline.base_env())
@@ -28,7 +28,7 @@ defmodule Backend.CodeGen do
   def eval(ast, %RuntimeEnv{} = env) do
     module = as_module(ast, env)
 
-    forms = Beam.CodeGen.forms(module, :exil)
+    forms = Emitter.forms(module, :exil)
     {forms, constants} = execution_forms(forms)
     digest = :erlang.md5(:erlang.term_to_binary(forms))
 
@@ -42,7 +42,7 @@ defmodule Backend.CodeGen do
   end
 
   def abstract(%AST.Module{} = module) do
-    Beam.CodeGen.forms(module, beam_module_name(module.name), scoped: true)
+    Emitter.forms(module, beam_module_name(module.name), scoped: true)
   end
 
   # Escapar cada separador lógico em um nome de átomo reversível mantém o BEAM

@@ -118,11 +118,13 @@ defmodule Backend.Runtime do
         value
 
       :error ->
-        {value, _} = Backend.CodeGen.eval(form, env)
+        {value, _} = Backend.Compiler.eval(form, env)
         Process.put(@expansion_cache, Map.put(Process.get(@expansion_cache, %{}), id, value))
         value
     end
   end
+
+  def ffi(mod, fun, arity, meta), do: guard_foreign(unsafe_ffi(mod, fun, arity, meta))
 
   def unsafe_ffi(mod, fun, arity, meta) do
     signature =
