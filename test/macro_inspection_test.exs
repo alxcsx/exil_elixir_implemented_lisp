@@ -75,7 +75,7 @@ defmodule MacroInspectionTest do
 
     output = capture_io(fn -> CLI.main(["--expand", "--typed", "-e", source]) end)
     assert output =~ "(let [__generated_2 __generated_1]"
-    assert output =~ "(if (Prelude/matches-type? __generated_2 (_type Int))"
+    assert output =~ "(if (Prelude/matches-type? __generated_2 (type-of Int))"
     assert output =~ "(panic \"mostre sem executar\")"
     assert {:ok, [_, _, _]} = Parser.parse(output)
   end

@@ -222,10 +222,10 @@ Compiler Error: ".../unsolved_non_covariant.exl: variável de tipo sem solução
 
 ---
 
-## 5. Estreitamento com `is?`, `_type`, `Narrows`, `assert` e `type-case`
+## 5. Estreitamento com `is?`, `type-of`, `Narrows`, `assert` e `type-case`
 
-- `is?` é uma macro do prelúdio que expande para `(Prelude/matches-type? valor (_type T))`.
-- `_type` é a forma de compilação que resolve aliases/tipos compostos no escopo do chamador e produz o descritor de tipo.
+- `is?` é uma macro do prelúdio que expande para `(Prelude/matches-type? valor (type-of T))`.
+- `type-of` é a forma de compilação que resolve aliases/tipos compostos no escopo do chamador e produz o descritor de tipo.
 - `Prelude/matches-type?` possui a assinatura confiada `(-> [Unknown Unknown] (Narrows 0 1))`: o verificador sabe que, se o resultado for verdadeiro, o argumento `0` tem o tipo descrito no argumento `1` (e, no ramo falso, o tipo é subtraído). **Apenas o `Prelude` embutido pode declarar `Narrows`.**
 - Tipos testáveis em `is?`: `Int`, `Float`, `Str`, `Symbol`, `List`, `Tuple`, `Map`, símbolo literal, listas, tuplas, mapas e uniões de tipos testáveis, aliases recursivos testáveis e funções. Em funções, o teste só observa a aridade. A partir de `Unknown` ele produz `(-> [Never ...] Unknown)`, sem habilitar a passagem de argumentos. `Unknown`, `Never`, interseções e variáveis de tipo não são testáveis diretamente.
 - `(assert cond msg)` expande para `if` + `panic` e estreita o identificador nas expressões seguintes.
@@ -342,12 +342,12 @@ Para reduzir formas especiais no compilador e no runtime, grande parte dos recur
 | `if` | Núcleo | Avalia apenas um ramo e propaga o estreitamento (`Narrows`) nos ramos e continuações. |
 | `fn`, `let`, `def` | Núcleo | Criam escopos, fechamentos, restrições, generalização e recursão. |
 | `spec`, `def-type`, `forall`, `->`, `U`, `&` | Compilação | Elaboram anotações, aliases, limites e sobrecargas antes da execução. |
-| `_type` | Compilação | Resolve a sintaxe de tipo no escopo do chamador em um descritor para `matches-type?`. |
+| `type-of` | Compilação | Resolve a sintaxe de tipo no escopo do chamador em um descritor para `matches-type?`. |
 | `<:` | Compilação | Resolve tipos/valores e dobra comparações estáticas (com avaliação em execução quando necessário). |
 | `def-module`, `import` | Compilação | Organizam módulos e dependências. |
 | `def-macro`, `quote`, `unquote`, `unquote-splicing` | Expansão | Manipulam sintaxe não avaliada; corpos de macro são verificados pelo `TypeChecker`. |
 | `panic`, `absurd`, `macro-error` | `Prelude` (funções) | `panic : Str -> Never` via `_unsafe_ffi`; `absurd : Never -> Never`; `macro-error` é alias de `panic`. |
-| `is?` | `Prelude` (macro) | Expande para `Prelude/matches-type?` (com assinatura confiada `(Narrows 0 1)`) + `_type`. |
+| `is?` | `Prelude` (macro) | Expande para `Prelude/matches-type?` (com assinatura confiada `(Narrows 0 1)`) + `type-of`. |
 | `_ffi` | Núcleo | Verifica a fronteira FFI conforme a assinatura. |
 | `assert`, `type-case`, `instance-of?`, `defn` | `Prelude` (macros) | Compostas sobre `if`, `is?`, `let`, `panic` e `absurd`. |
 
@@ -369,11 +369,11 @@ $ ./exil --expand-1 -e '(def-macro checked [x] (quote (assert (is? (unquote x) I
 (assert (is? 8 Int) "esperava Int")
 
 $ ./exil --expand -e '(def-macro checked [x] (quote (assert (is? (unquote x) Int) "esperava Int"))) (checked 8)'
-(if (Prelude/matches-type? 8 (_type Int)) :true (panic "esperava Int"))
+(if (Prelude/matches-type? 8 (type-of Int)) :true (panic "esperava Int"))
 
 $ ./exil --expand --typed -e '(spec input Unknown) (def input 8) (if (is? input Int) (/ input 2) 0)'
 (def input 8)
-(if (Prelude/matches-type? input (_type Int)) (/ input 2) 0)
+(if (Prelude/matches-type? input (type-of Int)) (/ input 2) 0)
 ```
 
 Também há demonstração completa em [`samples/macro_inspection.exl`](../samples/macro_inspection.exl).

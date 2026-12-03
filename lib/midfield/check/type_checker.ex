@@ -81,7 +81,7 @@ defmodule Midfield.Check.TypeChecker do
   def check(%List{elements: [%Identifier{module: nil, name: :if} | _]} = node, env, _scope),
     do: If.check(node, env)
 
-  def check(%List{elements: [%Identifier{module: nil, name: :_type}, _]} = node, env, _scope),
+  def check(%List{elements: [%Identifier{module: nil, name: :"type-of"}, _]} = node, env, _scope),
     do: TypeForms.check_type_literal(node, env)
 
   def check(%List{elements: [%Identifier{module: nil, name: name} | _]} = node, env, _scope)

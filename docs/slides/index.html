@@ -900,7 +900,7 @@ tipos restantes: Str (na expansão de type-case)</pre>
 
         <rect x="28" y="76" width="374" height="162" rx="12" fill="#FFFFFF" stroke="#4B275F" stroke-width="2"/>
         <text x="46" y="102" fill="#4B275F" font-size="15" font-weight="700">Compilação &amp; Expansão</text>
-        <text x="46" y="122" fill="#141118" font-size="13">spec, def-type, forall, U, &amp;, &lt;:, _type, def-macro</text>
+        <text x="46" y="122" fill="#141118" font-size="13">spec, def-type, forall, U, &amp;, &lt;:, type-of, def-macro</text>
 
         <rect x="48" y="140" width="334" height="82" rx="10" fill="#4B275F"/>
         <text x="215" y="172" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700">Núcleo mínimo</text>
@@ -1234,7 +1234,7 @@ a[0] = 1; // ArrayStoreException</pre>
     }
     var re;
     if (lang === 'exil') {
-      re = /(;[^\n]*)|("(?:[^"\\]|\\.)*")|(:[A-Za-z0-9_?!+\-*\/<>=&]+)|(\b(?:def-module|def-type|def-macro|def|defn|spec|forall|fn|let|if|is\?|type-case|case|assert|panic|absurd|quote|unquote|_ffi|_unsafe_ffi|_type|import)\b)|(\b(?:Unknown|Never|Int|Float|Str|Symbol|Bool|Num|List|Tuple|Map|Fn|U|Narrows)\b)|(\b-?\d+(?:\.\d+)?\b)/g;
+      re = /(;[^\n]*)|("(?:[^"\\]|\\.)*")|(:[A-Za-z0-9_?!+\-*\/<>=&]+)|(\b(?:def-module|def-type|def-macro|def|defn|spec|forall|fn|let|if|is\?|type-case|case|assert|panic|absurd|quote|unquote|_ffi|_unsafe_ffi|type-of|import)\b)|(\b(?:Unknown|Never|Int|Float|Str|Symbol|Bool|Num|List|Tuple|Map|Fn|U|Narrows)\b)|(\b-?\d+(?:\.\d+)?\b)/g;
     } else if (lang === 'erlang') {
       re = /(%[^\n]*)|('(?:[^'\\]|\\.)*')|(\b(?:attribute|module|export|function|clause|call|remote|atom|var|tuple|map|cons|nil|integer)\b)|(\b\d+\b)/g;
     } else if (lang === 'haskell') {

@@ -516,23 +516,31 @@ defmodule PipelineTest do
     end
   end
 
-  describe "Runtime reflection and subtyping (<:, type-of, instance-of?)" do
-    test "type-of returns canonical runtime types" do
-      assert {:ok, [:Int], _} = Pipeline.run("(type-of 42)")
-      assert {:ok, [:Float], _} = Pipeline.run("(type-of 3.14)")
-      assert {:ok, [:Str], _} = Pipeline.run("(type-of \"hello\")")
-      assert {:ok, [{:Symbol, :status}], _} = Pipeline.run("(type-of :status)")
-      assert {:ok, [{:Tuple, [:Int, :Int]}], _} = Pipeline.run("(type-of [1 2])")
-      assert {:ok, [{:List, :Int}], _} = Pipeline.run("(type-of (list 1 2 3))")
-      assert {:ok, [{:Map, %{a: :Int, b: :Str}}], _} = Pipeline.run("(type-of {:a 1 :b \"hi\"})")
+  describe "Runtime reflection and subtyping (<:, get-type, instance-of?)" do
+    test "type-of materializa a anotação em vez de avaliar um valor" do
+      assert {:ok, [{:Union, [:Int, :Str]}], _} =
+               Pipeline.run("(type-of (U Int Str))")
+
+      assert {:ok, [true], _} = Pipeline.run("(<: (get-type 42) (type-of Num))")
+      assert {:error, "tipo desconhecido" <> _} = Pipeline.run("(type-of 42)")
+    end
+
+    test "get-type returns canonical runtime types" do
+      assert {:ok, [:Int], _} = Pipeline.run("(get-type 42)")
+      assert {:ok, [:Float], _} = Pipeline.run("(get-type 3.14)")
+      assert {:ok, [:Str], _} = Pipeline.run("(get-type \"hello\")")
+      assert {:ok, [{:Symbol, :status}], _} = Pipeline.run("(get-type :status)")
+      assert {:ok, [{:Tuple, [:Int, :Int]}], _} = Pipeline.run("(get-type [1 2])")
+      assert {:ok, [{:List, :Int}], _} = Pipeline.run("(get-type (list 1 2 3))")
+      assert {:ok, [{:Map, %{a: :Int, b: :Str}}], _} = Pipeline.run("(get-type {:a 1 :b \"hi\"})")
     end
 
     test "dynamic <: evaluates at runtime" do
-      assert {:ok, [true], _} = Pipeline.run("(<: (type-of 42) Int)")
-      assert {:ok, [false], _} = Pipeline.run("(<: (type-of \"hello\") Int)")
-      assert {:ok, [true], _} = Pipeline.run("(<: (type-of 42) Num)")
-      assert {:ok, [true], _} = Pipeline.run("(<: (type-of 42) (type-of 100))")
-      assert {:ok, [false], _} = Pipeline.run("(<: (type-of 42) (type-of \"hello\"))")
+      assert {:ok, [true], _} = Pipeline.run("(<: (get-type 42) Int)")
+      assert {:ok, [false], _} = Pipeline.run("(<: (get-type \"hello\") Int)")
+      assert {:ok, [true], _} = Pipeline.run("(<: (get-type 42) Num)")
+      assert {:ok, [true], _} = Pipeline.run("(<: (get-type 42) (get-type 100))")
+      assert {:ok, [false], _} = Pipeline.run("(<: (get-type 42) (get-type \"hello\"))")
     end
 
     test "instance-of? macro with primitives and union types" do
@@ -586,7 +594,7 @@ defmodule PipelineTest do
         "(spec change (-> [Symbol Int] (U Int Str))) " <>
           "(def change (_ffi :erlang :put 2)) " <>
           "(type-case (change :#{key} 1) " <>
-          "(case Int n (type-of n) n) (case Str s s))"
+          "(case Int n (get-type n) n) (case Str s s))"
 
       assert {:ok, [0], _} = Pipeline.run(source)
       assert Process.get(key) == 1
@@ -623,10 +631,10 @@ defmodule PipelineTest do
       assert {:error, "quero int"} = Pipeline.run(source <> ~S| (f "x") |)
     end
 
-    test "type-of preserva a assinatura verificada e FFIs recebem a função Elixir" do
+    test "get-type preserva a assinatura verificada e FFIs recebem a função Elixir" do
       source = "(spec id (-> [Int] Int)) (def id (fn [x] x)) "
 
-      assert {:ok, [{:Fn, [:Int], :Int}], _} = Pipeline.run(source <> "(type-of id)")
+      assert {:ok, [{:Fn, [:Int], :Int}], _} = Pipeline.run(source <> "(get-type id)")
 
       assert {:ok, [true], _} =
                Pipeline.run(

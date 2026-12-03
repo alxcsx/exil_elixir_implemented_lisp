@@ -40,7 +40,7 @@ defmodule Core.SourceFormatter do
   defp document(%Identifier{} = node, _names), do: Identifier.text(node)
 
   defp document(%Literal{type: :Type, value: type}, _names),
-    do: "(_type " <> Type.format(type) <> ")"
+    do: "(type-of " <> Type.format(type) <> ")"
 
   defp document(%Literal{type: :Str, value: value}, _names), do: quote_string(value)
   defp document(%Literal{type: :Key, value: value}, _names), do: ":" <> Atom.to_string(value)

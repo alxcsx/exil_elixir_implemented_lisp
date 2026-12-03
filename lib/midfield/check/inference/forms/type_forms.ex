@@ -1,6 +1,6 @@
 defmodule Midfield.Check.Inference.Forms.TypeForms do
   @moduledoc """
-  **Como trata `_type` e `<:`?** Converte anotações em descritores e resolve comparações estáticas quando possível.
+  **Como trata `type-of` e `<:`?** Converte anotações em descritores e resolve comparações estáticas quando possível.
 
   **Por que trata `Type/prev` durante a checagem?** O vínculo resolvido precisa selecionar a definição imediatamente anterior à redefinição.
   """
@@ -18,7 +18,7 @@ defmodule Midfield.Check.Inference.Forms.TypeForms do
   @type_operators Language.type_operators()
 
   def check_type_literal(
-        %List{elements: [%Identifier{module: nil, name: :_type}, type], meta: meta},
+        %List{elements: [%Identifier{module: nil, name: :"type-of"}, type], meta: meta},
         env
       ) do
     with {:ok, parsed} <- TypeParser.parse_type(type, env) do

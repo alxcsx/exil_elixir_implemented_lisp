@@ -14,7 +14,7 @@
   (def matches-type? (_unsafe_ffi :Elixir.Backend.Runtime :runtime_test? 2))
 
   (def-macro is? [value type]
-    (quote (Prelude/matches-type? (unquote value) (_type (unquote type)))))
+    (quote (Prelude/matches-type? (unquote value) (type-of (unquote type)))))
 
   (def list (fn [| xs] xs))
 
@@ -66,11 +66,11 @@
   (spec not (-> [Unknown] Bool))
   (defn not [x] (if x :false :true))
 
-  (spec type-of (-> [Unknown] Unknown))
-  (def type-of (_ffi :Elixir.Core.Type :of_value 1))
+  (spec get-type (-> [Unknown] Unknown))
+  (def get-type (_ffi :Elixir.Core.Type :of_value 1))
 
   (def-macro instance-of? [val target-type]
-    (quote (<: (type-of (unquote val)) (unquote target-type))))
+    (quote (<: (get-type (unquote val)) (unquote target-type))))
 
   (def-macro prev [name]
     (quote (Type/prev (unquote name))))

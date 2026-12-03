@@ -113,7 +113,7 @@ de valores, macros e tipos usam a resolução normal de imports e aliases.
 
 ### 5.1 Primitivas e macros de estreitamento
 
-- `(is? expr T)` (macro do prelúdio sobre `Prelude/matches-type?` e `_type`): teste em
+- `(is? expr T)` (macro do prelúdio sobre `Prelude/matches-type?` e `type-of`): teste em
   execução com resultado `Bool`. `T` deve ser **testável**: `Int`, `Float`, `Str`,
   `Symbol`, `List`, `Tuple`, `Map`, símbolo literal, tupla, mapa e lista de tipos
   testáveis, uniões de membros testáveis, aliases recursivos testáveis e função
@@ -235,7 +235,7 @@ Estado: implementado.
 - `is?` é uma macro sobre um predicado do prelúdio (`Prelude/matches-type?`) implementado
   via `_unsafe_ffi`. A assinatura confiada `(Narrows 0 1)` identifica o argumento que será
   estreitado e o argumento que contém o tipo. Só o `Prelude` embutido pode declarar essa
-  assinatura. `_type` permanece como bloco de compilação que converte a sintaxe de tipos em
+  assinatura. `type-of` permanece como bloco de compilação que converte a sintaxe de tipos em
   um descritor. Testar função observa apenas aridade.
 - FFI verificada (`_ffi`) instala diretamente a fronteira sobre a função externa. A assinatura declarada é metadado
   dessa função externa, inclusive em sobrecargas. O adaptador de fronteira trata callbacks
@@ -247,7 +247,7 @@ Estado: implementado.
 
 Estado: implementado.
 
-- Identificadores são em inglês: Elixir e Exil, formas internas (`_type`, `Narrows`,
+- Identificadores são em inglês: Elixir e Exil, formas internas (`type-of`, `Narrows`,
   `matches-type?`, `expand-type-case`), nomes de tipos e nomes de
   arquivos de amostra e teste.
 - Mensagens de erro continuam em português (preservando redações que já existiam na `master`).
