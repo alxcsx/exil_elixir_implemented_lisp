@@ -7,7 +7,8 @@ defmodule Midfield.Checker.Let do
   alias Core.Env
   alias Core.Infer
   alias Core.Type
-  alias Midfield.{Binding, CallChecker, TypeChecker, TypeParser}
+  alias Midfield.Call.Arguments
+  alias Midfield.{Binding, TypeChecker, TypeParser}
 
   def check(
         %List{elements: [%Identifier{name: :let} = head, %Tuple{elements: []} = tup | body]} =
@@ -90,7 +91,7 @@ defmodule Midfield.Checker.Let do
     case Env.get_var(env, name) do
       %{type: {:infer, _} = variable} when patterns != [] ->
         with {:ok, types} <- TypeParser.parse_types(patterns, env),
-             {:ok, tests} <- CallChecker.testable_patterns(types, meta) do
+             {:ok, tests} <- Arguments.testable_patterns(types, meta) do
           upper = Type.union(tests)
 
           case Infer.constrain(variable, upper) do

@@ -10,7 +10,7 @@ defmodule Midfield.TypeChecker do
 
   alias Midfield.{
     Binding,
-    CallChecker,
+    Call,
     Checker,
     DeclarationChecker,
     DefinitionReadiness,
@@ -90,7 +90,7 @@ defmodule Midfield.TypeChecker do
       do: error("forma especial inválida: #{name}", node.meta)
 
   def check(%List{elements: [head | args], meta: meta} = node, env, scope),
-    do: check_call(node, head, args, env, scope, meta)
+    do: Call.check(node, head, args, env, scope, meta)
 
   def check(node, env, _scope), do: Checker.Literal.check(node, env)
 
@@ -108,22 +108,6 @@ defmodule Midfield.TypeChecker do
     |> case do
       {:ok, reversed, final_env} -> {:ok, Enum.reverse(reversed), final_env}
       error -> error
-    end
-  end
-
-  defp check_call(node, head, args, env, scope, meta) do
-    case Binding.binding_for(head, env).type do
-      {:Union, members} ->
-        CallChecker.check_composite_call(node, head, args, members, :union, env, meta)
-
-      {:Intersection, members} ->
-        CallChecker.check_composite_call(node, head, args, members, :intersection, env, meta)
-
-      {:infer, _} ->
-        CallChecker.check_solver_call(node, head, args, env, meta)
-
-      _ ->
-        CallChecker.check_simple_call(node, head, args, env, scope, meta)
     end
   end
 
