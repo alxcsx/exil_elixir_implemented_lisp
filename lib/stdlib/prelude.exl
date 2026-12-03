@@ -66,10 +66,4 @@
 
   (spec not (-> [Unknown] Bool))
   (defn not [x] (if x :false :true))
-
-  (spec get-type (-> [Unknown] Unknown))
-  (def get-type (_ffi :Elixir.Core.Type :of_value 1))
-
-  (def-macro instance-of? [val target-type]
-    (quote (<: (get-type (unquote val)) (unquote target-type))))
 )

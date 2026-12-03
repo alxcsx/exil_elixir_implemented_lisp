@@ -258,7 +258,7 @@ defmodule PipelineTest do
   end
 
   test "amostra de tipos executa" do
-    assert {:ok, [_], _} = Pipeline.run_file("samples/types.exl")
+    assert {:ok, [_, _], _} = Pipeline.run_file("samples/types.exl")
   end
 
   test "runs a file with loose expressions end to end" do
@@ -520,66 +520,91 @@ defmodule PipelineTest do
       assert {:ok, [{:Union, [:Int, :Str]}], _} =
                Pipeline.run("(type-of (U Int Str))")
 
-      assert {:ok, [true], _} = Pipeline.run("(<: (get-type 42) (type-of Num))")
+      assert {:ok, [_, true], _} =
+               Pipeline.run("(import Reflection) (<: (get-type 42) (type-of Num))")
+
       assert {:error, "tipo desconhecido" <> _} = Pipeline.run("(type-of 42)")
     end
 
     test "get-type returns canonical runtime types" do
-      assert {:ok, [:Int], _} = Pipeline.run("(get-type 42)")
-      assert {:ok, [:Float], _} = Pipeline.run("(get-type 3.14)")
-      assert {:ok, [:Str], _} = Pipeline.run("(get-type \"hello\")")
-      assert {:ok, [{:Symbol, :status}], _} = Pipeline.run("(get-type :status)")
-      assert {:ok, [{:Tuple, [:Int, :Int]}], _} = Pipeline.run("(get-type [1 2])")
-      assert {:ok, [{:List, :Int}], _} = Pipeline.run("(get-type (list 1 2 3))")
-      assert {:ok, [{:Map, %{a: :Int, b: :Str}}], _} = Pipeline.run("(get-type {:a 1 :b \"hi\"})")
+      assert {:ok, [_, :Int], _} = Pipeline.run("(import Reflection) (get-type 42)")
+      assert {:ok, [_, :Float], _} = Pipeline.run("(import Reflection) (get-type 3.14)")
+      assert {:ok, [_, :Str], _} = Pipeline.run("(import Reflection) (get-type \"hello\")")
+
+      assert {:ok, [_, {:Symbol, :status}], _} =
+               Pipeline.run("(import Reflection) (get-type :status)")
+
+      assert {:ok, [_, {:Tuple, [:Int, :Int]}], _} =
+               Pipeline.run("(import Reflection) (get-type [1 2])")
+
+      assert {:ok, [_, {:List, :Int}], _} =
+               Pipeline.run("(import Reflection) (get-type (list 1 2 3))")
+
+      assert {:ok, [_, {:Map, %{a: :Int, b: :Str}}], _} =
+               Pipeline.run("(import Reflection) (get-type {:a 1 :b \"hi\"})")
     end
 
     test "dynamic <: evaluates at runtime" do
-      assert {:ok, [true], _} = Pipeline.run("(<: (get-type 42) Int)")
-      assert {:ok, [false], _} = Pipeline.run("(<: (get-type \"hello\") Int)")
-      assert {:ok, [true], _} = Pipeline.run("(<: (get-type 42) Num)")
-      assert {:ok, [true], _} = Pipeline.run("(<: (get-type 42) (get-type 100))")
-      assert {:ok, [false], _} = Pipeline.run("(<: (get-type 42) (get-type \"hello\"))")
+      assert {:ok, [_, true], _} = Pipeline.run("(import Reflection) (<: (get-type 42) Int)")
+
+      assert {:ok, [_, false], _} =
+               Pipeline.run("(import Reflection) (<: (get-type \"hello\") Int)")
+
+      assert {:ok, [_, true], _} = Pipeline.run("(import Reflection) (<: (get-type 42) Num)")
+
+      assert {:ok, [_, true], _} =
+               Pipeline.run("(import Reflection) (<: (get-type 42) (get-type 100))")
+
+      assert {:ok, [_, false], _} =
+               Pipeline.run("(import Reflection) (<: (get-type 42) (get-type \"hello\"))")
     end
 
     test "instance-of? macro with primitives and union types" do
-      assert {:ok, [true], _} = Pipeline.run("(instance-of? 42 Int)")
-      assert {:ok, [false], _} = Pipeline.run("(instance-of? \"hello\" Int)")
-      assert {:ok, [true], _} = Pipeline.run("(instance-of? 42 Num)")
-      assert {:ok, [true], _} = Pipeline.run("(instance-of? 3.14 Num)")
-      assert {:ok, [false], _} = Pipeline.run("(instance-of? \"hello\" Num)")
+      assert {:ok, [_, true], _} = Pipeline.run("(import Reflection) (instance-of? 42 Int)")
+
+      assert {:ok, [_, false], _} =
+               Pipeline.run("(import Reflection) (instance-of? \"hello\" Int)")
+
+      assert {:ok, [_, true], _} = Pipeline.run("(import Reflection) (instance-of? 42 Num)")
+      assert {:ok, [_, true], _} = Pipeline.run("(import Reflection) (instance-of? 3.14 Num)")
+
+      assert {:ok, [_, false], _} =
+               Pipeline.run("(import Reflection) (instance-of? \"hello\" Num)")
     end
 
     test "instance-of? with custom records and structural subtyping" do
       code = """
+      (import Reflection)
       (def-type Plane {:id Int :model Str})
       (def p {:id 1 :model "737" :airline "Gol"})
       (def incomplete {:model "737"})
       (list (instance-of? p Plane) (instance-of? incomplete Plane))
       """
 
-      assert {:ok, [[true, false]], _} = Pipeline.run(code)
+      assert {:ok, [_, [true, false]], _} = Pipeline.run(code)
     end
 
     test "instance-of? with generic def-type" do
       code = """
+      (import Reflection)
       (def-type Box (forall [T] {:val T}))
       (def b {:val 42})
       (list (instance-of? b (Box Int)) (instance-of? b (Box Str)))
       """
 
-      assert {:ok, [[true, false]], _} = Pipeline.run(code)
+      assert {:ok, [_, [true, false]], _} = Pipeline.run(code)
     end
 
     test "instance-of? inside functions and conditionals" do
       code = """
+      (import Reflection)
       (def classify (fn [x]
         (if (instance-of? x Int) :is_int
         (if (instance-of? x Str) :is_str :other))))
       (list (classify 10) (classify "hello") (classify :foo))
       """
 
-      assert {:ok, [[:is_int, :is_str, :other]], _} = Pipeline.run(code)
+      assert {:ok, [_, [:is_int, :is_str, :other]], _} = Pipeline.run(code)
     end
   end
 
@@ -604,12 +629,13 @@ defmodule PipelineTest do
       on_exit(fn -> Process.delete(key) end)
 
       source =
-        "(spec change (-> [Symbol Int] (U Int Str))) " <>
+        "(import Reflection) " <>
+          "(spec change (-> [Symbol Int] (U Int Str))) " <>
           "(def change (_ffi :erlang :put 2)) " <>
           "(switch (change :#{key} 1) " <>
           "(case Int n (get-type n) n) (case Str s s))"
 
-      assert {:ok, [0], _} = Pipeline.run(source)
+      assert {:ok, [_, 0], _} = Pipeline.run(source)
       assert Process.get(key) == 1
     end
 
@@ -645,11 +671,11 @@ defmodule PipelineTest do
     end
 
     test "get-type preserva a assinatura verificada e FFIs recebem a função Elixir" do
-      source = "(spec id (-> [Int] Int)) (def id (fn [x] x)) "
+      source = "(import Reflection) (spec id (-> [Int] Int)) (def id (fn [x] x)) "
 
-      assert {:ok, [{:Fn, [:Int], :Int}], _} = Pipeline.run(source <> "(get-type id)")
+      assert {:ok, [_, {:Fn, [:Int], :Int}], _} = Pipeline.run(source <> "(get-type id)")
 
-      assert {:ok, [true], _} =
+      assert {:ok, [_, true], _} =
                Pipeline.run(
                  source <>
                    "(spec funcao? (-> [(-> [Int] Int)] Bool)) (def funcao? (_ffi :erlang :is_function 1)) (funcao? id)"

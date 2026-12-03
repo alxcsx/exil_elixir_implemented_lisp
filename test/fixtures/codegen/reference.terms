@@ -101,7 +101,8 @@
 {<<"samples/safe_ffi.exl">>,{ok,[{4,[2,3,4]}]}}.
 {<<"samples/type_macros.exl">>,{ok,[{{1,2},{3,4,5}}]}}.
 {<<"samples/types.exl">>,
- {ok,[{true,true,true,true,true,<<"generico-str">>,30,42,
+ {ok,[{function,<<"(-> [Unknown] Unknown)">>},
+      {true,true,true,true,true,<<"generico-str">>,30,42,
             <<"ponto renderizado com sucesso">>}]}}.
 {<<"test/fixtures/codegen/destructuring.exls">>,{ok,[{40,2,42}]}}.
 {<<"test/fixtures/codegen/division_by_zero.exls">>,

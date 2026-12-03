@@ -61,13 +61,14 @@ defmodule Midfield.Check.Inference.Calls.OverloadTest do
 
   test "cada assinatura preserva o tipo refletido de seu fechamento" do
     source = """
+    (import Reflection)
     (spec build (& (-> [Int] (-> [] Int)) (-> [Str] (-> [] Str))))
     (def build (fn [x] (fn [] x)))
     [(instance-of? (build 42) (-> [] Int))
      (instance-of? (build "texto") (-> [] Str))]
     """
 
-    assert {:ok, [{true, true}], _} = Pipeline.run(source)
+    assert {:ok, [_, {true, true}], _} = Pipeline.run(source)
     assert {:ok, [module]} = Pipeline.expand(source, expansion: :typed)
     assert inspect(Backend.Compiler.abstract(module), limit: :infinity) =~ ":dispatch_overload"
   end

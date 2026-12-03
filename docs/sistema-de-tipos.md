@@ -227,7 +227,7 @@ Compiler Error: ".../unsolved_non_covariant.exl: variável de tipo sem solução
 ## 5. Estreitamento com `is?`, `type-of`, `Narrows`, `assert` e `switch`
 
 - `is?` é uma macro do prelúdio que expande para `(Prelude/matches-type? valor (type-of T))`.
-- `(type-of T)` converte sintaxe de tipo em descritor no escopo do chamador. `(get-type expr)` descreve o valor que a expressão produz em execução.
+- `(type-of T)` converte sintaxe de tipo em descritor no escopo do chamador. `(get-type expr)`, do módulo `Reflection`, descreve o valor que a expressão produz em execução.
 - `Prelude/matches-type?` possui a assinatura confiada `(-> [Unknown Unknown] (Narrows 0 1))`: o verificador sabe que, se o resultado for verdadeiro, o argumento `0` tem o tipo descrito no argumento `1` (e, no ramo falso, o tipo é subtraído). **Apenas o `Prelude` embutido pode declarar `Narrows`.**
 - Tipos testáveis em `is?`: `Int`, `Float`, `Str`, `Symbol`, `List`, `Tuple`, `Map`, símbolo literal, listas, tuplas, mapas e uniões de tipos testáveis, aliases recursivos testáveis e funções. Em funções, o teste só observa a aridade. A partir de `Unknown` ele produz `(-> [Never ...] Unknown)`, sem habilitar a passagem de argumentos. `Unknown`, `Never`, interseções e variáveis de tipo não são testáveis diretamente.
 - `(assert cond msg)` expande para `if` + `panic` e estreita o identificador nas expressões seguintes.
@@ -367,7 +367,7 @@ Para reduzir formas especiais no compilador e no runtime, grande parte dos recur
 | `spec`, `def-type`, `forall`, `->`, `U`, `&` | Compilação | Elaboram anotações, aliases, limites e sobrecargas antes da execução. |
 | `type-of` | Compilação | Resolve a sintaxe de tipo no escopo do chamador em um descritor para `matches-type?`. |
 | `as` | Compilação | Verifica a relação de subtipagem e atribui o tipo indicado ao resultado. |
-| `get-type` | `Prelude` (função) | Descreve o tipo do valor observado em execução. |
+| `get-type` | `Reflection` (função) | Descreve o tipo do valor observado em execução. |
 | `gensym` | `Prelude` (função) | Cria um identificador único para uso na expansão de macros. |
 | `<:` | Compilação | Resolve tipos/valores e dobra comparações estáticas (com avaliação em execução quando necessário). |
 | `def-module`, `import` | Compilação | Organizam módulos e dependências. |
@@ -375,7 +375,8 @@ Para reduzir formas especiais no compilador e no runtime, grande parte dos recur
 | `panic`, `absurd` | `Prelude` (funções) | `panic : Str -> Never` via `_unsafe_ffi`; `absurd : Never -> Never`. |
 | `is?` | `Prelude` (macro) | Expande para `Prelude/matches-type?` (com assinatura confiada `(Narrows 0 1)`) + `type-of`. |
 | `_ffi` | Núcleo | Verifica a fronteira FFI conforme a assinatura. |
-| `assert`, `switch`, `instance-of?`, `defn` | `Prelude` (macros) | Compostas sobre `if`, `is?`, `let`, `panic` e `absurd`. |
+| `assert`, `switch`, `defn` | `Prelude` (macros) | Compostas sobre `if`, `is?`, `let`, `panic` e `absurd`. |
+| `instance-of?` | `Reflection` (macro) | Verifica em execução se `(<: (Reflection/get-type val) target-type)`. |
 
 ---
 

@@ -119,7 +119,7 @@ de valores, macros e tipos usam a resolução normal de imports e aliases.
 ### 5.1 Tipos como valores e ascrição
 
 - `(type-of T)` resolve a sintaxe de tipo no escopo do chamador e produz seu descritor.
-  `(get-type expr)` avalia a expressão e descreve o valor em execução.
+  `(Reflection/get-type expr)` (após `(import Reflection)`) avalia a expressão e descreve o valor em execução.
 - `(as expr T)` exige estaticamente que a expressão satisfaça `T` e dá tipo `T` ao resultado.
   Uma variável de inferência recebe a restrição. Na BEAM, executa-se somente `expr`.
   Uma expressão do tipo `Unknown` continua precisando de estreitamento antes de `(as expr Int)`.

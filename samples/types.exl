@@ -42,6 +42,7 @@
 (def point-is-locatable? (<: ColoredPoint Locatable))
 
 ;; 10. Checagem Dinâmica em Tempo de Execução com instance-of?
+(import Reflection)
 (def integer? (instance-of? 100 Int))
 (def string? (instance-of? "texto" Str))
 (def status? (instance-of? :ok Status))
