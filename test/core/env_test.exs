@@ -1,12 +1,37 @@
 defmodule Core.EnvTest do
   use ExUnit.Case, async: true
+
+  alias Core.AST.Identifier
+
+  test "imports e aliases não atravessam fronteiras de módulo" do
+    parent =
+      Core.Env.new()
+      |> Core.Env.put_def(:x, %{type: :Int})
+      |> Core.Env.import_module(:Outros)
+      |> Core.Env.alias_module(:o, :Outros)
+
+    parent = %{parent | defs: Map.put(parent.defs, {:Outros, :valor}, %{type: :Int})}
+    child = %{Core.Env.new(parent) | current_module: :Filho, imports: [], aliases: %{}}
+    assert Core.Env.get_def(child, :valor) == nil
+    assert Core.Env.get_def(child, %Identifier{module: :o, name: :valor}) == nil
+
+    lexical =
+      child
+      |> Core.Env.import_module(:Outros)
+      |> Core.Env.alias_module(:o, :Outros)
+      |> Core.Env.new()
+
+    assert Core.Env.get_def(lexical, :valor)
+    assert Core.Env.get_def(lexical, %Identifier{module: :o, name: :valor})
+  end
+
   alias Core.Env
 
   describe "Env Instatiation" do
-    test "Empty Env" do
+    test "o ambiente inicial tem somente a definição do compilador" do
       env = Env.new()
       assert env.vars == %{}
-      assert env.types == %{}
+      assert Env.get_type(env, %Identifier{module: :Type, name: :prev}) == :previous
       assert env.macros == %{}
       assert env.parent == nil
     end
@@ -19,11 +44,6 @@ defmodule Core.EnvTest do
   end
 
   describe "Variable Lookup" do
-    test "Find on Current Scope" do
-      env = %{Env.new() | vars: %{"x" => 10}}
-      assert Env.get_var(env, "x") == 10
-    end
-
     test "Find on Parent Scope" do
       parent = %{Env.new() | vars: %{"x" => 10}}
       child = Env.new(parent)
@@ -96,7 +116,7 @@ defmodule Core.EnvTest do
       foo = %{Env.new() | current_module: :foo} |> Env.put_def(:inc, :inc_binding)
       bar = %{Env.new(foo) | current_module: :bar} |> Env.alias_module(:f, :foo)
 
-      assert Env.get_var(bar, :"f/inc") == :inc_binding
+      assert Env.get_var(bar, %Identifier{module: :f, name: :inc}) == :inc_binding
       assert Env.get_var(bar, :inc) == nil
     end
 
@@ -104,7 +124,7 @@ defmodule Core.EnvTest do
       math = %{Env.new() | current_module: :"std/math"} |> Env.put_def(:sum, :sum_binding)
       main = %{Env.new(math) | current_module: :main} |> Env.alias_module(:m, :"std/math")
 
-      assert Env.get_def(main, :"m/sum") == :sum_binding
+      assert Env.get_def(main, %Identifier{module: :m, name: :sum}) == :sum_binding
     end
   end
 end

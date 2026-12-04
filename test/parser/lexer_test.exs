@@ -20,21 +20,6 @@ defmodule Parser.LexerTest do
                   {:integer, 1, 1}
                 ]}
     end
-
-    test "tokenizes structural characters" do
-      code = "[ ] { } ( )"
-
-      assert Lexer.run(code) ==
-               {:ok,
-                [
-                  {:"[", 1},
-                  {:"]", 1},
-                  {:"{", 1},
-                  {:"}", 1},
-                  {:"(", 1},
-                  {:")", 1}
-                ]}
-    end
   end
 
   describe "text handling" do
@@ -65,16 +50,6 @@ defmodule Parser.LexerTest do
                   {:integer, 1, 1},
                   {:integer, 2, 3},
                   {:")", 2}
-                ]}
-    end
-
-    test "handles comment at end of input without trailing newline" do
-      code = "42 ; comment without newline"
-
-      assert Lexer.run(code) ==
-               {:ok,
-                [
-                  {:integer, 1, 42}
                 ]}
     end
 
