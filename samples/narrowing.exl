@@ -1,0 +1,10 @@
+;; is? permite usar operações específicas no ramo correspondente.
+(import Extra)
+(spec describe (-> [(U Int Str)] (U Int Str)))
+(def describe (fn [x] (if (is? x Int) (+ x 1) x)))
+;; assert valida e estreita o valor nas expressões seguintes.
+(def increment (fn [x] (assert (is? x Int) "esperava Int") (+ x 1)))
+;; switch exige cobertura completa e escolhe o primeiro ramo compatível.
+(def value (if :true 2 "texto"))
+[(describe 4) (increment 6)
+ (switch value (case [Int n] (+ n 1)) (case [Str s] s))]

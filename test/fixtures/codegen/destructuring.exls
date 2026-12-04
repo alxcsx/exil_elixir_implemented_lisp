@@ -1,0 +1,3 @@
+(let [[a {:value b :ignored _}] [40 {:value 2 :ignored "texto" :extra :ok}]
+      {:extra c} {:extra (+ a b)}]
+  [a b c])

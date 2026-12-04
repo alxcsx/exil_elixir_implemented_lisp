@@ -1,0 +1,112 @@
+{<<"samples/basics.exl">>,{ok,[{15,12,42,25,256,<<"igual">>,50}]}}.
+{<<"samples/data_structures.exl">>,
+ {ok,[{[1,2,3,4,5],
+       {ok,200},
+       {12.5,30.0,5.0},
+       #{active => true,id => 101,name => <<"Ana Silva">>},
+       #{code => <<"PED-123">>,total => 45,
+         items => [<<"caneta">>,<<"caderno">>]},
+       15,<<"usuario-valido">>}]}}.
+{<<"samples/errors/arity_mismatch.exl">>,
+ {error,<<"{ROOT}/samples/errors/arity_mismatch.exl: add espera 2 argumento(s), recebeu 3 na linha 11">>}}.
+{<<"samples/errors/audit_equivalent_union.exl">>,
+ {error,<<"{ROOT}/samples/errors/audit_equivalent_union.exl: argumento de / tem tipo (& {:a Int} {:b Str}), esperado Int na linha 3">>}}.
+{<<"samples/errors/audit_function_union.exl">>,
+ {error,<<"{ROOT}/samples/errors/audit_function_union.exl: argumento de f tem tipo Str, esperado (U Int Float) para o parâmetro x (argumentos incompatíveis com um membro da união) na linha 3"/utf8>>}}.
+{<<"samples/errors/audit_generic_bound.exl">>,
+ {error,<<"{ROOT}/samples/errors/audit_generic_bound.exl: argumento de bad tem tipo (List Str), esperado (List Int) para o parâmetro x na linha 6"/utf8>>}}.
+{<<"samples/errors/audit_nested_rigid_variable.exl">>,
+ {error,<<"{ROOT}/samples/errors/audit_nested_rigid_variable.exl: valor do tipo A não pode ser chamado na linha 2"/utf8>>}}.
+{<<"samples/errors/audit_non_callable_union.exl">>,
+ {error,<<"{ROOT}/samples/errors/audit_non_callable_union.exl: valor não pode ser chamado: membros ou aridades incompatíveis na linha 3"/utf8>>}}.
+{<<"samples/errors/audit_parameter.exl">>,
+ {error,<<"{ROOT}/samples/errors/audit_parameter.exl: chamadas incompatíveis do parâmetro x: linha 4 e linha 4; argumento de bad tem tipo (-> [Int] Int), esperado (& (-> [Int] Int) (-> [Str] A)) (Str não é subtipo de Int) na linha 5"/utf8>>}}.
+{<<"samples/errors/audit_recursion.exl">>,
+ {error,<<"{ROOT}/samples/errors/audit_recursion.exl: definição recursiva incompatível: Str não é subtipo de Int na linha 2"/utf8>>}}.
+{<<"samples/errors/audit_rigid_variable.exl">>,
+ {error,<<"{ROOT}/samples/errors/audit_rigid_variable.exl: valor do tipo A não pode ser chamado na linha 3"/utf8>>}}.
+{<<"samples/errors/calling_non_function.exl">>,
+ {error,<<"{ROOT}/samples/errors/calling_non_function.exl: valor do tipo Int não pode ser chamado na linha 9"/utf8>>}}.
+{<<"samples/errors/calling_unknown.exl">>,
+ {error,<<"{ROOT}/samples/errors/calling_unknown.exl: valor do tipo Unknown não pode ser chamado na linha 4"/utf8>>}}.
+{<<"samples/errors/circular_dependency.exl">>,
+ {error,<<"dependência circular: Even -> Odd -> Even"/utf8>>}}.
+{<<"samples/errors/conflicting_parameter.exl">>,
+ {error,<<"{ROOT}/samples/errors/conflicting_parameter.exl: chamadas incompatíveis do parâmetro g: [Int] na linha 2 e [Str] na linha 2"/utf8>>}}.
+{<<"samples/errors/ffi_boundary.exl">>,
+ {error,<<"erro de fronteira em size: esperado Str, recebido 3">>}}.
+{<<"samples/errors/ffi_boundary_in_macro.exl">>,
+ {error,<<"erro de fronteira em size: esperado Str, recebido 3 na linha 5 (na expansão de bytes)"/utf8>>}}.
+{<<"samples/errors/ffi_nested_function.exl">>,
+ {error,<<"erro de fronteira em cap: esperado Str, recebido 5">>}}.
+{<<"samples/errors/ffi_unknown_in_macro.exl">>,
+ {error,<<"argumento de + tem tipo Unknown, esperado (U Int Float) na linha 2 (no corpo de bytes)">>}}.
+{<<"samples/errors/ffi_unknown_without_narrowing.exl">>,
+ {error,<<"{ROOT}/samples/errors/ffi_unknown_without_narrowing.exl: argumento de + tem tipo Unknown, esperado (U Int Float) na linha 2">>}}.
+{<<"samples/errors/forward_function_before_definition.exl">>,
+ {error,<<"{ROOT}/samples/errors/forward_function_before_definition.exl: even? depende de odd?, que ainda não foi definido, na linha 5"/utf8>>}}.
+{<<"samples/errors/generic_constraint_error.exl">>,
+ {error,<<"{ROOT}/samples/errors/generic_constraint_error.exl: argumento de compare tem tipo Str, esperado A na linha 11">>}}.
+{<<"samples/errors/unknown_without_narrowing.exl">>,
+ {error,<<"{ROOT}/samples/errors/unknown_without_narrowing.exl: argumento de / tem tipo Unknown, esperado Int na linha 4"/utf8>>}}.
+{<<"samples/errors/incomplete_switch.exl">>,
+ {error,<<"{ROOT}/samples/errors/incomplete_switch.exl: as exige Int, recebeu (U Int Str); tipos restantes: Str na linha 3 (na expansão de switch)"/utf8>>}}.
+{<<"samples/errors/is_untestable_type.exl">>,
+ {error,<<"{ROOT}/samples/errors/is_untestable_type.exl: tipo não testável: Unknown na linha 2 (na expansão de is?)"/utf8>>}}.
+{<<"samples/errors/macro_error.exl">>,
+ {error,<<"problema da macro na linha 3 (na expansão de fail)"/utf8>>}}.
+{<<"samples/errors/never_absurd.exl">>,
+ {error,<<"{ROOT}/samples/errors/never_absurd.exl: argumento de absurd: esperado Never; tipos restantes: Int na linha 2">>}}.
+{<<"samples/errors/overload_arity.exl">>,
+ {error,<<"ramos de def-overload devem ter a mesma aridade na linha 2 (na expansão de def-overload)"/utf8>>}}.
+{<<"samples/errors/structural_type_mismatch.exl">>,
+ {error,<<"{ROOT}/samples/errors/structural_type_mismatch.exl: argumento de greet tem tipo {:id Int}, esperado {:id Int :name Str} na linha 13">>}}.
+{<<"samples/errors/unbound_identifier.exl">>,
+ {error,<<"{ROOT}/samples/errors/unbound_identifier.exl: identificador não declarado: missing_variable na linha 9"/utf8>>}}.
+{<<"samples/errors/union_type_mismatch.exl">>,
+ {error,<<"{ROOT}/samples/errors/union_type_mismatch.exl: argumento de change-state tem tipo :cancelled, esperado (U :active :inactive) na linha 12">>}}.
+{<<"samples/errors/unsafe_ffi_without_type.exl">>,
+ {error,<<"{ROOT}/samples/errors/unsafe_ffi_without_type.exl: argumento de + tem tipo Unknown, esperado (U Int Float) na linha 3">>}}.
+{<<"samples/errors/wrong_argument_type.exl">>,
+ {error,<<"{ROOT}/samples/errors/wrong_argument_type.exl: argumento de double tem tipo Str, esperado Int na linha 11">>}}.
+{<<"samples/errors/wrong_return_type.exl">>,
+ {error,<<"{ROOT}/samples/errors/wrong_return_type.exl: retorno da função tem tipo Str, esperado Int na linha 10"/utf8>>}}.
+{<<"samples/ffi.exl">>,{ok,[{<<"EXIL TYPED LISP">>,5.0,99,2}]}}.
+{<<"samples/ffi_in_macro.exl">>,{ok,[5]}}.
+{<<"samples/functions.exl">>,{ok,[{15,14,15,16,{1,[2,3,4,5]}}]}}.
+{<<"samples/generics.exl">>,{ok,[{42,<<"oi">>,1}]}}.
+{<<"samples/unknown_narrowing.exl">>,{ok,[{5,7}]}}.
+{<<"samples/higher_order.exl">>,{ok,[2]}}.
+{<<"samples/macro_errors.exl">>,{ok,"*"}}.
+{<<"samples/macro_inspection.exl">>,{ok,[{9,4}]}}.
+{<<"samples/macros.exl">>,
+ {ok,[{<<"dez é diferente de vinte"/utf8>>,<<"sete é igual a sete"/utf8>>,
+       20}]}}.
+{<<"samples/modules.exl">>,
+ {ok,[{function,<<"(-> [(U Int Float)] (U Int Float))">>},
+      {function,<<"(-> [(U Int Float)] (U Int Float))">>},
+      {15,16,21}]}}.
+{<<"samples/narrowing.exl">>,{ok,[{5,7,3}]}}.
+{<<"samples/never_and_recursion.exl">>,{ok,[{120,2}]}}.
+{<<"samples/overload.exl">>,{ok,[{42,<<"oi">>,7,<<"exil">>}]}}.
+{<<"samples/parity.exl">>,
+ {ok,[{function,<<"(-> [(U Int Float)] (U :true :false))">>},
+      {function,<<"(-> [(U Int Float)] (U :true :false))">>},
+      {true,true,true,true}]}}.
+{<<"samples/recursion.exl">>,{ok,[{120,13,55,true}]}}.
+{<<"samples/recursive_types.exl">>,{ok,[{6,20}]}}.
+{<<"samples/safe_ffi.exl">>,{ok,[{4,[2,3,4]}]}}.
+{<<"samples/type_macros.exl">>,{ok,[{{1,2},{3,4,5}}]}}.
+{<<"samples/types.exl">>,
+ {ok,[{true,true,true,true,true,<<"generico-str">>,30,42,
+            <<"ponto renderizado com sucesso">>}]}}.
+{<<"test/fixtures/codegen/destructuring.exls">>,{ok,[{40,2,42}]}}.
+{<<"test/fixtures/codegen/division_by_zero.exls">>,
+ {error,<<"bad argument in arithmetic expression">>}}.
+{<<"test/fixtures/codegen/macro_consumer.exls">>,{ok,[{12,10}]}}.
+{<<"test/fixtures/codegen/macro_provider.exls">>,{ok,"\n"}}.
+{<<"test/fixtures/codegen/mutual_recursion.exls">>,{ok,[{true,true}]}}.
+{<<"test/fixtures/codegen/panic.exls">>,{error,<<"interrompido">>}}.
+{<<"test/fixtures/codegen/tail_recursion.exls">>,{ok,[150000]}}.
+{<<"test/fixtures/codegen/variadic.exls">>,
+ {error,<<"{ROOT}/test/fixtures/codegen/variadic.exls: argumento de invoke tem tipo (-> [A (List B)] [A (List B)]), esperado (-> [A] B) para o parâmetro f na linha 3"/utf8>>}}.

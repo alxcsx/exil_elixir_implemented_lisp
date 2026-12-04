@@ -4,8 +4,8 @@
 ;; =============================================================================
 
 ;; A função 'dobro' exige um argumento do tipo Int
-(spec dobro (-> [Int] Num))
-(def dobro (fn [x] (* x 2)))
+(spec double (-> [Int] Num))
+(def double (fn [x] (* x 2)))
 
 ;; Chamada inválida passando uma String em vez de Int
-(dobro "texto-invalido")
+(double "texto-invalido")

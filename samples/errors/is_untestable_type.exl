@@ -1,0 +1,2 @@
+;; Erro esperado: Unknown não é um tipo testável por is?.
+(is? 1 Unknown)

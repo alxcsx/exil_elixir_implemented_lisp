@@ -3,34 +3,36 @@
 ;; Execute com: ./exil samples/basics.exl
 ;; =============================================================================
 
+(import Extra)
+
 ;; Literais primitivos: inteiros, decimais, strings e booleanos
-(def inteiro 42)
+(def integer 42)
 (def decimal 3.14)
-(def texto "Linguagem Exil")
-(def verdadeiro :true)
+(def text "Linguagem Exil")
+(def truth :true)
 
 ;; Operadores aritméticos (+, -, *, / com divisão inteira, ** potência)
-(def soma (+ 10 5))
-(def subtracao (- 20 8))
-(def multiplicacao (* 6 7))
-(def divisao (/ 100 4))
-(def potencia (** 2 8))
+(def add (+ 10 5))
+(def subtraction (- 20 8))
+(def multiplication (* 6 7))
+(def division (/ 100 4))
+(def power (** 2 8))
 
 ;; Operadores relacionais e de comparação (==, !=, <, >, <=, >=)
-(def comparacao-igual (== 10 10))
-(def comparacao-maior (> 15 8))
+(def equal? (== 10 10))
+(def greater? (> 15 8))
 
 ;; Operador lógico not
-(def negacao (not (== 1 2)))
+(def negation (not (== 1 2)))
 
 ;; Condicional if com avaliação preguiçosa (short-circuit)
-(def status (if comparacao-igual "igual" "diferente"))
+(def status (if equal? "igual" "diferente"))
 
 ;; Escopo léxico local sequencial com let
-(def calculo-local
+(def local-calculation
   (let [base 10
-        altura 5
-        area (* base altura)]
+        height 5
+        area (* base height)]
     area))
 
-[soma subtracao multiplicacao divisao potencia status calculo-local]
+[add subtraction multiplication division power status local-calculation]

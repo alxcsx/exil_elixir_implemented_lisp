@@ -1,0 +1,17 @@
+;; Macros podem montar a sintaxe que o verificador lê em def-type e spec.
+(def-macro Pair [left right] (quote [(unquote left) (unquote right)]))
+(def-macro Optional [item] (quote (U :nil (unquote item))))
+(def-macro Vec3 [item] (quote [(unquote item) (unquote item) (unquote item)]))
+
+(def-macro define-vector [name item]
+  (quote (def-type (unquote name) (Vec3 (unquote item)))))
+
+(def-type Point (Pair Int Int))
+(define-vector IntVec3 Int)
+
+(spec point (-> [] (Optional Point)))
+(def point (fn [] [1 2]))
+
+(spec axes (-> [(Vec3 Int)] IntVec3))
+(def axes (fn [axis] axis))
+[(point) (axes [3 4 5])]

@@ -1,0 +1,3 @@
+;; Erro esperado: retorno recursivo inclui Str, incompatível com divisão.
+(def bad (fn [n] (if (== n 0) "not-an-int" (/ (bad (- n 1)) 2))))
+(bad 1)

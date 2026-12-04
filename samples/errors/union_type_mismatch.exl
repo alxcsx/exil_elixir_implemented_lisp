@@ -3,10 +3,10 @@
 ;; Execute com: ./exil samples/errors/union_type_mismatch.exl
 ;; =============================================================================
 
-(def-type Estado (U :ativo :inativo))
+(def-type State (U :active :inactive))
 
-(spec mudar-estado (-> [Estado] Str))
-(def mudar-estado (fn [e] "estado alterado"))
+(spec change-state (-> [State] Str))
+(def change-state (fn [e] "estado alterado"))
 
-;; O símbolo :cancelado não pertence à união (U :ativo :inativo)
-(mudar-estado :cancelado)
+;; O símbolo :cancelled não pertence à união (U :ativo :inativo)
+(change-state :cancelled)

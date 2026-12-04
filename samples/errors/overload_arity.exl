@@ -1,0 +1,4 @@
+(import Extra)
+(def-overload f
+  ((-> [Int] Int) [x] x)
+  ((-> [Int Int] Int) [x y] (+ x y)))

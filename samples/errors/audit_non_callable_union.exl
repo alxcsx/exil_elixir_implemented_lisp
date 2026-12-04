@@ -1,0 +1,3 @@
+;; Erro esperado: uma união de Int e Str não é chamável.
+(def x (if :true 1 "hello"))
+(x 1)

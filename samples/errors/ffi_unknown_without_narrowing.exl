@@ -1,0 +1,2 @@
+;; Erro esperado: _ffi sem spec retorna Unknown; a soma exige um número.
+(+ ((_ffi :erlang :+ 2) 1 2) 1)

@@ -1,0 +1,4 @@
+;; Erro esperado em execução: fronteira de tamanho esperava Str, recebeu 3.
+(spec size (-> [Str] Str))
+(def size (_ffi :erlang :byte_size 1))
+(size "abc")

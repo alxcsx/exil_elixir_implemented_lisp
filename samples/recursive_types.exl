@@ -1,0 +1,24 @@
+;; Tipos recursivos com desestruturação após o teste de tipo.
+(def-type IntList (U :nil {:head Int :tail IntList}))
+(def-type IntTree (U :leaf {:value Int :left IntTree :right IntTree}))
+
+(spec sum-list (-> [IntList] Int))
+(def sum-list
+  (fn [xs]
+    (switch xs
+      (case [:nil _] 0)
+      (case [{:head Int :tail IntList} {:head h :tail t}]
+        (+ h (sum-list t))))))
+
+(spec sum-tree (-> [IntTree] Int))
+(def sum-tree
+  (fn [tree]
+    (switch tree
+      (case [:leaf _] 0)
+      (case [{:value Int :left IntTree :right IntTree} {:value value :left left :right right}]
+        (+ value (+ (sum-tree left) (sum-tree right)))))))
+
+(def my-list {:head 1 :tail {:head 2 :tail {:head 3 :tail :nil}}})
+(def my-tree {:value 10 :left {:value 4 :left :leaf :right :leaf} :right {:value 6 :left :leaf :right :leaf}})
+
+[(sum-list my-list) (sum-tree my-tree)]
