@@ -1,0 +1,2725 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exil: um dialeto de Lisp na BEAM</title>
+<link rel="icon" href="logo.svg">
+<style>
+  :root {
+    --deep: #4B275F;
+    --mid: #6E4A7E;
+    --light: #B39DDB;
+    --lav: #D8CCF0;
+    --ink: #141118;
+    --paper: #FFFFFF;
+
+    /* Projector-safe contrast (computed WCAG >= 4.5:1 text, >= 3:1 strokes) */
+    --muted-light: #524A5E;
+    --muted-dark: #B8B0C6;
+    --dim-text-dark: #9B93AD;
+    --dim-edge-dark: #72678A;
+    --dim-text-light: #5B5368;
+    --dim-edge-light: #867A96;
+    --line-light: rgba(75, 39, 95, 0.28);
+    --line-dark: rgba(179, 157, 219, 0.34);
+
+    /* Pastel red (error) & pastel yellow (warning) with accessible ink */
+    --err-light: #B53D4C;
+    --err-ink-light: #7A1C28;
+    --err-tint-light: #FDECEC;
+    --err-dark: #F7A1AC;
+    --err-ink-dark: #FFD6DB;
+    --err-tint-dark: rgba(244, 143, 155, 0.16);
+
+    --warn-light: #8F640A;
+    --warn-ink-light: #5C4200;
+    --warn-tint-light: #FEF7DC;
+    --warn-dark: #F5D77A;
+    --warn-ink-dark: #FFF0B8;
+    --warn-tint-dark: rgba(242, 208, 107, 0.15);
+
+    --sans: "Noto Sans", Arial, sans-serif;
+    --mono: "Roboto Mono", "Noto Sans Mono", monospace;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #0D0B10;
+    font-family: var(--sans);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .deck {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .stage {
+    position: relative;
+    width: min(100vw, 177.7778vh);
+    height: min(100vh, 56.25vw);
+    overflow: hidden;
+    background: var(--ink);
+  }
+
+  section.slide {
+    position: absolute;
+    inset: 0;
+    padding: 5.8% 6.4% 6.4%;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 300ms var(--ease);
+    display: flex;
+    flex-direction: column;
+  }
+
+  section.slide.active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  section.slide.dark {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  section.slide.light {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  /* Typography — no uppercase eyebrows, no decorative borders */
+  h1 {
+    font-size: clamp(36px, calc(4.2vw + 2px), 58px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+  }
+
+  h2 {
+    font-size: clamp(25px, calc(2.55vw + 2px), 37px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.14;
+  }
+
+  .light h2 { color: var(--deep); }
+  .dark h2  { color: var(--paper); }
+
+  h3 {
+    font-size: clamp(18px, calc(1.45vw + 2px), 22px);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .subtitle {
+    font-size: clamp(17px, calc(1.4vw + 2px), 21px);
+    line-height: 1.44;
+  }
+
+  .dark .subtitle  { color: var(--muted-dark); }
+  .light .subtitle { color: var(--muted-light); }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.92em;
+  }
+
+  /* Inline semantic labels (no card boxes, just crisp labelled hairlines/tags) */
+  .lbl-err, .lbl-warn {
+    display: inline-block;
+    font-size: clamp(14px, calc(1.05vw + 2px), 16px);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    padding: 2px 8px;
+    border-radius: 3px;
+    margin-bottom: 6px;
+  }
+
+  .light .lbl-err  { background: var(--err-tint-light); color: var(--err-ink-light); }
+  .dark  .lbl-err  { background: var(--err-tint-dark);  color: var(--err-ink-dark); }
+  .light .lbl-warn { background: var(--warn-tint-light); color: var(--warn-ink-light); }
+  .dark  .lbl-warn { background: var(--warn-tint-dark);  color: var(--warn-ink-dark); }
+
+  .msg-err, .msg-warn, .msg-ok {
+    padding: 8px 0 8px 16px;
+    border-left: 3px solid transparent;
+    font-family: var(--mono);
+    font-size: clamp(14.5px, calc(1.12vw + 2px), 17px);
+    line-height: 1.48;
+  }
+
+  .light .msg-err {
+    border-left-color: var(--err-light);
+    color: var(--err-ink-light);
+    background: linear-gradient(90deg, var(--err-tint-light) 0%, rgba(253, 236, 236, 0) 95%);
+  }
+
+  .dark .msg-err {
+    border-left-color: var(--err-dark);
+    color: var(--err-ink-dark);
+    background: linear-gradient(90deg, var(--err-tint-dark) 0%, rgba(244, 143, 155, 0) 95%);
+  }
+
+  .light .msg-warn {
+    border-left-color: var(--warn-light);
+    color: var(--warn-ink-light);
+    background: linear-gradient(90deg, var(--warn-tint-light) 0%, rgba(254, 247, 220, 0) 95%);
+    font-family: var(--sans);
+  }
+
+  .dark .msg-warn {
+    border-left-color: var(--warn-dark);
+    color: var(--warn-ink-dark);
+    background: linear-gradient(90deg, var(--warn-tint-dark) 0%, rgba(242, 208, 107, 0) 95%);
+    font-family: var(--sans);
+  }
+
+  .light .msg-ok {
+    border-left-color: var(--deep);
+    color: var(--deep);
+    font-weight: 600;
+  }
+
+  .dark .msg-ok {
+    border-left-color: var(--light);
+    color: var(--warn-dark);
+    font-weight: 600;
+  }
+
+  /* Syntax tokens — naked on canvas, WCAG-verified contrast */
+  .dark .tok-kw  { color: #D0BDF4; font-weight: 600; }
+  .dark .tok-ty  { color: #F5D77A; }
+  .dark .tok-str { color: #E8D0FF; }
+  .dark .tok-num { color: #FFFFFF; font-weight: 600; }
+  .dark .tok-fn  { color: #FFFFFF; }
+  .dark .tok-par { color: #A9A1BA; }
+  .dark .tok-at  { color: #F7A1AC; }
+  .dark .tok-cm  { color: #A8A0B8; font-style: italic; }
+
+  .light .tok-kw  { color: var(--deep); font-weight: 600; }
+  .light .tok-ty  { color: #5D3970; font-weight: 600; }
+  .light .tok-str { color: #6B3F85; }
+  .light .tok-num { color: var(--ink); font-weight: 600; }
+  .light .tok-fn  { color: var(--ink); }
+  .light .tok-par { color: #6B6278; }
+  .light .tok-at  { color: var(--err-light); font-weight: 600; }
+  .light .tok-cm  { color: #5B5368; font-style: italic; }
+
+  /* De-emphasized (dim) state via solid WCAG-verified colors, NEVER opacity fade */
+  .dark .dim,
+  .dark .dim [class^="tok-"] { color: var(--dim-text-dark) !important; font-weight: 400; }
+  .light .dim,
+  .light .dim [class^="tok-"] { color: var(--dim-text-light) !important; font-weight: 400; }
+
+  /* =========================================================================
+     LOGO + CAPA (s0) — a marca encolhe até a posição do slide 1
+     ========================================================================= */
+  .lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28em;
+    width: max-content;
+    font-size: clamp(36px, calc(4.2vw + 2px), 58px);
+    transform-origin: 0 0;
+  }
+
+  .lockup h1 { font-size: 1em; }
+  .lockup h1 span { color: var(--light); }
+
+  .logo { width: 0.9em; height: 0.92em; overflow: visible; }
+  .logo path { fill: none; stroke-linecap: round; }
+  .logo .lg-edge { stroke: var(--light); stroke-width: 5; }
+  .logo circle { fill: var(--lav); }
+  .logo circle.lg-dot { fill: var(--paper); }
+
+  #s0 {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  #s0 .lockup { font-size: clamp(82px, calc(12.5vw + 2px), 222px); }
+
+  .s0-sub {
+    margin-top: 3.5vh;
+    font-size: clamp(19px, calc(1.9vw + 2px), 30px);
+    color: var(--muted-dark);
+  }
+
+  .s0-foot {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 9%;
+    font-size: clamp(14.5px, calc(1.1vw + 2px), 18px);
+    line-height: 1.7;
+    color: var(--muted-dark);
+  }
+
+  /* troca capa <-> slide 1: fundo igual, só a marca se move */
+  .stage.morph #s0, .stage.morph #s1 { transition: none; }
+  .stage.morph #s1 .s1-sub,
+  .stage.morph #s1 .s1-caption-wrap,
+  .stage.morph #s1 .s1-code,
+  .stage.morph #s0 .s0-sub,
+  .stage.morph #s0 .s0-foot { animation: fade-in 600ms 250ms var(--ease) both; }
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+  /* =========================================================================
+     SLIDE 1: Abertura & Visão Geral — programa vivo que cresce passo a passo
+     ========================================================================= */
+  #s1 {
+    display: grid;
+    grid-template-columns: 37% 59%;
+    gap: 4%;
+    align-items: stretch;
+    padding-top: 6.8%;
+  }
+
+  .s1-left {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 0;
+    padding-bottom: 2%;
+  }
+
+  .s1-sub {
+    margin-top: 1.5vh;
+    font-size: clamp(16.5px, calc(1.3vw + 2px), 19.5px);
+    color: var(--muted-dark);
+    line-height: 1.46;
+  }
+
+  .s1-caption-wrap {
+    margin-top: auto;
+    padding-left: 16px;
+    border-left: 3px solid var(--light);
+    min-height: 13vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .s1-caption {
+    font-size: clamp(19px, calc(1.6vw + 2px), 23.5px);
+    line-height: 1.38;
+    color: var(--paper);
+    font-weight: 500;
+  }
+
+  .s1-note {
+    margin-top: 0.9vh;
+    font-size: clamp(14.5px, calc(1.08vw + 2px), 16.5px);
+    color: var(--muted-dark);
+    font-family: var(--mono);
+  }
+
+  .s1-code {
+    font-family: var(--mono);
+    font-size: clamp(13.5px, 1.34vw, 18px);
+    line-height: 1.56;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2vh;
+  }
+
+  .s1-block {
+    position: relative;
+    padding-left: 18px;
+    white-space: pre;
+    transition: opacity 380ms var(--ease), transform 380ms var(--ease);
+  }
+
+  .s1-block::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 4px;
+    bottom: 4px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--light);
+    opacity: 0;
+    transition: opacity 320ms var(--ease);
+  }
+
+  .s1-block.hidden { opacity: 0; transform: translateY(8px); pointer-events: none; }
+  .s1-block.dim    { opacity: 1; }
+  .s1-block.focus  { opacity: 1; }
+  .s1-block.focus::before { opacity: 1; }
+
+  .s1-out {
+    margin-top: 0.9vh;
+    color: var(--warn-dark);
+    font-weight: 700;
+  }
+
+  /* =========================================================================
+     CONTEXTO (Lisp, BEAM) e SINTAXE
+     ========================================================================= */
+  .hist-grid { display: grid; grid-template-columns: 1fr 32%; gap: 4%; flex: 1; min-height: 0; margin: 3vh 0 1.5vh; }
+  .hist-text { display: flex; flex-direction: column; justify-content: center; gap: 3vh; }
+  .hist-fact { padding-left: 18px; border-left: 3px solid var(--deep); }
+  .hist-fact h3 { color: var(--deep); margin-bottom: 0.6vh; }
+  .hist-fact p { font-size: clamp(16.5px, calc(1.4vw + 2px), 22px); line-height: 1.5; }
+  .sx-row { display: flex; align-items: flex-start; gap: 3%; }
+  .sx-tree { width: 27%; flex: none; }
+  .sx-tree path { stroke: var(--dim-edge-light); stroke-width: 1.5; fill: none; }
+  .sx-tree circle { fill: #EAE3F2; stroke: var(--deep); stroke-width: 1.2; }
+  .sx-tree text { font: 700 13px var(--mono); fill: var(--ink); text-anchor: middle; }
+  .hist-figs { display: flex; flex-direction: column; justify-content: center; gap: 2.5vh; min-height: 0; }
+  .hist-figs img { display: block; width: 100%; height: 25vh; object-fit: cover; border-radius: 4px; }
+  .hist-figs figcaption, .hist-refs { font-size: clamp(12.5px, calc(0.85vw + 2px), 14.5px); color: var(--muted-light); line-height: 1.5; }
+  .hist a { color: var(--deep); }
+  .hist-title { display: flex; justify-content: space-between; align-items: center; gap: 2%; }
+  .hist-title img { height: 7vh; }
+
+  .syn-lead { margin-top: 1vh; font-size: clamp(16px, calc(1.35vw + 2px), 21px); color: var(--muted-dark); }
+  .ex-grid { display: grid; grid-template-columns: 40% 1fr; gap: 3%; flex: 1; min-height: 0; align-items: center; }
+  .ex-panels { display: grid; }
+  .ex-panel { grid-area: 1 / 1; visibility: hidden; padding-left: 18px; border-left: 3px solid var(--light); }
+  .ex-panel.on { visibility: visible; }
+  .ex-panel p { margin: 0.8vh 0 2.4vh; font-size: clamp(15px, calc(1.18vw + 2px), 18.5px); color: var(--muted-dark); line-height: 1.4; }
+  .ex-panel .code-plain { font-size: clamp(15px, calc(1.25vw + 2px), 19px); line-height: 1.55; }
+  .tree { width: 100%; height: 100%; min-height: 0; }
+  .tree path { stroke: var(--dim-edge-dark); stroke-width: 1.6; fill: none; }
+  .tree rect { fill: #EAE3F2; stroke: var(--deep); stroke-width: 1.4; }
+  .tree .list rect { fill: #4B275F; stroke: #C5B1EC; }
+  .tree .tuple rect { fill: #FEF7DC; stroke: #A67610; }
+  .tree text { font: 700 17px var(--mono); fill: #141118; text-anchor: middle; }
+  .tree .list text { fill: #FFFFFF; }
+  .tree .c1 rect { fill: #F2D06B; stroke: #A67610; stroke-width: 2.6; }
+  .tree .c1 text { fill: #141118; }
+  .mac-flow { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1vh; flex: 1; min-height: 0; }
+  .mac-box { width: 88%; padding: 1.4vh 2%; border: 2px solid var(--dim-edge-light); border-radius: 8px; transition: opacity 0.4s, border-color 0.4s, background 0.4s; }
+  .mac-box.on { border-color: var(--deep); background: #F1EBF7; }
+  .mac-box .code-plain { font-size: clamp(17px, 1.75vw, 28px); line-height: 1.4; }
+  .mac-lbl { font-size: clamp(12px, 1vw, 15px); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--deep); }
+  .mac-arrow { font-size: clamp(22px, 2.2vw, 32px); line-height: 1; color: var(--deep); transition: opacity 0.4s; }
+  .mac-box.off, .mac-arrow.off { opacity: 0; }
+  .syn-rows { display: flex; flex-direction: column; justify-content: center; gap: 3.4vh; flex: 1; }
+  .syn-row { display: grid; grid-template-columns: 34% 1fr; gap: 4%; align-items: center; padding-left: 18px; border-left: 3px solid var(--light); }
+  .syn-row p { margin-top: 0.5vh; font-size: clamp(15px, calc(1.18vw + 2px), 18.5px); color: var(--muted-dark); line-height: 1.4; }
+  .syn-row .code-plain { font-size: clamp(15px, calc(1.25vw + 2px), 19px); line-height: 1.5; }
+  .syn-row.dim { border-left-color: var(--dim-edge-dark); }
+  .syn-row.dim h3, .syn-row.dim p { color: var(--dim-text-dark); }
+  .syn-row.hidden { opacity: 0; }
+
+  .code-plain {
+    font-family: var(--mono);
+    font-size: clamp(16px, calc(1.35vw + 2px), 20px);
+    line-height: 1.62;
+    white-space: pre;
+  }
+
+  /* =========================================================================
+     SLIDE 3: Reticulado de tipos — Hasse SVG dominante + legenda à esquerda
+     ========================================================================= */
+  #s3 {
+    display: grid;
+    grid-template-columns: 35% 61%;
+    gap: 4%;
+    align-items: center;
+  }
+
+  .s3-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2.2vh;
+  }
+
+  .s3-step-text {
+    padding-left: 16px;
+    border-left: 3px solid var(--light);
+    font-size: clamp(17px, calc(1.38vw + 2px), 20.5px);
+    line-height: 1.46;
+    color: var(--paper);
+  }
+
+  .s3-mini-code {
+    font-family: var(--mono);
+    font-size: clamp(15px, calc(1.18vw + 2px), 18px);
+    line-height: 1.56;
+    white-space: pre;
+    color: var(--muted-dark);
+  }
+
+  .s3-svg {
+    width: 100%;
+    max-height: 76vh;
+    overflow: visible;
+  }
+
+  .lat-edge {
+    stroke: #7C7094;
+    stroke-width: 2;
+    transition: stroke 320ms var(--ease), stroke-width 320ms var(--ease);
+  }
+
+  .lat-edge.hi  { stroke: var(--warn-dark); stroke-width: 3; }
+  .lat-edge.dim { stroke: var(--dim-edge-dark); stroke-width: 1.8; }
+
+  .lat-node rect, .lat-node circle {
+    transition: stroke 320ms var(--ease), fill 320ms var(--ease);
+  }
+
+  .lat-node.dim rect, .lat-node.dim circle {
+    stroke: var(--dim-edge-dark) !important;
+    fill: #1A1622 !important;
+  }
+
+  .lat-node.dim text {
+    fill: #A69EB8 !important;
+  }
+
+  /* =========================================================================
+     SLIDE 4: Tipos como conjuntos — 3 figuras limpas lado a lado sem cards
+     ========================================================================= */
+  #s4 {
+    justify-content: space-between;
+  }
+
+  .s4-top {
+    text-align: center;
+  }
+
+  .s4-top .subtitle {
+    margin-top: 0.9vh;
+  }
+
+  .s4-trio {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3.5%;
+    align-items: center;
+    margin-top: 2vh;
+  }
+
+  .s4-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 1.6vh;
+  }
+
+  .s4-col.dim .s4-expr { color: var(--dim-text-light); }
+  .s4-col.dim svg circle { stroke: var(--dim-edge-light); }
+
+  .s4-col svg {
+    width: 100%;
+    max-width: 300px;
+    height: auto;
+    overflow: visible;
+  }
+
+  .s4-expr {
+    font-family: var(--mono);
+    font-size: clamp(16px, calc(1.32vw + 2px), 20px);
+    font-weight: 700;
+    color: var(--deep);
+  }
+
+  .s4-desc {
+    font-size: clamp(15.5px, calc(1.15vw + 2px), 17.5px);
+    color: var(--muted-light);
+    line-height: 1.42;
+    max-width: 28ch;
+  }
+
+  /* =========================================================================
+     SLIDE 5: Estreitamento + exaustividade (switch nova sintaxe)
+     ========================================================================= */
+  #s5 {
+    display: grid;
+    grid-template-columns: 54% 42%;
+    gap: 4%;
+    align-items: center;
+  }
+
+  .s5-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2vh;
+  }
+
+  .s5-code {
+    font-family: var(--mono);
+    font-size: clamp(15.5px, calc(1.3vw + 2px), 19.5px);
+    line-height: 1.64;
+  }
+
+  .s5-line {
+    position: relative;
+    padding-left: 16px;
+    white-space: pre;
+    transition: opacity 300ms var(--ease);
+  }
+
+  .s5-line::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 4px;
+    bottom: 4px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--deep);
+    opacity: 0;
+    transition: opacity 260ms var(--ease), background 260ms var(--ease);
+  }
+
+  .s5-line.dim       { opacity: 1; }
+  .s5-line.active    { opacity: 1; }
+  .s5-line.active::before { opacity: 1; }
+  .s5-line.removed   { color: var(--err-ink-light); text-decoration: line-through; text-decoration-color: var(--err-light); text-decoration-thickness: 2px; }
+  .s5-line.removed [class^="tok-"] { color: var(--err-ink-light) !important; }
+  .s5-line.err-focus { opacity: 1; }
+  .s5-line.err-focus::before { opacity: 1; background: var(--err-light); }
+
+  .s5-feedback {
+    min-height: 9.5vh;
+  }
+
+  .s5-visual {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .s5-svg {
+    width: 100%;
+    max-width: 440px;
+    max-height: 60vh;
+    overflow: visible;
+  }
+
+  .set-slice {
+    transition: transform 480ms var(--ease), opacity 380ms var(--ease);
+  }
+
+  /* =========================================================================
+     SLIDE 6: Sobrecarga — def-overload (fluxo) vs expansão real (arg/tmp)
+     ========================================================================= */
+  #s6 {
+    justify-content: space-between;
+  }
+
+  .s6-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7vh;
+  }
+
+  .s6-stage {
+    position: relative;
+    flex: 1;
+    margin-top: 1.8vh;
+  }
+
+  .s6-layer {
+    position: absolute;
+    inset: 0;
+    transition: opacity 380ms var(--ease), transform 380ms var(--ease);
+  }
+
+  .s6-layer.hidden { opacity: 0; transform: translateY(8px); pointer-events: none; }
+
+  .s6-flow-grid {
+    display: grid;
+    grid-template-columns: 44% 52%;
+    gap: 4%;
+    height: 100%;
+    align-items: center;
+  }
+
+  .s6-code {
+    font-family: var(--mono);
+    font-size: clamp(15.5px, calc(1.32vw + 2px), 20px);
+    line-height: 1.7;
+  }
+
+  .s6-spacer { height: 1.5vh; }
+
+  .s6-line {
+    position: relative;
+    padding-left: 16px;
+    white-space: pre;
+    transition: opacity 320ms var(--ease);
+  }
+
+  .s6-line::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 4px;
+    bottom: 4px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--light);
+    opacity: 0;
+    transition: opacity 280ms var(--ease), background 280ms var(--ease);
+  }
+
+  .s6-line.dim        { opacity: 1; }
+  .s6-line.active     { opacity: 1; }
+  .s6-line.active::before { opacity: 1; }
+  .s6-line.active-str::before { background: var(--warn-dark); }
+
+  .s6-flow-svg {
+    width: 100%;
+    max-height: 46vh;
+    overflow: visible;
+  }
+
+  .flow-path {
+    fill: none;
+    stroke: #7C7094;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    transition: stroke 340ms var(--ease), stroke-width 340ms var(--ease);
+  }
+
+  .flow-path.active-int { stroke: var(--light); stroke-width: 3.5; }
+  .flow-path.active-str { stroke: var(--warn-dark); stroke-width: 3.5; }
+  .flow-path.dim        { stroke: var(--dim-edge-dark); stroke-width: 2; }
+
+  .flow-pulse {
+    fill: none;
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    stroke-dasharray: 22 440;
+    opacity: 0;
+  }
+
+  .flow-pulse.run-int { stroke: #FFFFFF; opacity: 1; animation: flowDash 1.7s linear infinite; }
+  .flow-pulse.run-str { stroke: #FFF8DC; opacity: 1; animation: flowDash 1.7s linear infinite; }
+
+  @keyframes flowDash {
+    from { stroke-dashoffset: 462; }
+    to   { stroke-dashoffset: 0; }
+  }
+
+  .flow-node text { transition: fill 320ms var(--ease); }
+  .flow-node.dim text { fill: #A69EB8 !important; }
+
+  .s6-expand-grid {
+    display: grid;
+    grid-template-columns: 62% 34%;
+    gap: 4%;
+    height: 100%;
+    align-items: center;
+  }
+
+  .s6-expand-code {
+    font-family: var(--mono);
+    font-size: clamp(12.5px, 1.12vw, 16px);
+    line-height: 1.62;
+    white-space: pre;
+    padding-left: 16px;
+    border-left: 2.5px solid var(--light);
+  }
+
+  .s6-hi-int  { color: var(--light); font-weight: 700; }
+  .s6-hi-test { color: var(--warn-dark); font-weight: 700; }
+  .s6-hi-err  { color: var(--err-dark); font-weight: 700; }
+
+  .s6-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 2.4vh;
+  }
+
+  .s6-note-item {
+    padding-left: 14px;
+    border-left: 2.5px solid var(--light);
+  }
+
+  .s6-note-item.warn { border-left-color: var(--warn-dark); }
+  .s6-note-item.err  { border-left-color: var(--err-dark); }
+
+  .s6-note-code {
+    font-family: var(--mono);
+    font-size: clamp(15px, calc(1.12vw + 2px), 17px);
+    font-weight: 700;
+    color: var(--paper);
+  }
+
+  .s6-note-desc {
+    margin-top: 0.4vh;
+    font-size: clamp(15px, calc(1.1vw + 2px), 17px);
+    color: var(--muted-dark);
+    line-height: 1.4;
+  }
+
+  /* =========================================================================
+     SLIDES 7: Genéricos · SLIDES 10: Codegen
+     ========================================================================= */
+  .gx { justify-content: space-between; }
+  .gx-rules { display: flex; justify-content: center; gap: 6vw; }
+  #s7 .code-plain { font-size: clamp(16px, 1.7vw, 27px); }
+  #s7 .chip { font-size: clamp(15px, 1.45vw, 23px); }
+  #s7 .rule-frac { font-size: clamp(15px, 1.5vw, 24px); }
+  #s7 .gx-body { gap: 4vh; }
+  .s8-right { align-items: start; }
+  #s8-t4 .msg-err { margin-top: 1.4vh; }
+  .s8-shadow { margin-top: 2vh; }
+  .gx-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 5vh; }
+  .gx .code-plain { font-size: clamp(14px, 1.45vw, 23px); line-height: 1.5; }
+  .gx-stack { display: grid; }
+  .gx-stack > * { grid-area: 1 / 1; transition: opacity 340ms var(--ease); }
+  .gx .off, .gx-stack > .off, #sbin .off { opacity: 0; pointer-events: none; }
+  .lane { display: grid; grid-template-columns: 17% 5% 25% 5% 17% 5% 26%; align-items: center; transition: opacity 340ms var(--ease); }
+  .lanes { display: flex; flex-direction: column; justify-content: center; gap: 4vh; }
+  .chip { padding: 1.3vh 0.8vw; border: 2px solid var(--deep); border-radius: 6px; text-align: center; font-family: var(--mono); font-size: clamp(13px, 1.25vw, 20px); font-weight: 700; color: var(--deep); background: #F3EFFA; }
+  .chip small { display: block; margin-top: 0.4vh; font-family: var(--sans); font-size: 0.78em; font-weight: 400; color: var(--muted-light); }
+  .chip.fun { background: var(--deep); color: #FFFFFF; }
+  .chip.fun small { color: var(--lav); }
+  .chip.bad { border-color: var(--err-light); background: var(--err-tint-light); color: var(--err-ink-light); }
+  .chip.bad small { color: var(--err-ink-light); }
+  .chip.good { border-color: #175C2C; background: #DFF3E4; color: #175C2C; }
+  .chip.good small { color: #175C2C; }
+  .arrow { text-align: center; font-size: clamp(18px, 1.8vw, 28px); color: var(--mid); }
+
+  #sgen, #sbin { justify-content: space-between; }
+  .tr-table { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1.8vh; }
+  .tr-row { display: grid; grid-template-columns: 27% 5% 68%; align-items: center; padding: 1.4vh 1vw; border-left: 3px solid transparent; transition: opacity 340ms var(--ease), background 340ms var(--ease); }
+  .tr-row .code-plain { font-size: clamp(13px, 1.3vw, 21px); line-height: 1.45; }
+  .tr-row.on { border-left-color: var(--light); background: rgba(179, 157, 219, 0.13); }
+  .tr-row.off { opacity: 0.32; }
+  #sgen .arrow { color: var(--light); }
+  .tr-opt { margin-top: 0.8vh; padding-left: 0.6vw; border-left: 2px solid #F2D06B; color: #FFF0B8; font-size: clamp(12px, 0.95vw, 15px); line-height: 1.35; }
+  .tr-sum { text-align: center; font-size: clamp(14px, 1.2vw, 19px); color: #FFF0B8; margin-bottom: 1.4vh; }
+  #sgen .tr-table { gap: 0.6vh; }
+  #sgen .tr-row { padding-top: 0.8vh; padding-bottom: 0.8vh; }
+  #sgen .tr-row .code-plain { font-size: clamp(12px, 1.05vw, 17px); line-height: 1.35; }
+  .tr-head { padding-top: 0; padding-bottom: 0; font-size: clamp(13px, 1.05vw, 17px); color: var(--muted-dark); }
+  .bin-body { flex: 1; display: flex; align-items: center; }
+  .bin-svg { width: 100%; max-height: 64vh; overflow: visible; }
+  #sbin-macro { transition: opacity 340ms var(--ease); }
+
+  /* =========================================================================
+     SLIDE 8: Tipos recursivos & Never na recursão
+     ========================================================================= */
+  #s8 {
+    justify-content: space-between;
+  }
+
+  .s8-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 54% 42%;
+    gap: 4%;
+    align-items: start;
+    margin-top: 2.4vh;
+  }
+
+  .s8-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1.8vh;
+  }
+
+  .s8-col.dim .s8-col-title { color: var(--dim-text-dark); }
+
+  .s8-col-title {
+    font-size: clamp(17px, calc(1.35vw + 2px), 20.5px);
+    font-weight: 700;
+    color: var(--light);
+  }
+
+  /* =========================================================================
+     SLIDE 10: Pipeline — do fonte Exil à BEAM
+     ========================================================================= */
+  .s10-forms { display: flex; flex-direction: column; gap: 2.8vh; margin-top: 1vh; }
+  .fm-row { display: flex; flex-direction: column; gap: 1.2vh; }
+  .fm-label { font-size: clamp(13px, 1.1vw, 18px); font-weight: 700; color: var(--light); }
+  .fm-list { display: flex; flex-wrap: wrap; gap: 0.8vw; }
+  .fm { padding: 0.9vh 0.9vw; border-radius: 6px; border: 2px solid var(--light); background: #4B275F; color: #FFFFFF; font-family: var(--mono); font-size: clamp(13px, 1.2vw, 19px); }
+  .fm.data { background: #1E1926; }
+  .fm.gone { background: transparent; border: 2px dashed #6E6480; color: #A69EB8; }
+  .s10-ir { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1vw; margin-top: 1.2vh; }
+  .ir { padding: 1vh 0.8vw; border: 2px solid var(--light); border-radius: 6px; }
+  .ir .fm.best { border-color: #F2D06B; color: #FFF0B8; }
+  .ir.int { border: 2px dashed #6E6480; }
+  .ir .fm-label { margin-bottom: 0.7vh; }
+  .ir .fm-list { gap: 0.4vw; }
+  .ir .fm { padding: 0.3vh 0.45vw; border-width: 1px; font-size: clamp(11px, 0.9vw, 15px); }
+  .s10-out { display: grid; grid-template-columns: 50% 46%; gap: 4%; align-items: start; }
+  .s10-out .code-plain { margin-top: 1vh; font-size: clamp(13px, 1.12vw, 18px); line-height: 1.5; }
+  #s10 {
+    justify-content: space-between;
+  }
+
+  .s10-svg {
+    width: 100%;
+    max-height: 28vh;
+    margin-top: 2vh;
+    overflow: visible;
+  }
+
+  .pipe-step rect { transition: stroke 320ms var(--ease), fill 320ms var(--ease); }
+  .pipe-step.dim rect { stroke: var(--dim-edge-dark) !important; fill: #1A1622 !important; }
+  .pipe-step.dim text { fill: #A69EB8 !important; }
+
+  .s10-bottom {
+    display: grid;
+    grid-template-columns: 54% 42%;
+    gap: 4%;
+    align-items: center;
+    margin-top: 1.5vh;
+  }
+
+  .s10-eaf {
+    font-family: var(--mono);
+    font-size: clamp(14px, calc(1.1vw + 2px), 16.5px);
+    line-height: 1.56;
+    white-space: pre;
+    padding-left: 16px;
+    border-left: 2.5px solid var(--light);
+    color: var(--lav);
+    transition: color 320ms var(--ease), border-color 320ms var(--ease);
+  }
+
+  .s10-eaf.dim { color: var(--dim-text-dark); border-left-color: var(--dim-edge-dark); }
+
+  .s10-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 1.6vh;
+    font-size: clamp(16px, calc(1.24vw + 2px), 18.5px);
+    color: var(--muted-dark);
+    line-height: 1.45;
+  }
+
+  .s10-notes strong { color: var(--paper); }
+
+  /* =========================================================================
+     SLIDE 11: Fronteira FFI — _ffi vs _unsafe_ffi
+     ========================================================================= */
+  .s11-stage { flex: 1; align-items: center; }
+  .s11-check .s11-bottom { margin-top: 6vh; }
+  .ffi-cloud { display: flex; justify-content: center; align-items: center; gap: 2.5vw; }
+  .ffi-side { display: flex; flex-direction: column; align-items: center; gap: 3vh; }
+  .ffi-pair { display: flex; align-items: flex-end; gap: 1.5vw; }
+  .ffi-group { display: flex; flex-direction: column; align-items: center; gap: 1.2vh; }
+  .ffi-balls { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35vw; }
+  .ffi-ast .ffi-balls { width: 31vw; }
+  .ffi-prelude .ffi-balls { width: 25vw; }
+  .ffi-list .ffi-balls { width: 19vw; }
+  .ffi-balls span { display: flex; align-items: center; justify-content: center; width: 5.8vw; height: 5.8vw; border-radius: 50%; text-align: center; font-family: var(--mono); font-size: clamp(10px, 0.82vw, 14px); font-weight: 700; line-height: 1.2; }
+  .ffi-ast span { background: #35174A; color: #FFFFFF; }
+  .ffi-prelude span { background: #5B3570; color: #FFFFFF; }
+  .ffi-list span { background: #7E57A0; color: #FFFFFF; }
+  .ffi-reflection span { background: #B39DDB; color: #141118; }
+  .ffi-extra span { background: #DDD0F2; color: #141118; }
+  .ffi-name { font-size: clamp(13px, 1.15vw, 19px); font-weight: 700; color: var(--deep); }
+  #s11 {
+    justify-content: space-between;
+  }
+
+  .s11-svg {
+    width: 100%;
+    max-height: 35vh;
+    margin-top: 1.2vh;
+    overflow: visible;
+  }
+
+  .s11-bottom {
+    display: grid;
+    grid-template-columns: 44% 52%;
+    gap: 4%;
+    align-items: center;
+    margin-top: 1.2vh;
+  }
+
+  /* =========================================================================
+     SLIDE 13: Contrato de execução e limites atuais
+     ========================================================================= */
+  #s13 {
+    justify-content: space-between;
+  }
+
+  .nx-grid { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4vh 1.6vw; align-content: center; }
+  .nx { padding-left: 1.1vw; border-left: 3px solid var(--light); }
+  .nx h3 { color: #C5B1EC; font-size: clamp(17px, 1.45vw, 23px); }
+  .nx p { margin: 0.5vh 0 1.2vh; color: var(--muted-dark); font-size: clamp(14px, 1.15vw, 18px); }
+  .nx .code-plain { font-size: clamp(11px, 0.92vw, 15px); line-height: 1.45; }
+  #s13 .s13-grid { flex: 1; align-content: center; }
+  .s13-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 48% 48%;
+    gap: 4%;
+    margin-top: 2.6vh;
+    align-items: start;
+  }
+
+  .s13-col {
+    padding-left: 18px;
+    border-left: 3px solid var(--light);
+    display: flex;
+    flex-direction: column;
+    gap: 1.5vh;
+  }
+
+  .s13-col.warn { border-left-color: var(--warn-dark); }
+
+  .s13-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 1.3vh;
+    font-size: clamp(16px, calc(1.26vw + 2px), 19px);
+    line-height: 1.44;
+    color: var(--muted-dark);
+  }
+
+  .s13-list strong { color: var(--paper); }
+
+  /* =========================================================================
+     SLIDE 14: Referências
+     ========================================================================= */
+  #s14 {
+    justify-content: space-between;
+  }
+
+  .s14-refs {
+    columns: 2;
+    column-gap: 4.5%;
+    list-style: none;
+    margin-top: 2.2vh;
+    font-size: clamp(13.5px, 1.08vw, 16px);
+    line-height: 1.5;
+    color: var(--ink);
+  }
+
+  .s14-refs li {
+    break-inside: avoid;
+    margin-bottom: 1.1vh;
+    padding-left: 12px;
+    border-left: 2px solid var(--line-light);
+  }
+
+  .s14-refs a {
+    color: var(--deep);
+    text-decoration: none;
+  }
+
+  .s14-refs a:hover { text-decoration: underline; }
+
+  .s14-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: clamp(14.5px, calc(1.08vw + 2px), 16.5px);
+    color: var(--muted-light);
+    padding-top: 1.4vh;
+    border-top: 1px solid var(--line-light);
+  }
+
+  /* =========================================================================
+     Progress hairline, minimal HUD & speaker notes drawer [n]
+     ========================================================================= */
+  .progress-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: rgba(179, 157, 219, 0.18);
+    z-index: 20;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--light);
+    transition: width 320ms var(--ease), background 320ms var(--ease);
+  }
+
+  .stage.is-light .progress-fill { background: var(--deep); }
+
+  .hud {
+    position: absolute;
+    right: 3.2%;
+    bottom: 2.5%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    z-index: 20;
+    font-family: var(--mono);
+    font-size: 14.5px;
+    line-height: 1.4;
+    user-select: none;
+    color: #9E96B0;
+    transition: color 280ms var(--ease);
+  }
+
+  .stage.is-light .hud { color: #5E556B; }
+
+  .hud button {
+    background: none;
+    border: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    padding: 2px 4px;
+    opacity: 0.78;
+  }
+
+  .hud button:hover { opacity: 1; text-decoration: underline; }
+
+  .hud-dots { display: flex; gap: 5px; align-items: center; }
+
+  .hud-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.35;
+    transition: opacity 220ms var(--ease), transform 220ms var(--ease);
+  }
+
+  .hud-dot.on { opacity: 1; transform: scale(1.35); }
+
+  .notes-drawer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(20, 17, 24, 0.94);
+    color: #F4F0FA;
+    padding: 16px 6.4% 20px;
+    border-top: 2px solid var(--light);
+    z-index: 30;
+    transform: translateY(100%);
+    transition: transform 260ms var(--ease);
+    font-size: 16.5px;
+    line-height: 1.48;
+  }
+
+  .notes-drawer.open { transform: translateY(0); }
+
+  .notes-drawer .notes-lbl {
+    font-family: var(--mono);
+    font-size: 13.5px;
+    color: var(--light);
+    margin-bottom: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+    .flow-pulse { animation: none !important; opacity: 0 !important; }
+  }
+  #smacro .syn-lead { color: var(--muted-light); }
+  .mac-box { position: relative; }
+  .mp { border-radius: 4px; transition: background 0.35s, box-shadow 0.35s; }
+  .mp1.lit, .mp1.hover { background: #F7DD8C; box-shadow: 0 0 0 2px #F7DD8C; }
+  .mp2.lit, .mp2.hover { background: #B7E4C2; box-shadow: 0 0 0 2px #B7E4C2; }
+  .mp3.lit, .mp3.hover { background: #FFCDD4; box-shadow: 0 0 0 2px #FFCDD4; }
+  .mp.now, .mp.hover { outline: 2px solid var(--deep); outline-offset: 2px; }
+  .mac-fly { position: fixed; z-index: 50; pointer-events: none; white-space: pre; font-family: var(--mono); font-weight: 700; color: #141118; line-height: 1.4; }
+  .mac-gears { position: absolute; right: 2%; top: 50%; translate: 0 -50%; width: 13%; opacity: 0.35; transition: opacity 0.4s; }
+  .gear circle { fill: none; stroke: var(--deep); }
+  .gear { transform-box: fill-box; transform-origin: center; }
+  .mac-box.working .mac-gears { opacity: 1; }
+  .mac-box.working .g1 { animation: mac-spin 4s linear infinite; }
+  .mac-box.working .g2 { animation: mac-spin 2.55s linear infinite reverse; }
+  @keyframes mac-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .mac-box.working .gear { animation: none; } }
+  .src { position: absolute; left: 6%; right: 24%; bottom: 2.4%; margin: 0; text-align: left; font-size: clamp(10.5px, 0.82vw, 13px); line-height: 1.35; opacity: 0.75; }
+  a, a:visited { color: inherit; }
+  .src a { color: inherit; }
+  .src-tag { display: inline-block; margin-right: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+  .mac-note { margin: 0 0 3.5vh; padding: 1vh 2%; border-left: 4px solid #A67610; background: #FEF7DC; color: #141118; font-size: clamp(14px, 1.25vw, 19px); line-height: 1.4; }
+  .hyg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5%; align-items: start; }
+  #hyg-out { transition: opacity 0.35s; }
+  #hyg-out.off { opacity: 0; }
+  .hv-m, .hv-u, .hv-g { border-radius: 3px; }
+  .hv-m { background: #FFCDD4; }
+  .hv-u { background: #B7E4C2; }
+  .hv-g { background: #D8CCF0; }
+  .hv-cap { outline: 2px solid var(--err-light); outline-offset: 2px; }
+  .lbl-ok { display: inline-block; padding: 2px 8px; border-radius: 3px; background: #DFF3E4; color: #175C2C; font-weight: 700; font-size: clamp(14px, calc(1.05vw + 2px), 16px); }
+  #stipos, #srun { justify-content: center; align-items: center; text-align: center; gap: 3vh; }
+  #stipos h1, #srun h1 { font-size: clamp(44px, 6vw, 96px); }
+  #s6-flow-layer { display: flex; flex-direction: column; align-items: center; }
+  #s6-flow-layer .s6-flow-grid { flex: 1; min-height: 0; width: 100%; height: auto; }
+  #s6 .s6-expand-grid { grid-template-columns: 67% 30%; gap: 3%; }
+  #s6 .s6-expand-code { font-size: clamp(14px, 1.42vw, 23px); line-height: 1.45; }
+  #s8 .code-plain { font-size: clamp(14px, 1.22vw, 19.5px); line-height: 1.42; }
+  #s8 .s8-fix { margin-top: 1.2vh; }
+  #s8 .rule-frac { font-size: clamp(13px, 1.1vw, 18px); }
+  #s8-c0, #s8-c1 { transition: opacity 340ms var(--ease); }
+  #s8-c0.dim, #s8-c1.dim:not(.off) { opacity: 0.28; }
+  #s8-c0 { gap: 1.1vh; }
+  #s8-c0 .code-plain { line-height: 1.34; }
+  #s8-c0 .rule-frac { font-size: clamp(15px, 1.42vw, 23px); line-height: 1.4; }
+  #s8-c0 .rule-src { font-size: clamp(13px, 1vw, 16px); }
+  .rule { text-align: center; }
+  .rule-name { font-size: clamp(13px, 1.25vw, 20px); font-weight: 700; color: var(--deep); margin-bottom: 0.6vh; }
+  .rule-frac { display: inline-block; font-family: var(--mono); font-size: clamp(13px, 1.38vw, 22px); line-height: 1.5; }
+  .rule-prem { display: flex; justify-content: center; gap: 1.6em; padding: 0 8px; white-space: nowrap; }
+  .rule-concl { border-top: 2px solid var(--ink); padding: 0.2vh 8px 0; white-space: nowrap; }
+  .rule-frac.axiom .rule-prem { display: none; }
+  .rule-src { font-size: clamp(11.5px, 0.85vw, 14px); color: var(--muted-light); }
+  .rule-swap { display: grid; justify-items: center; }
+  .rule-swap > .rule-frac { grid-area: 1 / 1; transition: opacity 0.5s, transform 0.5s; }
+  .rule-swap > .app, .applied .rule-swap > .gen { opacity: 0; }
+  .rule-swap > .app { transform: translateY(8px); }
+  .rule-swap > .gen { transform: none; }
+  .applied .rule-swap > .app { opacity: 1; transform: none; }
+  .applied .rule-swap > .gen { transform: translateY(-8px); }
+  .rule-stack { display: flex; flex-direction: column; gap: 2vh; margin-top: 1vh; }
+  section.dark .rule-name { color: var(--light); }
+  section.dark .rule-src { color: #B8B0C6; }
+  section.dark .rule-concl { border-top-color: currentColor; }
+  #s4 .s4-trio { grid-template-rows: repeat(4, auto); align-content: center; row-gap: 2vh; }
+  #s4 .s4-col { display: grid; grid-row: span 4; grid-template-rows: subgrid; justify-items: center; align-items: start; }
+  #s4 .s4-col svg { max-height: 30vh; }
+  #s4 .s4-col .rule-frac { color: var(--ink); }
+  .s10-eaf.dim [class^="tok-"], .s4-col.dim .s4-expr [class^="tok-"] { color: inherit !important; }
+</style>
+</head>
+<body>
+<div class="deck">
+  <main class="stage" id="stage" aria-live="polite">
+
+    <!-- ===================================================================
+         0. CAPA
+         =================================================================== -->
+    <section class="slide dark active" id="s0" data-theme="dark" data-notes="Exil (Elixir Implemented Lisp) junta duas coisas: a extensibilidade de um Lisp, com macros, e a checagem estática de tipos antes de executar na BEAM. O logo é um grafo cujas arestas formam as letras E e x.">
+      <div class="lockup">
+        <svg class="logo" viewBox="0 0 98 100" aria-hidden="true"><path class="lg-edge" d="M50 12L84 12"/><path class="lg-edge" d="M50 12Q16 14 14 50"/><path class="lg-edge" d="M14 50L67 50"/><path class="lg-edge" d="M14 50Q16 86 50 88"/><path class="lg-edge" d="M50 88L84 88"/><circle class="lg-dot" cx="61.5" cy="37.7" r="2.2"/><circle class="lg-dot" cx="58.4" cy="30.8" r="2.2"/><circle class="lg-dot" cx="55.4" cy="24.0" r="2.2"/><circle class="lg-dot" cx="72.5" cy="37.7" r="2.2"/><circle class="lg-dot" cx="75.6" cy="30.8" r="2.2"/><circle class="lg-dot" cx="78.6" cy="24.0" r="2.2"/><circle class="lg-dot" cx="61.5" cy="62.3" r="2.2"/><circle class="lg-dot" cx="58.4" cy="69.2" r="2.2"/><circle class="lg-dot" cx="55.4" cy="76.0" r="2.2"/><circle class="lg-dot" cx="72.5" cy="62.3" r="2.2"/><circle class="lg-dot" cx="75.6" cy="69.2" r="2.2"/><circle class="lg-dot" cx="78.6" cy="76.0" r="2.2"/><circle cx="50" cy="12" r="7.5"/><circle cx="84" cy="12" r="7.5"/><circle cx="14" cy="50" r="9"/><circle cx="67" cy="50" r="7.5"/><circle cx="50" cy="88" r="7.5"/><circle cx="84" cy="88" r="7.5"/></svg>
+        <h1>Exil<span>.</span></h1>
+      </div>
+      <p class="s0-sub">Um Lisp com tipos estáticos que aponta erros antes de o código chegar à BEAM</p>
+      <p class="s0-foot">Alexandre Candido · Giovanna Silva · João Pedro Barreto · Leonardo Moreira<br>Compiladores · CIn / UFPE</p>
+      <p class="src">Base bibliográfica: Pierce, <em>TAPL</em>, 2002 · Cooper e Torczon, <em>Engineering a Compiler</em>, 2ª ed., 2011</p>
+    </section>
+
+    <!-- ===================================================================
+         1. ABERTURA & VISÃO GERAL
+         =================================================================== -->
+    <section class="slide dark" id="s1" data-theme="dark" data-notes="Acompanhar o programa em quatro passos. O tipo descreve os dados possíveis, a macro cond cria sintaxe nova, o switch obriga a tratar todos os casos e o resultado vem da execução real na BEAM.">
+      <div class="s1-left">
+        <div>
+          <div class="lockup">
+            <svg class="logo" viewBox="0 0 98 100" aria-hidden="true"><path class="lg-edge" d="M50 12L84 12"/><path class="lg-edge" d="M50 12Q16 14 14 50"/><path class="lg-edge" d="M14 50L67 50"/><path class="lg-edge" d="M14 50Q16 86 50 88"/><path class="lg-edge" d="M50 88L84 88"/><circle class="lg-dot" cx="61.5" cy="37.7" r="2.2"/><circle class="lg-dot" cx="58.4" cy="30.8" r="2.2"/><circle class="lg-dot" cx="55.4" cy="24.0" r="2.2"/><circle class="lg-dot" cx="72.5" cy="37.7" r="2.2"/><circle class="lg-dot" cx="75.6" cy="30.8" r="2.2"/><circle class="lg-dot" cx="78.6" cy="24.0" r="2.2"/><circle class="lg-dot" cx="61.5" cy="62.3" r="2.2"/><circle class="lg-dot" cx="58.4" cy="69.2" r="2.2"/><circle class="lg-dot" cx="55.4" cy="76.0" r="2.2"/><circle class="lg-dot" cx="72.5" cy="62.3" r="2.2"/><circle class="lg-dot" cx="75.6" cy="69.2" r="2.2"/><circle class="lg-dot" cx="78.6" cy="76.0" r="2.2"/><circle cx="50" cy="12" r="7.5"/><circle cx="84" cy="12" r="7.5"/><circle cx="14" cy="50" r="9"/><circle cx="67" cy="50" r="7.5"/><circle cx="50" cy="88" r="7.5"/><circle cx="84" cy="88" r="7.5"/></svg>
+            <h1>Exil<span>.</span></h1>
+          </div>
+          <p class="s1-sub">Um programa, quatro ideias: tipos união, macros, casos exaustivos e execução na BEAM.</p>
+        </div>
+
+        <div class="s1-caption-wrap">
+          <div class="s1-caption" id="s1-caption"></div>
+          <div class="s1-note" id="s1-note"></div>
+        </div>
+      </div>
+
+      <div class="s1-code" aria-label="Programa Exil crescente">
+        <div class="s1-block" data-step="0"><span class="tok-par">(</span><span class="tok-kw">def-type</span> <span class="tok-ty">Reading</span>
+  <span class="tok-par">(</span><span class="tok-ty">U</span> <span class="tok-par">[</span><span class="tok-at">:temp</span> <span class="tok-ty">Int</span><span class="tok-par">]</span>
+     <span class="tok-par">[</span><span class="tok-at">:error</span> <span class="tok-ty">Str</span><span class="tok-par">]))</span></div>
+
+        <div class="s1-block" data-step="1"><span class="tok-par">(</span><span class="tok-kw">def-macro</span> <span class="tok-fn">cond</span> <span class="tok-par">[</span>test then | more<span class="tok-par">]</span>
+  <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-fn">==</span> test <span class="tok-at">:else</span><span class="tok-par">)</span>
+    then
+    <span class="tok-par">(</span><span class="tok-kw">quote</span> <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-kw">unquote</span> test<span class="tok-par">)</span> <span class="tok-par">(</span><span class="tok-kw">unquote</span> then<span class="tok-par">)</span>
+             <span class="tok-par">(</span><span class="tok-fn">cond</span> <span class="tok-par">(</span><span class="tok-kw">unquote-splicing</span> more<span class="tok-par">))))))</span></div>
+
+        <div class="s1-block" data-step="2"><span class="tok-par">(</span><span class="tok-kw">spec</span> <span class="tok-fn">describe</span> <span class="tok-par">(</span><span class="tok-ty">-&gt;</span> <span class="tok-par">[</span><span class="tok-ty">Reading</span><span class="tok-par">]</span> <span class="tok-ty">Str</span><span class="tok-par">))</span>
+<span class="tok-par">(</span><span class="tok-kw">defn</span> <span class="tok-fn">describe</span> <span class="tok-par">[</span>reading<span class="tok-par">]</span>
+  <span class="tok-par">(</span><span class="tok-kw">switch</span> reading
+    <span class="tok-par">(</span><span class="tok-kw">case</span> <span class="tok-par">[[</span><span class="tok-at">:temp</span> <span class="tok-ty">Int</span><span class="tok-par">]</span> <span class="tok-par">[</span>_ t<span class="tok-par">]]</span>
+      <span class="tok-par">(</span><span class="tok-fn">cond</span> <span class="tok-par">(</span><span class="tok-fn">&lt;</span> t <span class="tok-num">15</span><span class="tok-par">)</span> <span class="tok-str">"frio"</span>
+            <span class="tok-par">(</span><span class="tok-fn">&lt;</span> t <span class="tok-num">28</span><span class="tok-par">)</span> <span class="tok-str">"agradável"</span>
+            <span class="tok-at">:else</span>    <span class="tok-str">"quente"</span><span class="tok-par">))</span>
+    <span class="tok-par">(</span><span class="tok-kw">case</span> <span class="tok-par">[[</span><span class="tok-at">:error</span> <span class="tok-ty">Str</span><span class="tok-par">]</span> <span class="tok-par">[</span>_ msg<span class="tok-par">]]</span>
+      msg<span class="tok-par">)))</span></div>
+
+        <div class="s1-block" data-step="3"><span class="tok-par">[(</span><span class="tok-fn">describe</span> <span class="tok-par">[</span><span class="tok-at">:temp</span> <span class="tok-num">31</span><span class="tok-par">])</span> <span class="tok-par">(</span><span class="tok-fn">describe</span> <span class="tok-par">[</span><span class="tok-at">:temp</span> <span class="tok-num">20</span><span class="tok-par">])</span>
+ <span class="tok-par">(</span><span class="tok-fn">describe</span> <span class="tok-par">[</span><span class="tok-at">:error</span> <span class="tok-str">"sem sinal"</span><span class="tok-par">])]</span>
+<div class="s1-out">=&gt; {"quente", "agradável", "sem sinal"}</div></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         CONTEXTUALIZAÇÃO: LISP
+         =================================================================== -->
+    <section class="slide light hist" id="slisp" data-theme="light" data-notes="O ponto para o Exil: como código é uma estrutura de dados, estender a linguagem é escrever funções que transformam essa estrutura. McCarthy conta que precisava de uma linguagem de listas para IA; Steve Russell percebeu que eval servia como interpretador e o codificou para o IBM 704.">
+      <h2>Lisp: o programa é um dado</h2>
+      <div class="hist-grid">
+        <div class="hist-text">
+          <div class="hist-fact">
+            <h3>MIT, 1958</h3>
+            <p><strong>John McCarthy</strong> precisa manipular <strong>símbolos</strong>, não só números, para pesquisa em <strong>IA</strong>.</p>
+          </div>
+          <div class="hist-fact">
+            <h3>Expressões S</h3>
+            <div class="sx-row">
+              <p>Código e dados têm a mesma forma: um programa pode <strong>construir outro</strong>.<br><code>(+ 1 (* 2 3))</code></p>
+              <svg class="sx-tree" viewBox="0 0 150 112" role="img" aria-label="Árvore de (+ 1 (* 2 3))"><path d="M55 18L20 52M55 18V52M55 18L100 52M100 60L65 94M100 60V94M100 60L135 94"/><circle cx="55" cy="15" r="12"/><text x="55" y="20">()</text><circle cx="20" cy="55" r="12"/><text x="20" y="60">+</text><circle cx="55" cy="55" r="12"/><text x="55" y="60">1</text><circle cx="100" cy="55" r="12"/><text x="100" y="60">()</text><circle cx="65" cy="97" r="12"/><text x="65" y="102">*</text><circle cx="100" cy="97" r="12"/><text x="100" y="102">2</text><circle cx="135" cy="97" r="12"/><text x="135" y="102">3</text></svg>
+            </div>
+          </div>
+          <div class="hist-fact">
+            <h3>O que ficou</h3>
+            <p>A <strong>coleta de lixo</strong> e o <code>eval</code> como interpretador. A notação <strong>λ</strong> segue em Scheme, Clojure e no <code>fn</code> do Exil.</p>
+          </div>
+        </div>
+        <div class="hist-figs">
+          <figure><img src="img/mccarthy.jpg" alt="John McCarthy em 2006"><figcaption>John McCarthy, 2006. <a href="https://commons.wikimedia.org/wiki/File:John_McCarthy_(computer_scientist)_Stanford_2006_(272020300).jpg" target="_blank" rel="noopener">Foto: null0, CC BY 2.0</a></figcaption></figure>
+          <figure><img src="img/ibm704.jpg" alt="Computador IBM 704 em operação em 1959"><figcaption>IBM 704, 1959. <a href="https://commons.wikimedia.org/wiki/File:Human_computer_with_IBM_704_in_1959.jpg" target="_blank" rel="noopener">Foto: NASA, domínio público</a></figcaption></figure>
+        </div>
+      </div>
+      <p class="hist-refs">McCarthy, <a href="https://www-formal.stanford.edu/jmc/recursive.html" target="_blank" rel="noopener">Recursive Functions of Symbolic Expressions</a>, CACM, 1960 · McCarthy, <a href="https://www-formal.stanford.edu/jmc/history/lisp/lisp.html" target="_blank" rel="noopener">History of Lisp</a>, 1978 · Pierce, <em>TAPL</em>, p. 51 (Lisp e o cálculo λ)</p>
+    </section>
+
+    <!-- ===================================================================
+         CONTEXTUALIZAÇÃO: BEAM
+         =================================================================== -->
+    <section class="slide light hist" id="sbeam" data-theme="light" data-notes="Segundo o BEAM Book, chamadas totalmente qualificadas vão sempre para a versão atual; chamadas locais continuam na versão de quem chamou. Ao carregar uma terceira versão, a antiga é removida junto com os processos que ainda a executam. A BEAM foi iniciada por Bogumil Hausman na Ericsson, no começo dos anos 1990.">
+      <div class="hist-title"><h2>BEAM: trocar o código sem desligar</h2><img src="img/erlang-logo.png" alt="Logo do Erlang"></div>
+      <div class="hist-grid">
+        <div class="hist-text">
+          <div class="hist-fact">
+            <h3>Ericsson, 1986</h3>
+            <p><strong>Armstrong, Virding e Williams</strong> criam o Erlang para telefonia, onde <strong>parar não é opção</strong>. A BEAM é a máquina virtual que o executa.</p>
+          </div>
+          <div class="hist-fact">
+            <h3>Hot code reload</h3>
+            <p>Duas versões de um módulo convivem. Chamadas <strong>qualificadas</strong> vão para a nova; as <strong>locais</strong> seguem na antiga.</p>
+          </div>
+          <div class="hist-fact">
+            <h3>O que o Exil herda</h3>
+            <p>Compilando para a BEAM, o Exil gera <strong>módulos nativos</strong> que a própria máquina virtual carrega em execução.</p>
+          </div>
+        </div>
+        <div class="hist-figs">
+          <figure><img src="img/erlang-authors.jpg" alt="Robert Virding e Joe Armstrong em 2013"><figcaption>Virding e Armstrong, 2013. <a href="https://commons.wikimedia.org/wiki/File:Robert_Virding_and_Joe_Armstrong,_2013.jpg" target="_blank" rel="noopener">Foto: Robert Scoble's Building 43, CC BY 3.0</a></figcaption></figure>
+          <figure><img src="img/axe.jpg" alt="Central telefônica Ericsson AXE"><figcaption>Central telefônica Ericsson AXE. <a href="https://commons.wikimedia.org/wiki/File:Ericsson_AXE_Phone_Exchange.jpg" target="_blank" rel="noopener">Foto: Televerket, CC0</a></figcaption></figure>
+        </div>
+      </div>
+      <p class="hist-refs"><a href="https://doi.org/10.1145/1238844.1238850" target="_blank" rel="noopener">Armstrong, A History of Erlang, HOPL III, 2007</a> · Stenman, <em>The BEAM Book</em>, <a href="https://blog.stenmans.org/theBeamBook/#_code_loading" target="_blank" rel="noopener">§8.3</a>–<a href="https://blog.stenmans.org/theBeamBook/#_hot_code_loading" target="_blank" rel="noopener">8.4</a> · <a href="https://www.erlang.org/doc/system/code_loading.html" target="_blank" rel="noopener">Erlang: Compilation and Code Loading</a> · <a href="https://www.erlang.org/blog/beam-compiler-history/" target="_blank" rel="noopener">A Brief History of the BEAM Compiler</a></p>
+    </section>
+
+    <!-- ===================================================================
+         SINTAXE
+         =================================================================== -->
+    <section class="slide dark" id="ssyn" data-theme="dark" data-notes="A regularidade tem um preço visual, os parênteses, e um ganho: o parser é pequeno e macros enxergam qualquer construção do mesmo jeito.">
+      <div>
+        <h2>Uma única forma: a expressão</h2>
+        <p class="syn-lead">Não há comandos: tudo é um valor ou uma aplicação, e tudo devolve resultado.</p>
+      </div>
+      <div class="syn-rows">
+        <div class="syn-row">
+          <div><h3>Valores</h3><p>São os blocos básicos. Para <strong>tupla</strong> e <strong>mapa</strong>, ausentes no LISP original, adotamos a notação do Clojure.</p></div>
+          <div class="code-plain"><span class="tok-num">42</span>  <span class="tok-num">3.14</span>  <span class="tok-str">"oi"</span>  <span class="tok-at">:ok</span>
+<span class="tok-par">[</span><span class="tok-num">1</span> <span class="tok-at">:ok</span><span class="tok-par">]</span>          <span class="tok-cm">;; tupla</span>
+<span class="tok-par">{</span><span class="tok-at">:x</span> <span class="tok-num">1</span> <span class="tok-at">:y</span> <span class="tok-num">2</span><span class="tok-par">}</span>      <span class="tok-cm">;; mapa</span></div>
+        </div>
+        <div class="syn-row">
+          <div><h3>Aplicação</h3><p>Operador primeiro, argumentos depois. Como cada argumento é uma expressão, elas se encaixam.</p></div>
+          <div class="code-plain"><span class="tok-par">(</span><span class="tok-fn">+</span> <span class="tok-num">1</span> <span class="tok-num">2</span><span class="tok-par">)</span>          <span class="tok-cm">;; =&gt; 3</span>
+<span class="tok-par">(</span><span class="tok-fn">*</span> <span class="tok-num">3</span> <span class="tok-par">(</span><span class="tok-fn">+</span> <span class="tok-num">1</span> <span class="tok-num">1</span><span class="tok-par">))</span>    <span class="tok-cm">;; =&gt; 6</span></div>
+        </div>
+      </div>
+      <p class="src"><span class="src-tag">Sintaxe</span>McCarthy, CACM, 1960 (expressões S) · <a href="https://clojure.org/reference/reader" target="_blank" rel="noopener">Clojure: The Reader</a></p>
+    </section>
+
+    <!-- ===================================================================
+         TUDO É EXPRESSÃO
+         =================================================================== -->
+    <section class="slide dark" id="sexpr" data-theme="dark" data-notes="Pierce (§3.2) define o conjunto de termos como um conjunto de árvores, não de strings: os parênteses só mostram a estrutura. No Exil isso é literal, pois a macro recebe exatamente essa árvore.">
+      <div>
+        <h2>Os parênteses desenham a árvore</h2>
+        <p class="syn-lead"><code>( )</code> vira nó de lista e <code>[ ]</code> nó de tupla. É essa árvore que macros e verificador recebem.</p>
+      </div>
+      <div class="ex-grid">
+        <div class="ex-panels">
+          <div class="ex-panel" data-step="0">
+            <h3>def e fn</h3><p>Não são comandos especiais na forma: <code>fn</code> devolve uma função, <code>def</code> lhe dá nome.</p>
+            <div class="code-plain"><span class="tok-par">(</span><span class="tok-kw">def</span> <span class="tok-fn">twice</span> <span class="tok-par">(</span><span class="tok-kw">fn</span> <span class="tok-par">[</span>n<span class="tok-par">]</span> <span class="tok-par">(</span><span class="tok-fn">*</span> n <span class="tok-num">2</span><span class="tok-par">)))</span>
+<span class="tok-par">(</span><span class="tok-fn">twice</span> <span class="tok-num">21</span><span class="tok-par">)</span>   <span class="tok-cm">;; =&gt; 42</span></div>
+          </div>
+          <div class="ex-panel" data-step="1">
+            <h3>Até o <code>|</code> é só um nó</h3><p>O parser não o trata à parte: quem recebe a árvore decide que ele captura o resto dos argumentos.</p>
+            <div class="code-plain"><span class="tok-par">(</span><span class="tok-kw">quote</span> <span class="tok-par">[</span>name params | body<span class="tok-par">])</span>
+<span class="tok-cm">;; tupla com 4 identificadores</span></div>
+          </div>
+        </div>
+        <svg class="tree" id="ex-tree" role="img" aria-label="Árvore da expressão"></svg>
+      </div>
+      <p class="src"><span class="src-tag">Sintaxe</span>Pierce, <em>TAPL</em>, §3.2, p. 26 (termos são árvores) · Cooper e Torczon, <em>Engineering a Compiler</em>, 2ª ed., §5.2 (IRs em grafo)</p>
+    </section>
+
+    <!-- ===================================================================
+         MACROS
+         =================================================================== -->
+    <section class="slide light" id="smacro" data-theme="light" data-notes="defn vem do Prelude: recebe nome, parâmetros e o resto do corpo, capturado pela barra vertical, e devolve um def com fn. quote monta o molde, unquote insere uma árvore e unquote-splicing espalha as expressões do corpo. Erros em código expandido são relatados com o nome da macro.">
+      <div>
+        <h2>Macros reescrevem a árvore antes da checagem</h2>
+        <p class="syn-lead" id="mac-caption"></p>
+      </div>
+      <div class="mac-flow">
+        <div class="mac-box" id="mac-call"><span class="mac-lbl">chamada</span><div class="code-plain"><span class="tok-par">(</span><span class="tok-kw">defn</span> <span class="mp mp1" data-part="1">twice</span> <span class="mp mp2" data-part="2"><span class="tok-par">[</span>n<span class="tok-par">]</span></span> <span class="mp mp3" data-part="3"><span class="tok-par">(</span><span class="tok-fn">*</span> n <span class="tok-num">2</span><span class="tok-par">)</span></span><span class="tok-par">)</span></div></div>
+        <div class="mac-arrow" id="mac-a1">↓</div>
+        <div class="mac-box" id="mac-def"><span class="mac-lbl">macro</span><div class="code-plain"><span class="tok-par">(</span><span class="tok-kw">def-macro</span> <span class="tok-kw">defn</span> <span class="tok-par">[</span><span class="mp mp1" data-part="1">name</span> <span class="mp mp2" data-part="2">params</span> <span class="mp mp3" data-part="3">| body</span><span class="tok-par">]</span>
+  <span class="tok-par">(</span><span class="tok-kw">quote</span> <span class="tok-par">(</span><span class="tok-kw">def</span> <span class="mp mp1" data-part="1"><span class="tok-par">(</span><span class="tok-kw">unquote</span> name<span class="tok-par">)</span></span>
+           <span class="tok-par">(</span><span class="tok-kw">fn</span> <span class="mp mp2" data-part="2"><span class="tok-par">(</span><span class="tok-kw">unquote</span> params<span class="tok-par">)</span></span> <span class="mp mp3" data-part="3"><span class="tok-par">(</span><span class="tok-kw">unquote-splicing</span> body<span class="tok-par">)</span></span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></div><svg class="mac-gears" viewBox="0 0 110 90" aria-hidden="true"><g class="gear g1"><circle cx="40" cy="40" r="27" stroke-width="8" stroke-dasharray="7.711 7.711"/><circle cx="40" cy="40" r="20" stroke-width="7"/></g><g class="gear g2"><circle cx="83" cy="63" r="17" stroke-width="8" stroke-dasharray="7.630 7.630"/><circle cx="83" cy="63" r="10" stroke-width="7"/></g></svg></div>
+        <div class="mac-arrow" id="mac-a2">↓</div>
+        <div class="mac-box" id="mac-exp"><span class="mac-lbl">código expandido</span><div class="code-plain"><span class="tok-par">(</span><span class="tok-kw">def</span> <span class="mp mp1" data-part="1">twice</span> <span class="tok-par">(</span><span class="tok-kw">fn</span> <span class="mp mp2" data-part="2"><span class="tok-par">[</span>n<span class="tok-par">]</span></span> <span class="mp mp3" data-part="3"><span class="tok-par">(</span><span class="tok-fn">*</span> n <span class="tok-num">2</span><span class="tok-par">)</span></span><span class="tok-par">)</span><span class="tok-par">)</span></div></div>
+      </div>
+      <p class="mac-note"><strong>Nada escapa:</strong> o corpo da macro é <strong>checado antes de executar</strong>, e o código que ela produz passa pelo <strong>mesmo verificador</strong> que o seu.</p>
+      <p class="src"><span class="src-tag">Macros</span>Cooper e Torczon, <em>Engineering a Compiler</em>, 2ª ed., §5.2 (árvores sintáticas) · <code>lib/midfield/macros/README.md</code></p>
+    </section>
+
+    <section class="slide dark" id="stipos" data-theme="dark" data-notes="Pierce (§1.1) define sistema de tipos como um método sintático tratável para provar a ausência de certos comportamentos. Nesta parte: tipos como conjuntos, regras formais, estreitamento, sobrecarga, genéricos e recursão.">
+      <h1>Sistema de Tipos</h1>
+      <p class="s0-sub">Conjuntos, subtipagem e as regras que o verificador aplica</p>
+      <p class="src"><span class="src-tag">Tipos</span>Pierce, <em>TAPL</em>, §1.1, p. 1 e cap. 15</p>
+    </section>
+
+    <!-- ===================================================================
+         4. TIPOS COMO CONJUNTOS
+         =================================================================== -->
+    <section class="slide light" id="s4" data-theme="light" data-notes="Pierce (§15.2) lê S <: T como: os elementos de S são um subconjunto dos de T. Castagna, Duboc e Valim usam a mesma leitura para o Elixir: união, interseção e negação com o significado de conjuntos. No Exil, a subtração aparece no estreitamento. T-Union, T-Inter e T-Diff: ter um tipo é pertencer ao conjunto; T-Diff vale no ramo em que o teste falhou, e com x Unknown o verificador mantém Unknown; segue a leitura conjuntística de Frisch, Castagna e Benzaken.">
+      <div class="s4-top">
+        <h2>Um tipo é um conjunto de valores</h2>
+        <p class="subtitle">Operações de conjuntos explicam subtipagem, sobrecarga e estreitamento.</p>
+      </div>
+
+      <div class="s4-trio">
+        <!-- Union -->
+        <div class="s4-col" id="s4-c0">
+          <svg viewBox="0 0 260 180" aria-label="União de conjuntos Int e Str">
+            <circle cx="96"  cy="90" r="62" fill="rgba(75, 39, 95, 0.22)" stroke="#4B275F" stroke-width="2.2" />
+            <circle cx="164" cy="90" r="62" fill="rgba(179, 157, 219, 0.34)" stroke="#4B275F" stroke-width="2.2" />
+            <text x="76"  y="95" text-anchor="middle" font-family="'Roboto Mono', monospace" font-size="17" font-weight="700" fill="#141118">Int</text>
+            <text x="184" y="95" text-anchor="middle" font-family="'Roboto Mono', monospace" font-size="17" font-weight="700" fill="#141118">Str</text>
+          </svg>
+          <div class="s4-expr">(U Int Str)</div>
+          <p class="s4-desc"><strong>União:</strong> aceita um ou outro, sem construtor para embrulhar o valor.</p>
+          <div class="rule"><div class="rule-name">T-Union</div><div class="rule-swap"><div class="rule-frac gen"><div class="rule-prem"><span>Γ ⊢ t : Sᵢ</span></div><div class="rule-concl">Γ ⊢ t : S₁ ∨ S₂</div></div><div class="rule-frac app"><div class="rule-prem"><span>Γ ⊢ 41 : Int</span></div><div class="rule-concl">Γ ⊢ 41 : Int ∨ Str</div></div></div></div>
+        </div>
+
+        <!-- Intersection -->
+        <div class="s4-col" id="s4-c1">
+          <svg viewBox="0 0 260 180" aria-label="Interseção de conjuntos de funções">
+            <defs>
+              <clipPath id="clip-left"><circle cx="96" cy="90" r="62" /></clipPath>
+            </defs>
+            <circle cx="96"  cy="90" r="62" fill="none" stroke="#6E4A7E" stroke-width="2" stroke-dasharray="4 4" />
+            <circle cx="164" cy="90" r="62" fill="none" stroke="#6E4A7E" stroke-width="2" stroke-dasharray="4 4" />
+            <circle cx="164" cy="90" r="62" clip-path="url(#clip-left)" fill="#4B275F" opacity="0.86" />
+            <text x="68"  y="94" text-anchor="middle" font-family="'Roboto Mono', monospace" font-size="11.5" font-weight="600" fill="#524A5E">Int→Int</text>
+            <text x="192" y="94" text-anchor="middle" font-family="'Roboto Mono', monospace" font-size="11.5" font-weight="600" fill="#524A5E">Str→Str</text>
+            <text x="130" y="96" text-anchor="middle" font-family="'Roboto Mono', monospace" font-size="18" font-weight="700" fill="#FFFFFF">&amp;</text>
+          </svg>
+          <div class="s4-expr">(&amp; (-&gt; [Int] Int) (-&gt; [Str] Str))</div>
+          <p class="s4-desc"><strong>Interseção:</strong> a mesma função cumpre os dois contratos.</p>
+          <div class="rule"><div class="rule-name">T-Inter</div><div class="rule-swap"><div class="rule-frac gen"><div class="rule-prem"><span>Γ ⊢ t : S</span><span>Γ ⊢ t : T</span></div><div class="rule-concl">Γ ⊢ t : S ∧ T</div></div><div class="rule-frac app"><div class="rule-prem"><span>f : Int→Int</span><span>f : Str→Str</span></div><div class="rule-concl">f : (Int→Int) ∧ (Str→Str)</div></div></div></div>
+        </div>
+
+        <!-- Subtraction -->
+        <div class="s4-col" id="s4-c2">
+          <svg viewBox="0 0 260 180" aria-label="Subtração de conjuntos no estreitamento">
+            <circle cx="96"  cy="90" r="56" fill="none" stroke="#C44958" stroke-width="2" stroke-dasharray="5 4" />
+            <line x1="60" y1="126" x2="132" y2="54" stroke="#C44958" stroke-width="2" />
+            <circle cx="176" cy="90" r="56" fill="#4B275F" />
+            <text x="96"  y="95" text-anchor="middle" font-family="'Roboto Mono', monospace" font-size="16" fill="#7A1C28">Int</text>
+            <text x="176" y="95" text-anchor="middle" font-family="'Roboto Mono', monospace" font-size="18" font-weight="700" fill="#FFFFFF">Str</text>
+          </svg>
+          <div class="s4-expr">(U Int Str) \ Int  =  Str</div>
+          <p class="s4-desc"><strong>Subtração:</strong> se o teste de <code>Int</code> falhou, resta <code>Str</code>.</p>
+          <div class="rule"><div class="rule-name">T-Diff</div><div class="rule-swap"><div class="rule-frac gen"><div class="rule-prem"><span>x : S</span><span>(is? x P) falhou</span></div><div class="rule-concl">x : S ∖ P</div></div><div class="rule-frac app"><div class="rule-prem"><span>v : Int∨Str</span><span>(is? v Int) falhou</span></div><div class="rule-concl">v : (Int∨Str) ∖ Int</div></div></div></div>
+        </div>
+      </div>
+      <p class="src"><span class="src-tag">Tipos</span>Pierce, <em>TAPL</em>, §15.2, p. 182 (subtipo como subconjunto) e §15.7, p. 206–207 (união e interseção) · <a href="https://doi.org/10.1145/1391289.1391293" target="_blank" rel="noopener">Frisch, Castagna e Benzaken, Semantic Subtyping, JACM, 2008</a> · Castagna, Duboc e Valim, <a href="https://arxiv.org/abs/2306.06391" target="_blank" rel="noopener">Design Principles of the Elixir Type System</a>, p. 4:5</p>
+    </section>
+
+    <!-- ===================================================================
+         3. RETICULADO DE TIPOS
+         =================================================================== -->
+    <section class="slide dark" id="s3" data-theme="dark" data-notes="Unknown não é um tipo dinâmico permissivo. Ele se comporta como o term() do Elixir, o topo. Castagna, Duboc e Valim distinguem term() de dynamic(): o segundo relaxa a checagem, o primeiro não.">
+      <div class="s3-info">
+        <h2>De tudo a nada: Unknown e Never</h2>
+        <div class="s3-step-text" id="s3-text"></div>
+        <div class="s3-mini-code" id="s3-code"></div>
+      </div>
+
+      <svg class="s3-svg" viewBox="0 0 600 460" aria-label="Reticulado de tipos com Unknown no topo e Never no fundo">
+        <!-- Edges -->
+        <line class="lat-edge" id="le-u-num"  x1="300" y1="62"  x2="130" y2="165" />
+        <line class="lat-edge" id="le-u-str"  x1="300" y1="62"  x2="265" y2="235" />
+        <line class="lat-edge" id="le-u-atom" x1="300" y1="62"  x2="380" y2="235" />
+        <line class="lat-edge" id="le-u-fn"   x1="300" y1="62"  x2="505" y2="235" />
+
+        <line class="lat-edge" id="le-num-i"  x1="130" y1="195" x2="72"  y2="275" />
+        <line class="lat-edge" id="le-num-f"  x1="130" y1="195" x2="188" y2="275" />
+
+        <line class="lat-edge" id="le-i-n"    x1="72"  y1="315" x2="300" y2="404" />
+        <line class="lat-edge" id="le-f-n"    x1="188" y1="315" x2="300" y2="404" />
+        <line class="lat-edge" id="le-s-n"    x1="265" y1="275" x2="300" y2="404" />
+        <line class="lat-edge" id="le-a-n"    x1="380" y1="275" x2="300" y2="404" />
+        <line class="lat-edge" id="le-fn-n"   x1="505" y1="275" x2="300" y2="404" />
+
+        <!-- Top: Unknown -->
+        <g class="lat-node" id="ln-unk">
+          <rect x="234" y="24" width="132" height="38" rx="19" fill="#4B275F" stroke="#B39DDB" stroke-width="2.2" />
+          <text x="300" y="48" text-anchor="middle" fill="#FFFFFF" font-family="'Roboto Mono', monospace" font-size="16" font-weight="700">Unknown</text>
+          <text x="382" y="47" fill="#B8B0C6" font-family="'Noto Sans', sans-serif" font-size="13">topo (⊤)</text>
+        </g>
+
+        <!-- Union: Num -->
+        <g class="lat-node" id="ln-num">
+          <rect x="64" y="160" width="132" height="36" rx="18" fill="#141118" stroke="#F2D06B" stroke-width="2" />
+          <text x="130" y="183" text-anchor="middle" fill="#F2D06B" font-family="'Roboto Mono', monospace" font-size="14" font-weight="700">(U Int Float)</text>
+        </g>
+
+        <!-- Primitives -->
+        <g class="lat-node" id="ln-int">
+          <circle cx="72" cy="295" r="26" fill="#141118" stroke="#B39DDB" stroke-width="2" />
+          <text x="72" y="300" text-anchor="middle" fill="#FFFFFF" font-family="'Roboto Mono', monospace" font-size="14" font-weight="700">Int</text>
+        </g>
+        <g class="lat-node" id="ln-flt">
+          <circle cx="188" cy="295" r="28" fill="#141118" stroke="#B39DDB" stroke-width="2" />
+          <text x="188" y="300" text-anchor="middle" fill="#FFFFFF" font-family="'Roboto Mono', monospace" font-size="14" font-weight="700">Float</text>
+        </g>
+        <g class="lat-node" id="ln-str">
+          <circle cx="265" cy="255" r="26" fill="#141118" stroke="#B39DDB" stroke-width="2" />
+          <text x="265" y="260" text-anchor="middle" fill="#FFFFFF" font-family="'Roboto Mono', monospace" font-size="14" font-weight="700">Str</text>
+        </g>
+        <g class="lat-node" id="ln-atom">
+          <circle cx="380" cy="255" r="28" fill="#141118" stroke="#F48F9B" stroke-width="2" />
+          <text x="380" y="260" text-anchor="middle" fill="#FFD6DB" font-family="'Roboto Mono', monospace" font-size="13.5" font-weight="700">:atom</text>
+        </g>
+        <g class="lat-node" id="ln-fn">
+          <circle cx="505" cy="255" r="28" fill="#141118" stroke="#B39DDB" stroke-width="2" />
+          <text x="505" y="260" text-anchor="middle" fill="#FFFFFF" font-family="'Roboto Mono', monospace" font-size="13.5" font-weight="700">-&gt;</text>
+        </g>
+
+        <!-- Bottom: Never -->
+        <g class="lat-node" id="ln-nev">
+          <rect x="244" y="404" width="112" height="38" rx="19" fill="#141118" stroke="#F48F9B" stroke-width="2.2" />
+          <text x="300" y="428" text-anchor="middle" fill="#FFD6DB" font-family="'Roboto Mono', monospace" font-size="16" font-weight="700">Never</text>
+          <text x="372" y="427" fill="#B8B0C6" font-family="'Noto Sans', sans-serif" font-size="13">fundo (⊥ / ∅)</text>
+        </g>
+      </svg>
+      <p class="src"><span class="src-tag">Tipos</span>Pierce, <em>TAPL</em>, §15.2, p. 182 e §15.4, p. 191 (Top e Bot; Bot é vazio) · Castagna, Duboc e Valim, <a href="https://arxiv.org/abs/2306.06391" target="_blank" rel="noopener">Design Principles of the Elixir Type System</a>, p. 4:17</p>
+    </section>
+
+    <!-- ===================================================================
+         5. ESTREITAMENTO + EXAUSTIVIDADE (switch com nova sintaxe)
+         =================================================================== -->
+    <section class="slide light" id="s5" data-theme="light" data-notes="switch é uma macro: cada ramo recorta uma fatia da união e a ascrição gerada exige que o resto seja Never. Castagna, Duboc e Valim descrevem as mesmas análises para o Elixir: exaustividade, com o tipo exato que ficou sem tratamento, redundância e estreitamento por testes. T-Switch é derivada da macro, que gera uma cadeia de ifs e exige que S caiba na união dos padrões. Leitura de T-Narrow: se, sabendo que x é S e também P, o ramo a tem tipo T1, e, sabendo que x é S menos P, o ramo b tem tipo T2, então o if que testa x tem tipo T1 ou T2. Leitura de T-Switch: se os padrões P1 e P2 cobrem todo o S, o primeiro corpo tem tipo T1 com x em S e P1, e o segundo tem tipo T2 com y no que sobrou, S menos P1, então o switch tem tipo T1 ou T2. Símbolos: ∧ é interseção, ∖ é subtração, ∨ é união, &lt;: é subtipo. Um ramo inalcançável contribui com Never. Com mais casos, cada um recebe o que sobrou dos anteriores.">
+      <div class="s5-left">
+        <div>
+          <h2>Cada caso subtrai um tipo até não sobrar nada</h2>
+          <p class="subtitle" id="s5-caption" style="margin-top: 0.7vh;"></p>
+        </div>
+
+        <div class="s5-code" aria-label="Função to-int com switch">
+          <div class="s5-line" data-l="head"><span class="tok-par">(</span><span class="tok-kw">def-type</span> <span class="tok-ty">Value</span> <span class="tok-par">(</span><span class="tok-ty">U</span> <span class="tok-ty">Int</span> <span class="tok-ty">Str</span> <span class="tok-at">:none</span><span class="tok-par">))</span></div>
+          <div class="s5-line" data-l="head"><span class="tok-par">(</span><span class="tok-kw">spec</span> to-int <span class="tok-par">(</span><span class="tok-ty">-&gt;</span> <span class="tok-par">[</span><span class="tok-ty">Value</span><span class="tok-par">]</span> <span class="tok-ty">Int</span><span class="tok-par">))</span></div>
+          <div class="s5-line" data-l="head"><span class="tok-par">(</span><span class="tok-kw">def</span> to-int</div>
+          <div class="s5-line" data-l="head">  <span class="tok-par">(</span><span class="tok-kw">fn</span> <span class="tok-par">[</span>v<span class="tok-par">]</span></div>
+          <div class="s5-line" data-l="sw">    <span class="tok-par">(</span><span class="tok-kw">switch</span> v</div>
+          <div class="s5-line" data-l="c1">      <span class="tok-par">(</span><span class="tok-kw">case</span> <span class="tok-par">[</span><span class="tok-ty">Int</span>   n<span class="tok-par">]</span> <span class="tok-par">(</span>+ n <span class="tok-num">1</span><span class="tok-par">))</span></div>
+          <div class="s5-line" data-l="c2">      <span class="tok-par">(</span><span class="tok-kw">case</span> <span class="tok-par">[</span><span class="tok-ty">Str</span>   s<span class="tok-par">]</span> <span class="tok-num">1</span><span class="tok-par">)</span></div>
+          <div class="s5-line" data-l="c3">      <span class="tok-par">(</span><span class="tok-kw">case</span> <span class="tok-par">[</span><span class="tok-at">:none</span> _<span class="tok-par">]</span> <span class="tok-num">0</span><span class="tok-par">))))</span></div>
+        </div>
+
+        <div class="s5-feedback" id="s5-feedback"></div>
+      </div>
+
+      <div class="s5-visual">
+        <svg class="s5-svg" viewBox="0 0 440 370" aria-label="Região do tipo Value recortada a cada caso">
+          <text x="16" y="22" font-family="'Noto Sans', sans-serif" font-size="13.5" fill="#524A5E">Tipo restante em v</text>
+          <text x="16" y="52" font-family="'Roboto Mono', monospace" font-size="17" font-weight="700" id="s5-remain-txt" fill="#4B275F">(U Int Str :none)</text>
+
+          <g class="set-slice" id="sl-int">
+            <path d="M16,86 L416,86 L416,160 L16,160 Z" fill="#4B275F" />
+            <text x="40" y="130" font-family="'Roboto Mono', monospace" font-size="22" font-weight="700" fill="#FFFFFF">Int</text>
+            <text x="392" y="129" text-anchor="end" font-family="'Roboto Mono', monospace" font-size="14" fill="rgba(255,255,255,0.88)">n : Int</text>
+          </g>
+
+          <g class="set-slice" id="sl-str">
+            <path d="M16,164 L416,164 L416,238 L16,238 Z" fill="#6E4A7E" />
+            <text x="40" y="208" font-family="'Roboto Mono', monospace" font-size="22" font-weight="700" fill="#FFFFFF">Str</text>
+            <text x="392" y="207" text-anchor="end" font-family="'Roboto Mono', monospace" font-size="14" fill="rgba(255,255,255,0.88)">s : Str</text>
+          </g>
+
+          <g class="set-slice" id="sl-none">
+            <path d="M16,242 L416,242 L416,316 L16,316 Z" fill="#B39DDB" />
+            <text x="40" y="286" font-family="'Roboto Mono', monospace" font-size="22" font-weight="700" fill="#141118" id="sl-none-lbl">:none</text>
+            <text x="392" y="285" text-anchor="end" font-family="'Roboto Mono', monospace" font-size="14" fill="#141118" id="sl-none-note">_ : :none</text>
+          </g>
+
+          <g id="sl-never" style="opacity: 0; transition: opacity 340ms cubic-bezier(0.22,1,0.36,1)">
+            <line x1="16" y1="344" x2="416" y2="344" stroke="#4B275F" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.55" />
+            <text x="216" y="364" text-anchor="middle" font-family="'Roboto Mono', monospace" font-size="13.5" font-weight="700" fill="#4B275F" id="sl-never-txt"></text>
+          </g>
+        </svg>
+        <div class="rule-stack">
+          <div class="rule"><div class="rule-name">T-Narrow</div><div class="rule-frac"><div class="rule-prem"><span>x : S∧P ⊢ a : T₁</span><span>x : S∖P ⊢ b : T₂</span></div><div class="rule-concl">x : S ⊢ (if (is? x P) a b) : T₁ ∨ T₂</div></div></div>
+          <div class="rule"><div class="rule-name">T-Switch (dois casos)</div><div class="rule-frac"><div class="rule-prem"><span>S &lt;: P₁ ∨ P₂</span></div><div class="rule-prem"><span>x : S∧P₁ ⊢ a : T₁</span><span>y : S∖P₁ ⊢ b : T₂</span></div><div class="rule-concl">v : S ⊢ (switch v (case [P₁ x] a)<br>(case [P₂ y] b)) : T₁ ∨ T₂</div></div></div>
+        </div>
+      </div>
+      <p class="src"><span class="src-tag">Tipos</span>Pierce, <em>TAPL</em>, §11.10, p. 136 (<em>case</em> com um ramo por variante) e §15.7, p. 207 (união sem etiqueta) · <a href="https://doi.org/10.1145/1391289.1391293" target="_blank" rel="noopener">Frisch, Castagna e Benzaken, Semantic Subtyping, JACM, 2008</a> · Castagna, Duboc e Valim, <a href="https://arxiv.org/abs/2306.06391" target="_blank" rel="noopener">Design Principles of the Elixir Type System</a>, p. 4:11–4:12</p>
+    </section>
+
+    <!-- ===================================================================
+         6. SOBRECARGA: COMO SE ESCREVE VS O QUE ACONTECE POR BAIXO
+         =================================================================== -->
+    <section class="slide dark" id="s6" data-theme="dark" data-notes="Pierce (§15.7): interseções dão suporte a uma forma de sobrecarga finitária. Os nomes gerados foram simplificados para arg e tmp. T-Overload: exigimos entradas disjuntas; é condição suficiente, não necessária, pois sobreposição com o mesmo retorno também passa. Leitura de T-App: se o argumento, de tipo A, cabe na união das entradas, o retorno é a união das saídas de cada entrada que A intersecta. O verificador é mais restrito que a regra: escolhe a primeira assinatura que aceita o argumento inteiro ou divide apenas a união de fora; por isso a tupla com Int ou Str dentro é rejeitada quando as entradas são tuplas separadas. Sem spec, um parâmetro repassado à função sobrecarregada fica com a primeira assinatura.">
+      <div class="s6-head">
+        <h2>Sobrecarga: uma função, um corpo por tipo</h2>
+        <p class="subtitle" id="s6-caption"></p>
+      </div>
+
+      <div class="s6-stage">
+        <!-- Layer A: def-overload + animated value routing -->
+        <div class="s6-layer" id="s6-flow-layer">
+          <div class="s6-flow-grid">
+            <div class="s6-code" aria-label="Definição sobrecarregada normalize">
+              <div class="s6-line" data-l="top"><span class="tok-par">(</span><span class="tok-kw">import</span> <span class="tok-ty">Extra</span><span class="tok-par">)</span></div>
+              <div class="s6-spacer"></div>
+              <div class="s6-line" data-l="top"><span class="tok-par">(</span><span class="tok-kw">def-overload</span> normalize</div>
+              <div class="s6-line" data-l="b1">  <span class="tok-par">((</span><span class="tok-ty">-&gt;</span> <span class="tok-par">[</span><span class="tok-ty">Int</span><span class="tok-par">]</span> <span class="tok-ty">Int</span><span class="tok-par">)</span> <span class="tok-par">[</span>n<span class="tok-par">]</span> <span class="tok-par">(</span>+ n <span class="tok-num">1</span><span class="tok-par">))</span></div>
+              <div class="s6-line" data-l="b2">  <span class="tok-par">((</span><span class="tok-ty">-&gt;</span> <span class="tok-par">[</span><span class="tok-ty">Str</span><span class="tok-par">]</span> <span class="tok-ty">Str</span><span class="tok-par">)</span> <span class="tok-par">[</span>s<span class="tok-par">]</span> s<span class="tok-par">))</span></div>
+              <div class="s6-spacer"></div>
+              <div class="s6-line" data-l="c1"><span class="tok-par">(</span>normalize <span class="tok-num">41</span><span class="tok-par">)</span>     <span class="tok-cm">;; =&gt; 42</span></div>
+              <div class="s6-line" data-l="c2"><span class="tok-par">(</span>normalize <span class="tok-str">"exil"</span><span class="tok-par">)</span> <span class="tok-cm">;; =&gt; "exil"</span></div>
+            </div>
+
+            <svg class="s6-flow-svg" viewBox="0 0 540 310" aria-label="Roteamento do valor pela assinatura escolhida">
+              <g class="flow-node">
+                <text x="10" y="136" font-family="'Noto Sans', sans-serif" font-size="13.5" fill="#B8B0C6">entrada</text>
+                <text x="10" y="168" font-family="'Roboto Mono', monospace" font-size="23" font-weight="700" fill="#FFFFFF" id="fn-in-val">x</text>
+                <text x="10" y="191" font-family="'Roboto Mono', monospace" font-size="13.5" fill="#C5B1EC" id="fn-in-ty">Int | Str</text>
+              </g>
+
+              <path class="flow-path" id="fp-int" d="M108,158 C170,158 170,74 230,74 L435,74" />
+              <path class="flow-pulse" id="fp-int-pulse" d="M108,158 C170,158 170,74 230,74 L435,74" />
+
+              <path class="flow-path" id="fp-str" d="M108,158 C170,158 170,240 230,240 L435,240" />
+              <path class="flow-pulse" id="fp-str-pulse" d="M108,158 C170,158 170,240 230,240 L435,240" />
+
+              <g class="flow-node" id="fn-b1">
+                <text x="236" y="56" font-family="'Roboto Mono', monospace" font-size="15" font-weight="600" fill="#C5B1EC">(-&gt; [Int] Int)</text>
+                <text x="236" y="100" font-family="'Roboto Mono', monospace" font-size="15" fill="#FFFFFF">(+ n 1)</text>
+                <text x="450" y="80" font-family="'Roboto Mono', monospace" font-size="22" font-weight="700" fill="#FFFFFF">42</text>
+              </g>
+
+              <g class="flow-node" id="fn-b2">
+                <text x="236" y="222" font-family="'Roboto Mono', monospace" font-size="15" font-weight="600" fill="#F2D06B">(-&gt; [Str] Str)</text>
+                <text x="236" y="266" font-family="'Roboto Mono', monospace" font-size="15" fill="#FFFFFF">s</text>
+                <text x="450" y="246" font-family="'Roboto Mono', monospace" font-size="22" font-weight="700" fill="#FFFFFF">"exil"</text>
+              </g>
+            </svg>
+          </div>
+          <div class="rule"><div class="rule-name">T-Overload</div><div class="rule-frac"><div class="rule-prem"><span>S₁∧S₂ = Never</span><span>x : S₁ ⊢ e₁ : T₁</span><span>x : S₂ ⊢ e₂ : T₂</span></div><div class="rule-concl">(def-overload f …) : (S₁→T₁) ∧ (S₂→T₂)</div></div></div>
+          <div class="rule" style="margin-top: 1.4vh;"><div class="rule-name">T-App (sobrecarga)</div><div class="rule-frac"><div class="rule-prem"><span>f : (S₁→T₁) ∧ (S₂→T₂)</span><span>a : A</span><span>A &lt;: S₁ ∨ S₂</span></div><div class="rule-concl">(f a) : ∨ { Tᵢ | A∧Sᵢ ≠ Never }</div></div></div>
+        </div>
+
+        <!-- Layer B: real --expand with simplified generated names -->
+        <div class="s6-layer hidden" id="s6-expand-layer">
+          <div class="s6-expand-grid">
+            <div class="s6-expand-code" aria-label="Expansão real de def-overload"><span class="tok-cm">;; saída de --expand (nomes gerados simplificados para arg/tmp)</span>
+<span class="tok-par">(</span><span class="tok-kw">spec</span> normalize <span class="tok-par">(</span><span class="s6-hi-int">&amp;</span> <span class="tok-par">(</span><span class="tok-ty">-&gt;</span> <span class="tok-par">[</span><span class="tok-ty">Int</span><span class="tok-par">]</span> <span class="tok-ty">Int</span><span class="tok-par">)</span> <span class="tok-par">(</span><span class="tok-ty">-&gt;</span> <span class="tok-par">[</span><span class="tok-ty">Str</span><span class="tok-par">]</span> <span class="tok-ty">Str</span><span class="tok-par">)))</span>
+<span class="tok-par">(</span><span class="tok-kw">def</span> normalize
+  <span class="tok-par">(</span><span class="tok-kw">fn</span> <span class="tok-par">[</span>arg<span class="tok-par">]</span>
+    <span class="tok-par">(</span><span class="tok-kw">let</span> <span class="tok-par">[</span>tmp <span class="tok-par">[</span>arg<span class="tok-par">]]</span>
+      <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="s6-hi-test">Prelude/matches-type?</span> tmp <span class="tok-par">(</span><span class="tok-kw">type-of</span> <span class="tok-par">[</span><span class="tok-ty">Int</span><span class="tok-par">]))</span>
+        <span class="tok-par">(</span><span class="tok-kw">let</span> <span class="tok-par">[[</span>n<span class="tok-par">]</span> tmp<span class="tok-par">]</span> <span class="tok-par">(</span>+ n <span class="tok-num">1</span><span class="tok-par">))</span>
+        <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="s6-hi-test">Prelude/matches-type?</span> tmp <span class="tok-par">(</span><span class="tok-kw">type-of</span> <span class="tok-par">[</span><span class="tok-ty">Str</span><span class="tok-par">]))</span>
+          <span class="tok-par">(</span><span class="tok-kw">let</span> <span class="tok-par">[[</span>s<span class="tok-par">]</span> tmp<span class="tok-par">]</span> s<span class="tok-par">)</span>
+          <span class="tok-par">(</span><span class="s6-hi-err">Prelude/absurd</span> tmp<span class="tok-par">))))))</span></div>
+
+            <div class="s6-notes">
+              <div class="s6-note-item">
+                <div class="s6-note-code">(&amp; (-&gt; [Int] Int) (-&gt; [Str] Str))</div>
+                <div class="s6-note-desc">O contrato público: cada entrada tem a sua saída.</div>
+              </div>
+              <div class="s6-note-item warn">
+                <div class="s6-note-code">Prelude/matches-type?</div>
+                <div class="s6-note-desc">Escolhe o corpo em execução e estreita <code>tmp</code> no ramo.</div>
+              </div>
+              <div class="s6-note-item err">
+                <div class="s6-note-code">Prelude/absurd</div>
+                <div class="s6-note-desc">Só tipa se não sobrar caso: assinatura sem corpo é erro.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="src"><span class="src-tag">Tipos</span>Pierce, <em>TAPL</em>, §15.7, p. 206 (interseção permite sobrecarga finitária), p. 182 (subsunção) e p. 103 (aplicação) · Castagna, Duboc e Valim, <a href="https://arxiv.org/abs/2306.06391" target="_blank" rel="noopener">Design Principles of the Elixir Type System</a>, p. 4:5</p>
+    </section>
+
+    <!-- ===================================================================
+         7. GENÉRICOS COM LIMITES & INFERÊNCIA POR RESTRIÇÕES
+         =================================================================== -->
+    <section class="slide light gx" id="s7" data-theme="light" data-notes="Com Num, o retorno é a união (U Int Float), mesmo quando as duas entradas são Int, e a divisão inteira recusa. Com forall e o limite Num, A é rígido no corpo e cada chamada o instancia: Int entra, Int sai; Float entra, Float sai. Pierce (cap. 26) chama isso de quantificação limitada: T-Gen checa o corpo com A abstrato sob o limite; T-Inst troca A por um tipo S que respeita o limite, escolhido pelo verificador em cada chamada.">
+      <div>
+        <h2 id="s7-title">Quando generalizar perde informação</h2>
+        <p class="subtitle" id="s7-caption"></p>
+      </div>
+      <div class="gx-body">
+        <div class="gx-stack">
+          <div class="code-plain" id="s7-c0">;; do Prelude
+(spec / (-&gt; [Int Int] Int))
+
+(spec add (-&gt; [Num Num] Num))
+(/ (add 4 6) 2)</div>
+          <div class="code-plain off" id="s7-c1">;; do Prelude
+(spec / (-&gt; [Int Int] Int))
+
+(spec add (forall [(A Num)] (-&gt; [A A] A)))
+[(/ (add 4 6) 2) (add 1.5 2.0)]    ;; =&gt; {5, 3.5}</div>
+        </div>
+        <div class="gx-stack">
+          <div class="lanes" id="s7-l0">
+            <div class="lane" ><div class="chip ">4  6<small>Int Int</small></div><div class="arrow">→</div><div class="chip fun">add<small>Num Num → Num</small></div><div class="arrow">→</div><div class="chip ">(U Int Float)<small>o Int se perdeu</small></div><div class="arrow">→</div><div class="chip bad">✕ (/ … 2)<small>pede Int</small></div></div>
+          </div>
+          <div class="lanes off" id="s7-l1">
+            <div class="lane" ><div class="chip ">4  6<small>Int Int</small></div><div class="arrow">→</div><div class="chip fun">add<small>A = Int</small></div><div class="arrow">→</div><div class="chip ">Int<small>retorno A</small></div><div class="arrow">→</div><div class="chip good">✓ (/ … 2)<small>=&gt; 5</small></div></div>
+            <div class="lane" ><div class="chip ">1.5  2.0<small>Float Float</small></div><div class="arrow">→</div><div class="chip fun">add<small>A = Float</small></div><div class="arrow">→</div><div class="chip ">Float<small>retorno A</small></div><div class="arrow">→</div><div class="chip good">✓ resultado<small>=&gt; 3.5</small></div></div>
+          </div>
+        </div>
+  <div class="gx-rules off" id="s7-rules">
+          <div class="rule"><div class="rule-name">T-Gen</div><div class="rule-frac"><div class="rule-prem"><span>Γ, A &lt;: B ⊢ e : T</span></div><div class="rule-concl">Γ ⊢ e : ∀A&lt;:B. T</div><div class="rule-src">A é novo em Γ e fica abstrato no corpo</div></div></div>
+          <div class="rule"><div class="rule-name">T-Inst</div><div class="rule-frac"><div class="rule-prem"><span>Γ ⊢ f : ∀A&lt;:B. T</span><span>Γ ⊢ S &lt;: B</span></div><div class="rule-concl">Γ ⊢ f : T{A := S}</div><div class="rule-src">S é inferido em cada chamada</div></div></div>
+        </div>
+      </div>
+      <p class="src"><span class="src-tag">Tipos</span>Pierce, <em>TAPL</em>, cap. 26, fig. 26-1 (quantificação limitada: T-TAbs e T-TApp)</p>
+    </section>
+
+
+    <!-- ===================================================================
+         8. TIPOS RECURSIVOS E NEVER NA RECURSÃO
+         =================================================================== -->
+    <section class="slide dark" id="s8" data-theme="dark" data-notes="Pierce (cap. 21): a subtipagem de tipos recursivos é definida coindutivamente, e a contratividade (Def. 21.8.2) exige um construtor entre a variável e seu ligador. Em total, o caso base devolve texto e o outro ramo soma o próprio resultado, então o retorno não serve à soma. T-Rec é a leitura equirrecursiva de Pierce (§20.2): não há fold nem unfold no programa. O T-If do Exil adapta o do Typed Scheme: P é o que a condição testa, Γ+P e Γ−P são os ambientes estreitados em cada ramo, e o resultado é a união. Macros também geram declarações de tipo. Type/prev lê a definição anterior de Error, e o novo def-type a sombreia dali em diante: specs declaradas antes continuam com a versão antiga. Sem definição anterior, o verificador recusa. T-Rec, em palavras: se t tem o tipo obtido ao trocar, dentro de S, cada X pelo tipo recursivo inteiro, então t tem o tipo recursivo, e vice-versa; em IntList, um valor que é :nil ou um mapa com :head Int e :tail IntList é um IntList. T-If, em palavras: a condição é checada, cada ramo é checado no ambiente estreitado pelo que o teste revela (verdadeiro ou falso), e o if recebe a união dos tipos dos dois ramos; um ramo que não pode ser alcançado não acrescenta nada.">
+      <div>
+        <h2>Tipos que se referem a si mesmos</h2>
+        <p class="subtitle" id="s8-caption"></p>
+      </div>
+
+      <div class="s8-grid">
+        <div class="s8-col" id="s8-c0">
+          <div class="s8-col-title">Uma lista definida por ela mesma</div>
+          <div class="code-plain"><span class="tok-par">(</span><span class="tok-kw">def-type</span> <span class="tok-ty">IntList</span>
+  <span class="tok-par">(</span><span class="tok-ty">U</span> <span class="tok-at">:nil</span> <span class="tok-par">{</span><span class="tok-at">:head</span> <span class="tok-ty">Int</span> <span class="tok-at">:tail</span> <span class="tok-ty">IntList</span><span class="tok-par">}))</span>
+
+<span class="tok-par">(</span><span class="tok-kw">spec</span> sum <span class="tok-par">(</span><span class="tok-ty">-&gt;</span> <span class="tok-par">[</span><span class="tok-ty">IntList</span><span class="tok-par">]</span> <span class="tok-ty">Int</span><span class="tok-par">))</span>
+<span class="tok-par">(</span><span class="tok-kw">def</span> sum
+  <span class="tok-par">(</span><span class="tok-kw">fn</span> <span class="tok-par">[</span>xs<span class="tok-par">]</span>
+    <span class="tok-par">(</span><span class="tok-kw">switch</span> xs
+      <span class="tok-par">(</span><span class="tok-kw">case</span> <span class="tok-par">[</span><span class="tok-at">:nil</span> _<span class="tok-par">]</span> <span class="tok-num">0</span><span class="tok-par">)</span>
+      <span class="tok-par">(</span><span class="tok-kw">case</span> <span class="tok-par">[{</span><span class="tok-at">:head</span> <span class="tok-ty">Int</span> <span class="tok-at">:tail</span> <span class="tok-ty">IntList</span><span class="tok-par">}</span>
+             <span class="tok-par">{</span><span class="tok-at">:head</span> h <span class="tok-at">:tail</span> t<span class="tok-par">}]</span>
+        <span class="tok-par">(</span>+ h <span class="tok-par">(</span>sum t<span class="tok-par">))))))</span>
+
+<span class="tok-par">(</span>sum <span class="tok-par">{</span><span class="tok-at">:head</span> <span class="tok-num">1</span> <span class="tok-at">:tail</span> <span class="tok-par">{</span><span class="tok-at">:head</span> <span class="tok-num">2</span> <span class="tok-at">:tail</span> <span class="tok-at">:nil</span><span class="tok-par">}})</span> <span class="tok-cm">;; =&gt; 3</span></div>
+          <div class="rule"><div class="rule-name">T-Rec (equirrecursivo)</div><div class="rule-frac"><div class="rule-prem"><span>Γ ⊢ t : S{X := μX.S}</span></div><div class="rule-concl">Γ ⊢ t : μX.S</div><div class="rule-src">S com X trocado por μX.S; vale nos dois sentidos</div></div></div>
+
+          <div>
+            <span class="lbl-warn">⚠ Limite</span>
+            <div class="msg-warn">O nome só pode reaparecer sob mapa, tupla, List ou -&gt;: (def-type A (U Int A)) é recusado. Ainda sem recursão mútua entre aliases.</div>
+          </div>
+        </div>
+
+        <div class="gx-stack s8-right">
+        <div class="s8-col" id="s8-c1">
+          <div class="s8-col-title">O retorno precisa servir à recursão</div>
+          <div class="code-plain">(def total
+  (fn [n]
+    (if (== n 0)
+      "vazio"             ;; caso base: Str
+      (+ n (total (- n 1))))))  ;; pede número</div>
+
+          <div class="rule"><div class="rule-name">T-If (com união)</div><div class="rule-swap"><div class="rule-frac gen"><div class="rule-prem"><span>Γ ⊢ c : C</span><span>Γ+P ⊢ a : T₁</span><span>Γ−P ⊢ b : T₂</span></div><div class="rule-concl">Γ ⊢ (if c a b) : T₁ ∨ T₂</div><div class="rule-src">ramo inalcançável contribui com Never</div></div><div class="rule-frac app"><div class="rule-prem"><span>(== n 0) : Bool</span><span>"vazio" : Str</span><span>(+ …) : Num</span></div><div class="rule-concl">(if (== n 0) "vazio" …) : Str ∨ Num</div></div></div></div>
+
+          <div>
+            <span class="lbl-err">✕ total não tem tipo</span>
+            <div class="msg-err">definição recursiva incompatível: Str não é subtipo de (U Int Float) na linha 1</div>
+            <div class="code-plain s8-fix">;; com 0 no caso base: (total 3) =&gt; 6</div>
+          </div>
+        </div>
+        <div class="s8-col off" id="s8-c2">
+          <div class="s8-col-title">Uma união que cresce por macro</div>
+          <div class="code-plain">(def-macro append-union [name type]
+  (quote (def-type (unquote name)
+    (U (Type/prev (unquote name))
+       (unquote type)))))
+
+(def-type Error [:NotFound])
+(append-union Error [:NewError])</div>
+          <div class="gx-stack">
+            <div id="s8-t3"><div class="code-plain">;; --expand da chamada
+(def-type Error
+  (U (Type/prev Error) [:NewError]))</div>
+              <div class="s8-shadow"><span class="lbl-warn">Definição posicional</span><div class="msg-warn">Em Exil, um tipo vale a partir de onde é declarado, e por isso pode sofrer <em>shadowing</em>: um novo def-type com o mesmo nome substitui o anterior dali em diante.</div></div></div>
+            <div class="off" id="s8-t4"><div class="code-plain">(spec id (-&gt; [Error] Error))
+(def id (fn [e] e))
+(id [:NewError])   ;; aceito
+(id [:Other])      ;; recusado</div>
+              <div class="msg-err">argumento de id tem tipo [:Other], esperado (U [:NotFound] [:NewError])</div></div>
+          </div>
+        </div>
+        </div>
+      </div>
+      <p class="src"><span class="src-tag">Tipos</span>Pierce, <em>TAPL</em>, §20.1, p. 268 (tipos recursivos), §20.2, p. 275 (equirrecursão), §16.3, p. 220 (T-If com <em>join</em>), §21.3, p. 286 (subtipagem coindutiva) e Def. 21.8.2, p. 300 (contratividade) · Tobin-Hochstadt e Felleisen, <a href="https://www2.ccs.neu.edu/racket/pubs/popl08-thf.pdf" target="_blank" rel="noopener">Typed Scheme</a>, POPL 2008, Fig. 2, 4 e 6 (T-If adaptado) · <code>def_type.ex</code> (<code>Type/prev</code>)</p>
+    </section>
+
+    <section class="slide dark" id="srun" data-theme="dark" data-notes="Nesta parte: o que sustenta a execução. A biblioteca padrão apoiada em FFI, a geração de Erlang Abstract Format e a compilação e carga do módulo na BEAM.">
+      <h1>Runtime e Geração de Código</h1>
+      <p class="s0-sub">FFI, biblioteca padrão, Erlang Abstract Format e a BEAM</p>
+      <p class="src"><span class="src-tag">Runtime</span>Stenman, <a href="https://blog.stenmans.org/theBeamBook/#CH-Compiler" target="_blank" rel="noopener"><em>The BEAM Book</em>, cap. 2</a></p>
+    </section>
+
+    <!-- ===================================================================
+         11. FRONTEIRA FFI: _ffi vs _unsafe_ffi
+         =================================================================== -->
+    <section class="slide light" id="s11" data-theme="light" data-notes="A biblioteca padrão é construída em Exil sobre funções do Erlang e do Elixir ligadas por FFI; cada círculo é uma dessas definições, agrupada por módulo. Com spec, _ffi valida argumentos, retorno e callbacks na fronteira em execução. O exemplo mente sobre byte_size, e o erro aparece na fronteira, não longe dela.">
+      <div>
+        <h2>FFI: a base da biblioteca padrão</h2>
+        <p class="subtitle" id="s11-caption"></p>
+      </div>
+
+      <div class="gx-stack s11-stage">
+        <div class="ffi-cloud off" id="s11-c0">
+          <div class="ffi-group ffi-ast"><div class="ffi-balls"><span>ast-<br>raw-<br>map?</span><span>ast-<br>raw-<br>field</span><span>equal?</span><span>id</span><span>literal</span><span>int</span><span>float</span><span>str</span><span>key</span><span>lst</span><span>tuple</span><span>map</span><span>module</span><span>call-<br>internal</span><span>name</span><span>value</span><span>type</span><span>elements</span><span>pairs</span><span>meta</span></div><div class="ffi-name">AST · 20</div></div>
+          <div class="ffi-group ffi-prelude"><div class="ffi-balls"><span>panic</span><span>matches-<br>type?</span><span>+</span><span>-<br></span><span>*</span><span>/</span><span>==</span><span>!=</span><span>&lt;</span><span>&gt;</span><span>&lt;=</span><span>&gt;=</span><span>**</span><span>gensym</span></div><div class="ffi-name">Prelude · 14</div></div>
+          <div class="ffi-side">
+            <div class="ffi-group ffi-list"><div class="ffi-balls"><span>length</span><span>head</span><span>tail</span><span>append</span><span>tuple-<br>to-<br>list</span></div><div class="ffi-name">List · 5</div></div>
+            <div class="ffi-pair"><div class="ffi-group ffi-reflection"><div class="ffi-balls"><span>get-<br>type</span><span>type-<br>info</span></div><div class="ffi-name">Reflection · 2</div></div></div>
+          </div>
+        </div>
+        <div class="s11-check" id="s11-c1">
+      <svg class="s11-svg" viewBox="0 0 920 60" aria-label="Diagrama da fronteira FFI checada em execução">
+        <!-- Safe _ffi path -->
+        <text x="8" y="32" font-family="'Roboto Mono', monospace" font-size="14.5" font-weight="700" fill="#4B275F">(_ffi :erlang :byte_size 1)</text>
+        <line x1="272" y1="27" x2="322" y2="27" stroke="#4B275F" stroke-width="2.4" />
+
+        <rect x="322" y="4" width="246" height="48" rx="24" fill="#4B275F" />
+        <text x="445" y="25" text-anchor="middle" fill="#FFFFFF" font-family="'Noto Sans', sans-serif" font-size="13.5" font-weight="700">Portão FFI (runtime)</text>
+        <text x="445" y="42" text-anchor="middle" fill="#D8CCF0" font-family="'Noto Sans', sans-serif" font-size="12">valida args, retorno e callbacks</text>
+
+        <line x1="568" y1="27" x2="640" y2="27" stroke="#4B275F" stroke-width="2.4" />
+        <rect x="640" y="6" width="128" height="44" rx="8" fill="#141118" />
+        <text x="704" y="33" text-anchor="middle" fill="#FFFFFF" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">BEAM / Erlang</text>
+
+        <line x1="768" y1="27" x2="812" y2="27" stroke="#4B275F" stroke-width="2.4" />
+        <text x="820" y="32" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700" fill="#4B275F">checado ✓</text>
+      </svg>
+      <div class="s11-bottom">
+        <div class="code-plain"><span class="tok-par">(</span><span class="tok-kw">spec</span> size <span class="tok-par">(</span><span class="tok-ty">-&gt;</span> <span class="tok-par">[</span><span class="tok-ty">Str</span><span class="tok-par">]</span> <span class="tok-ty">Str</span><span class="tok-par">))</span> <span class="tok-cm">;; spec errada</span>
+<span class="tok-par">(</span><span class="tok-kw">def</span> size <span class="tok-par">(</span><span class="tok-kw">_ffi</span> <span class="tok-at">:erlang</span> <span class="tok-at">:byte_size</span> <span class="tok-num">1</span><span class="tok-par">))</span>
+<span class="tok-par">(</span>size <span class="tok-str">"abc"</span><span class="tok-par">)</span></div>
+
+        <div id="s11-err" style="transition: opacity 340ms cubic-bezier(0.22,1,0.36,1)">
+          <span class="lbl-err">✕ Erro de fronteira em execução</span>
+          <div class="msg-err">erro de fronteira em size: esperado Str, recebido 3</div>
+        </div>
+      </div>
+        </div>
+      </div>
+      <p class="src"><span class="src-tag">Runtime</span><a href="https://gleam.run/documentation/externals/" target="_blank" rel="noopener">Gleam: externals</a> · <code>lib/stdlib/</code></p>
+    </section>
+
+        <!-- ===================================================================
+         10. PIPELINE: DO FONTE À BEAM
+         =================================================================== -->
+    <section class="slide dark" id="s10" data-theme="dark" data-notes="Cada programa passa por parser, expansão de macros e checagem de tipos. Macros como switch, defn e def-overload viram formas básicas, spec e def-type ficam na checagem, e as é só validação em compilação (o nó ainda está na árvore, mas o Emitter emite apenas a expressão), então o backend trata poucas formas. Depois vem o Erlang Abstract Format, compilado por :compile.forms; Backend.Compiler preserva as linhas do fonte e carrega o binário com :code.load_binary. Reaproveitamos otimização e geração de bytecode do próprio Erlang. Dentro de :compile.forms o código passa por Core Erlang e SSA antes do assembly da BEAM. Entre essas representações, o Abstract Format é a mais bem documentada e a que a documentação do compilador recomenda para implementadores de linguagens; ainda assim, ela pode mudar entre versões. Core Erlang tem especificação, mas o formato exato não é documentado, e o assembly da BEAM é fortemente desaconselhado como alvo. A BEAM é uma máquina de registradores, não de pilha: argumentos e temporários ficam nos registradores X, e a pilha (registradores Y) só guarda o que precisa sobreviver a uma chamada. Desde o OTP 24, o BeamAsm traduz as instruções para código nativo na carga.">
+      <div>
+        <h2>Do texto ao bytecode da BEAM</h2>
+        <p class="subtitle" id="s10-sub" style="margin-top: 0.6vh;"></p>
+      </div>
+
+      <svg class="s10-svg" viewBox="0 0 980 140" aria-label="Pipeline de compilação de Exil para BEAM">
+        <g class="pipe-step" id="ps-0">
+          <rect x="8" y="32" width="132" height="66" rx="8" fill="#1E1926" stroke="#B39DDB" stroke-width="1.8" />
+          <text x="74" y="60" text-anchor="middle" fill="#FFFFFF" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">Fonte Exil</text>
+          <text x="74" y="80" text-anchor="middle" fill="#B8B0C6" font-family="'Roboto Mono', monospace" font-size="12">.exl / REPL</text>
+        </g>
+        <line x1="140" y1="65" x2="174" y2="65" stroke="#B39DDB" stroke-width="2" />
+
+        <g class="pipe-step" id="ps-1">
+          <rect x="174" y="32" width="132" height="66" rx="8" fill="#1E1926" stroke="#B39DDB" stroke-width="1.8" />
+          <text x="240" y="60" text-anchor="middle" fill="#FFFFFF" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">Parser</text>
+          <text x="240" y="80" text-anchor="middle" fill="#B8B0C6" font-family="'Roboto Mono', monospace" font-size="12">Core.AST</text>
+        </g>
+        <line x1="306" y1="65" x2="340" y2="65" stroke="#B39DDB" stroke-width="2" />
+
+        <g class="pipe-step" id="ps-2">
+          <rect x="340" y="32" width="144" height="66" rx="8" fill="#4B275F" stroke="#B39DDB" stroke-width="2" />
+          <text x="412" y="60" text-anchor="middle" fill="#FFFFFF" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">Macros</text>
+          <text x="412" y="80" text-anchor="middle" fill="#D8CCF0" font-family="'Roboto Mono', monospace" font-size="12">--expand</text>
+        </g>
+        <line x1="484" y1="65" x2="518" y2="65" stroke="#B39DDB" stroke-width="2" />
+
+        <g class="pipe-step" id="ps-3">
+          <rect x="518" y="32" width="146" height="66" rx="8" fill="#4B275F" stroke="#F2D06B" stroke-width="2" />
+          <text x="591" y="60" text-anchor="middle" fill="#FFFFFF" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">Tipos</text>
+          <text x="591" y="80" text-anchor="middle" fill="#FFF0B8" font-family="'Roboto Mono', monospace" font-size="12">conjuntos + sub</text>
+        </g>
+        <line x1="664" y1="65" x2="698" y2="65" stroke="#B39DDB" stroke-width="2" />
+
+        <g class="pipe-step" id="ps-4">
+          <rect x="698" y="32" width="128" height="66" rx="8" fill="#1E1926" stroke="#B39DDB" stroke-width="1.8" />
+          <text x="762" y="60" text-anchor="middle" fill="#FFFFFF" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">EAF</text>
+          <text x="762" y="80" text-anchor="middle" fill="#B8B0C6" font-family="'Roboto Mono', monospace" font-size="12">:compile.forms</text>
+        </g>
+        <line x1="826" y1="65" x2="860" y2="65" stroke="#B39DDB" stroke-width="2" />
+
+        <g class="pipe-step" id="ps-5">
+          <rect x="860" y="32" width="112" height="66" rx="8" fill="#FFFFFF" />
+          <text x="916" y="60" text-anchor="middle" fill="#141118" font-family="'Noto Sans', sans-serif" font-size="15" font-weight="700">BEAM</text>
+          <text x="916" y="80" text-anchor="middle" fill="#4B275F" font-family="'Roboto Mono', monospace" font-size="12">.beam</text>
+        </g>
+      </svg>
+
+      <div class="gx-stack">
+        <div class="s10-forms" id="s10-forms">
+          <div class="fm-row"><div class="fm-label">Formas que chegam ao backend</div><div class="fm-list"><span class="fm ">(def x e)</span><span class="fm ">(fn [x] e)</span><span class="fm ">(let [p e] corpo)</span><span class="fm ">(if c a b)</span><span class="fm ">(f a b)</span><span class="fm ">(_ffi m f n)</span><span class="fm ">(_unsafe_ffi m f n)</span></div></div>
+          <div class="fm-row"><div class="fm-label">Dados</div><div class="fm-list"><span class="fm data">literal</span><span class="fm data">identificador</span><span class="fm data">[tupla]</span><span class="fm data">{mapa}</span><span class="fm data">()</span></div></div>
+          <div class="fm-row"><div class="fm-label">Já removidas ou reescritas</div><div class="fm-list"><span class="fm gone">def-macro</span><span class="fm gone">quote / unquote</span><span class="fm gone">defn</span><span class="fm gone">switch / case</span><span class="fm gone">def-overload</span><span class="fm gone">is?</span><span class="fm gone">spec</span><span class="fm gone">def-type</span><span class="fm gone">as (apagado na emissão)</span><span class="fm gone">| (variádico vira metadado)</span></div></div>
+        </div>
+        <div class="s10-out off" id="s10-out">
+          <div>
+            <div class="fm-label">EAF em tuplas Elixir (abreviado: rt(f) = alvo em Backend.Runtime)</div>
+            <div class="code-plain" data-lang="elixir"># (def inc (fn [n] (+ n 1)))
+{:named_fun, 1, :_V1,
+  [{:clause, 1, [{:var, 1, :_V2}], [],
+    [{:match, 1, {:cons, 1, v3, {nil, 1}},
+       {:call, 1, rt(:function_arguments), [v2, …]}},
+     {:call, 1, rt(:apply_callee),
+       [{:call, 1, rt(:read), [env, …, :+, …]},
+        {:cons, 1, v3, …}, …]}]}]}</div>
+          </div>
+          <div>
+            <div class="fm-label">BEAM (beam_disasm, abreviado)</div>
+            <div class="code-plain" data-lang="erlang">%% função interna de exil.Inc.beam
+{call_ext, 3, RT:function_arguments/3}
+{test, is_nonempty_list, ...}
+{get_list, ...}
+{test, is_nil, ...}
+{call_ext, 4, RT:read/4}
+{put_list, ...}
+{call_ext_last, 3, RT:apply_callee/3, ...}</div>
+          </div>
+          <div class="s10-ir">
+            <div class="ir"><div class="fm-label">EAF</div><div class="fm-list"><span class="fm data">funcional</span><span class="fm data">alto nível</span><span class="fm data">AST em termos Erlang</span><span class="fm data best">a mais bem documentada</span><span class="fm data best">alvo recomendado</span></div></div>
+            <div class="ir int"><div class="fm-label">Core Erlang (interno)</div><div class="fm-list"><span class="fm data">funcional</span><span class="fm data">linguagem mínima</span><span class="fm data">nível médio: otimizações</span></div></div>
+            <div class="ir int"><div class="fm-label">SSA (interno)</div><div class="fm-list"><span class="fm data">blocos e saltos (CFG)</span><span class="fm data">atribuição única</span><span class="fm data">nível baixo: análise de tipos</span></div></div>
+            <div class="ir"><div class="fm-label">BEAM</div><div class="fm-list"><span class="fm data">imperativo</span><span class="fm data">máquina de registradores</span><span class="fm data">registradores X + pilha Y</span><span class="fm data">JIT → código nativo</span></div></div>
+          </div>
+        </div>
+      </div>
+      <p class="src"><span class="src-tag">Codegen</span>Cooper e Torczon, <em>Engineering a Compiler</em>, 2ª ed., §1.2–1.3 (estrutura do compilador) e cap. 5 (IRs) · Stenman, <a href="https://blog.stenmans.org/theBeamBook/#CH-Compiler" target="_blank" rel="noopener"><em>The BEAM Book</em>, cap. 2</a> · <a href="https://www.erlang.org/doc/apps/compiler/compile.html" target="_blank" rel="noopener">Erlang: compile</a> · <a href="https://www.erlang.org/doc/apps/erts/absform.html" target="_blank" rel="noopener">Abstract Format</a></p>
+    </section>
+
+    <section class="slide dark" id="sgen" data-theme="dark" data-notes="O Emitter percorre a árvore já tipada e produz tuplas do Erlang Abstract Format, escritas aqui como tuplas Elixir, a linguagem do compilador, preservando o número da linha. Os trechos estão abreviados: l é a linha, rt monta o alvo remoto em Backend.Runtime e os metadados foram omitidos. A geração é deliberadamente simples e deixa muitos pontos de otimização: chamadas dinâmicas, leitura de nomes no ambiente, argumentos em lista e primitivas que não viram operações nativas. Uma função ligada por def vira named_fun, para poder chamar a si mesma. A saída completa vem de ./exil --emit-abstract.">
+      <div>
+        <h2>Geração de código simples: muito a otimizar</h2>
+        <p class="subtitle" id="sgen-caption"></p>
+      </div>
+      <div class="tr-table">
+        <div class="tr-row tr-head"><div>Exil</div><div></div><div>Erlang Abstract Format em tuplas Elixir (abreviado: l = linha)<br>rt(f) = {:remote, l, {:atom, l, Backend.Runtime}, {:atom, l, f}} · lit(v) = v como literal EAF</div></div>
+        <div class="tr-row" data-r="0"><div><div class="code-plain">(inc 41)</div><div class="tr-opt">despacho dinâmico: chamada direta quando o alvo é conhecido</div></div><div class="arrow">→</div><div class="code-plain" data-lang="elixir">{:call, l, rt(:apply_callee),
+  [{:call, l, rt(:read), [env, …, :inc, …]},
+   {:cons, l, {:integer, l, 41}, {nil, l}}, …]}</div></div>
+        <div class="tr-row" data-r="1"><div><div class="code-plain">(if c a b)</div><div class="tr-opt">sempre chama truthy?: case direto se a condição é Bool</div></div><div class="arrow">→</div><div class="code-plain" data-lang="elixir">{:case, l, {:call, l, rt(:truthy?), [c]},
+  [{:clause, l, [{:atom, l, true}],  [], [a]},
+   {:clause, l, [{:atom, l, false}], [], [b]}]}</div></div>
+        <div class="tr-row" data-r="2"><div><div class="code-plain">(fn [x] x)</div><div class="tr-opt">argumentos em lista, checados em execução: usar aridade real</div></div><div class="arrow">→</div><div class="code-plain" data-lang="elixir">{:call, l, rt(:wrap_callable),
+  [{:fun, l, {:clauses, [
+     {:clause, l, [{:var, l, :_V2}], [],
+       [{:match, l, {:cons, l, {:var, l, :_V3}, {nil, l}},
+          {:call, l, rt(:function_arguments),
+            [{:var, l, :_V2}, {:integer, l, 1}, {:atom, l, nil}]}},
+        {:var, l, :_V3}]}]}},
+   lit(%{args: [{:infer, 61}], result: {:infer, 61}, bounds: %{},
+         display_type: {:Fn, [{:infer, 61}], {:infer, 61}}})]}</div></div>
+        <div class="tr-row" data-r="3"><div><div class="code-plain">(def inc …)</div><div class="tr-opt">nome registrado no ambiente: virar função do módulo</div></div><div class="arrow">→</div><div class="code-plain" data-lang="elixir">{:call, l, rt(:define),
+  [env, {:atom, l, :inc}, valor]}</div></div>
+      </div>
+      <p class="tr-sum">Tradução forma a forma: quase tudo é decidido em execução pelo runtime. Primitivas como <code>+</code> também podem virar operações nativas.</p>
+      <p class="src"><span class="src-tag">Codegen</span><code>lib/backend/emitter.ex</code> · <a href="https://www.erlang.org/doc/apps/erts/absform.html" target="_blank" rel="noopener">Erlang: Abstract Format</a></p>
+    </section>
+
+    <section class="slide light gx" id="sbin" data-theme="light" data-notes="CLI e REPL chamam Pipeline.run; o REPL reaproveita o ambiente entre entradas, e a expansão para inspeção usa Pipeline.expand. O MacroExpander usa as mesmas fases em tempo de compilação: o corpo da macro é expandido, normalizado e checado quando a macro é declarada, e executado pelo motor configurado, Backend.Compiler ou Backend.Interpreter, quando ela é chamada. O resultado volta a ser AST.">
+      <div>
+        <h2>Um só pipeline: CLI, REPL e macros</h2>
+        <p class="subtitle" id="sbin-caption"></p>
+      </div>
+      <div class="bin-body">
+        <svg class="bin-svg" viewBox="0 0 980 420" aria-label="CLI, REPL e MacroExpander usando o mesmo pipeline">
+          <g><rect x="166" y="34" width="804" height="108" rx="12" fill="none" stroke="#6E4A7E" stroke-width="1.5" stroke-dasharray="6 5" /><text x="180" y="54" text-anchor="start" fill="#4B275F" font-family="'Noto Sans', sans-serif" font-size="12">Pipeline.run: o mesmo caminho para todos</text><rect x="8" y="38" width="116" height="56" rx="8" fill="#4B275F" stroke="#4B275F" stroke-width="1.8" /><text x="66" y="63" text-anchor="middle" fill="#FFFFFF" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">CLI</text><text x="66" y="81" text-anchor="middle" fill="#D8CCF0" font-family="'Roboto Mono', monospace" font-size="11">arquivo / -e</text><rect x="8" y="112" width="116" height="56" rx="8" fill="#4B275F" stroke="#4B275F" stroke-width="1.8" /><text x="66" y="137" text-anchor="middle" fill="#FFFFFF" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">REPL</text><text x="66" y="155" text-anchor="middle" fill="#D8CCF0" font-family="'Roboto Mono', monospace" font-size="11">entrada + env</text><path d="M124 66 L146 66 L146 94 L180 94" fill="none" stroke="#6E4A7E" stroke-width="2" /><polygon points="180,94 172,89.5 172,98.5" fill="#6E4A7E" /><path d="M124 140 L146 140 L146 94 L180 94" fill="none" stroke="#6E4A7E" stroke-width="2" /><polygon points="180,94 172,89.5 172,98.5" fill="#6E4A7E" /><rect x="180" y="66" width="120" height="56" rx="8" fill="#F3EFFA" stroke="#4B275F" stroke-width="1.8" /><text x="240" y="91" text-anchor="middle" fill="#4B275F" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">Parser + Plano</text><text x="240" y="109" text-anchor="middle" fill="#4B275F" font-family="'Roboto Mono', monospace" font-size="11">módulos</text><path d="M300 94 L328 94" fill="none" stroke="#6E4A7E" stroke-width="2" /><polygon points="328,94 320,89.5 320,98.5" fill="#6E4A7E" /><rect x="328" y="66" width="146" height="56" rx="8" fill="#4B275F" stroke="#4B275F" stroke-width="1.8" /><text x="401" y="91" text-anchor="middle" fill="#FFFFFF" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">MacroExpander</text><text x="401" y="109" text-anchor="middle" fill="#D8CCF0" font-family="'Roboto Mono', monospace" font-size="11">expansão</text><path d="M474 94 L500 94" fill="none" stroke="#6E4A7E" stroke-width="2" /><polygon points="500,94 492,89.5 492,98.5" fill="#6E4A7E" /><rect x="500" y="66" width="110" height="56" rx="8" fill="#F3EFFA" stroke="#4B275F" stroke-width="1.8" /><text x="555" y="91" text-anchor="middle" fill="#4B275F" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">Desugar</text><text x="555" y="109" text-anchor="middle" fill="#4B275F" font-family="'Roboto Mono', monospace" font-size="11">normaliza</text><path d="M610 94 L636 94" fill="none" stroke="#6E4A7E" stroke-width="2" /><polygon points="636,94 628,89.5 628,98.5" fill="#6E4A7E" /><rect x="636" y="66" width="128" height="56" rx="8" fill="#F3EFFA" stroke="#4B275F" stroke-width="1.8" /><text x="700" y="91" text-anchor="middle" fill="#4B275F" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">TypeChecker</text><text x="700" y="109" text-anchor="middle" fill="#4B275F" font-family="'Roboto Mono', monospace" font-size="11">AST tipada</text><path d="M764 94 L796 94" fill="none" stroke="#6E4A7E" stroke-width="2" /><polygon points="796,94 788,89.5 788,98.5" fill="#6E4A7E" /><rect x="796" y="66" width="160" height="56" rx="8" fill="#F3EFFA" stroke="#4B275F" stroke-width="1.8" /><text x="876" y="91" text-anchor="middle" fill="#4B275F" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">Engine</text><text x="876" y="109" text-anchor="middle" fill="#4B275F" font-family="'Roboto Mono', monospace" font-size="11">backend</text><path d="M876 122 L876 184" fill="none" stroke="#6E4A7E" stroke-width="2" /><polygon points="876,184 871.5,176 880.5,176" fill="#6E4A7E" /><rect x="796" y="184" width="160" height="56" rx="8" fill="#F3EFFA" stroke="#4B275F" stroke-width="1.8" /><text x="876" y="209" text-anchor="middle" fill="#4B275F" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">Backend.Compiler</text><text x="876" y="227" text-anchor="middle" fill="#4B275F" font-family="'Roboto Mono', monospace" font-size="11">EAF → BEAM</text><text x="876" y="258" text-anchor="middle" fill="#4B275F" font-family="'Noto Sans', sans-serif" font-size="12">ou Backend.Interpreter</text></g>
+          <g id="sbin-macro"><text x="414" y="176" text-anchor="start" fill="#4B275F" font-family="'Noto Sans', sans-serif" font-size="12">corpo da macro</text><path d="M402 122 L402 300" fill="none" stroke="#6E4A7E" stroke-width="2" /><polygon points="402,300 397.5,292 406.5,292" fill="#6E4A7E" /><rect x="350" y="300" width="110" height="56" rx="8" fill="#F3EFFA" stroke="#4B275F" stroke-width="1.8" /><text x="405" y="325" text-anchor="middle" fill="#4B275F" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">Desugar</text><text x="405" y="343" text-anchor="middle" fill="#4B275F" font-family="'Roboto Mono', monospace" font-size="11">o mesmo</text><path d="M460 328 L498 328" fill="none" stroke="#6E4A7E" stroke-width="2" /><polygon points="498,328 490,323.5 490,332.5" fill="#6E4A7E" /><rect x="498" y="300" width="130" height="56" rx="8" fill="#F3EFFA" stroke="#4B275F" stroke-width="1.8" /><text x="563" y="325" text-anchor="middle" fill="#4B275F" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">TypeChecker</text><text x="563" y="343" text-anchor="middle" fill="#4B275F" font-family="'Roboto Mono', monospace" font-size="11">o mesmo</text><path d="M628 328 L668 328" fill="none" stroke="#6E4A7E" stroke-width="2" /><polygon points="668,328 660,323.5 660,332.5" fill="#6E4A7E" /><rect x="668" y="300" width="140" height="56" rx="8" fill="#4B275F" stroke="#4B275F" stroke-width="1.8" /><text x="738" y="325" text-anchor="middle" fill="#FFFFFF" font-family="'Noto Sans', sans-serif" font-size="14" font-weight="700">Engine.eval</text><text x="738" y="343" text-anchor="middle" fill="#D8CCF0" font-family="'Roboto Mono', monospace" font-size="11">o mesmo backend</text><path d="M808 328 L876 328 L876 266" fill="none" stroke="#6E4A7E" stroke-width="2" stroke-dasharray="5 4" /><polygon points="876,266 871.5,274 880.5,274" fill="#6E4A7E" /><path d="M738 356 L738 392 L340 392 L340 122" fill="none" stroke="#6E4A7E" stroke-width="2" /><polygon points="340,122 335.5,130 344.5,130" fill="#6E4A7E" /><text x="540" y="412" text-anchor="middle" fill="#4B275F" font-family="'Noto Sans', sans-serif" font-size="12">o resultado vira AST e volta para a expansão</text></g>
+        </svg>
+      </div>
+      <p class="src"><span class="src-tag">Codegen</span><code>lib/pipeline.ex</code> · <code>lib/midfield/macros/macro_expander.ex</code> · <code>lib/backend/compiler.ex</code></p>
+    </section>
+
+    <!-- ===================================================================
+         13. CONTRATO DE EXECUÇÃO E LIMITES ATUAIS
+         =================================================================== -->
+    <section class="slide dark" id="s13" data-theme="dark" data-notes="Cinco frentes de features. Os exemplos mostram a direção pretendida: recursão mútua, predicados do usuário, higiene automática e supervisores ainda não funcionam, e a sintaxe é proposta. Em paralelo, falta provar progresso e preservação para um núcleo mínimo (Pierce, §8.3).">
+      <div>
+        <h2>Próximos passos</h2>
+        <p class="subtitle">Features planejadas; os exemplos usam sintaxe proposta.</p>
+      </div>
+
+      <div class="nx-grid">
+        <div class="nx"><h3>Tipos recursivos</h3><p>Recursão mútua entre aliases.</p><div class="code-plain">;; árvore e floresta se referenciam
+(def-type Tree {:val Int :kids Forest})
+(def-type Forest
+  (U :nil {:head Tree :tail Forest}))</div></div>
+        <div class="nx"><h3>Predicados extensíveis</h3><p>Funções do usuário que estreitam tipos.</p><div class="code-plain">(spec user? (-> [Unknown] (Narrows 0 User)))
+(def user?
+  (_unsafe_ffi :Elixir.Accounts :user? 1))
+(if (user? x) (greet x) :anon) ;; x : User</div></div>
+        <div class="nx"><h3>Otimizações de geração de código</h3><p>Usar os tipos para emitir EAF direto.</p><div class="code-plain" data-lang="elixir"># (+ n 1), com n : Int
+# hoje
+{:call, l, rt(:apply_callee), [...]}
+# meta
+{:op, l, :+, n, {:integer, l, 1}}</div></div>
+        <div class="nx"><h3>Higiene de macros</h3><p>Evitar captura de nomes sem <code>gensym</code> manual.</p><div class="code-plain">(def-macro my-or [a b]
+  (quote (let [v (unquote a)]
+    (if v v (unquote b)))))
+(let [v 1] (my-or :false v))
+;; hoje: :false (v capturado)
+;; com higiene: 1</div></div>
+        <div class="nx"><h3>Ecossistema BEAM e paralelismo</h3><p>Árvores de supervisão do OTP, com filhos tipados.</p><div class="code-plain">(def-supervisor App
+  {:strategy :one_for_one}
+  (worker Counter 0)         ;; estado: Int
+  (worker Cache {:ttl 60}))
+(App/start)
+;; se Counter cair, só ele reinicia</div></div>
+      </div>
+      <p class="src"><span class="src-tag">Fechamento</span><code>def-type</code>, <code>Narrows</code> e <code>_unsafe_ffi</code> já existem; as extensões acima, ainda não.</p>
+    </section>
+
+    <!-- ===================================================================
+         14. REFERÊNCIAS
+         =================================================================== -->
+    <section class="slide light" id="s14" data-theme="light" data-notes="Livros-texto, BEAM Book, fontes primárias de Lisp, Erlang e subtipagem, e o projeto de tipos do Elixir.">
+      <div>
+        <h2>Referências</h2>
+      </div>
+
+      <ul class="s14-refs">
+        <li><strong>Livro-texto:</strong> Pierce, <em>Types and Programming Languages</em>, MIT Press, 2002</li>
+        <li><strong>Livro-texto:</strong> Cooper e Torczon, <em>Engineering a Compiler</em>, 2ª ed., Morgan Kaufmann, 2011</li>
+        <li>Stenman, <a href="https://blog.stenmans.org/theBeamBook/" target="_blank" rel="noopener"><em>The BEAM Book</em></a></li>
+        <li>McCarthy, <a href="https://www-formal.stanford.edu/jmc/recursive.html" target="_blank" rel="noopener">Recursive Functions of Symbolic Expressions</a>, CACM, 1960 · <a href="https://www-formal.stanford.edu/jmc/history/lisp/lisp.html" target="_blank" rel="noopener">History of Lisp</a>, 1978</li>
+        <li><a href="https://doi.org/10.1145/1238844.1238850" target="_blank" rel="noopener">Armstrong, A History of Erlang, HOPL III, 2007</a> · <a href="https://www.erlang.org/blog/beam-compiler-history/" target="_blank" rel="noopener">A Brief History of the BEAM Compiler</a></li>
+        <li><a href="https://www.erlang.org/doc/system/code_loading.html" target="_blank" rel="noopener">Erlang: Compilation and Code Loading</a> · <a href="https://www.erlang.org/doc/apps/compiler/compile.html" target="_blank" rel="noopener">Erlang: compile</a> · <a href="https://www.erlang.org/doc/apps/erts/absform.html" target="_blank" rel="noopener">Abstract Format</a></li>
+        <li><a href="https://doi.org/10.1145/1391289.1391293" target="_blank" rel="noopener">Frisch, Castagna e Benzaken, Semantic Subtyping, JACM, 2008</a></li>
+        <li><a href="https://doi.org/10.1145/3409006" target="_blank" rel="noopener">Parreaux, Simple-sub, PACMPL (ICFP), 2020</a></li>
+        <li><a href="https://clojure.org/reference/reader" target="_blank" rel="noopener">Clojure: The Reader</a> · <a href="https://gleam.run/documentation/externals/" target="_blank" rel="noopener">Gleam: externals</a></li>
+        <li>Tobin-Hochstadt e Felleisen, <a href="https://www2.ccs.neu.edu/racket/pubs/popl08-thf.pdf" target="_blank" rel="noopener">The Design and Implementation of Typed Scheme</a>, POPL, 2008</li>
+        <li>Castagna, Duboc e Valim, <a href="https://arxiv.org/abs/2306.06391" target="_blank" rel="noopener">The Design Principles of the Elixir Type System</a>, <em>Programming</em> 8(2), 2024</li>
+      </ul>
+
+      <div class="s14-foot">
+        <span>CIn/UFPE · Alexandre Candido, Giovanna Silva, João Pedro Barreto, Leonardo Moreira</span>
+        <span>Documentação: <code>lib/midfield/check/README.md</code> · <code>lib/midfield/macros/README.md</code></span>
+      </div>
+    </section>
+
+    <!-- Progress hairline & minimal HUD -->
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="hud">
+      <button type="button" id="btn-notes" title="Alternar notas (n)">notas [n]</button>
+      <div class="hud-dots" id="hud-dots" aria-hidden="true"></div>
+      <span id="hud-counter">1 / 24</span>
+    </div>
+
+    <div class="notes-drawer" id="notes-drawer" aria-hidden="true">
+      <div class="notes-lbl">Notas do apresentador [n para fechar]</div>
+      <div id="notes-text"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+(() => {
+  const SLIDES = [
+    { id: 's0',  steps: 1, theme: 'dark'  },
+    { id: 's1',  steps: 4, theme: 'dark'  },
+    { id: 'slisp', steps: 1, theme: 'light' },
+    { id: 'sbeam', steps: 1, theme: 'light' },
+    { id: 'ssyn', steps: 2, theme: 'dark'  },
+    { id: 'sexpr', steps: 2, theme: 'dark'  },
+    { id: 'smacro', steps: 5, theme: 'light' },
+    { id: 'stipos', steps: 1, theme: 'dark' },
+    { id: 's4',  steps: 2, theme: 'light', applyAt: 1 },
+    { id: 's3',  steps: 3, theme: 'dark'  },
+    { id: 's5',  steps: 5, theme: 'light' },
+    { id: 's6',  steps: 4, theme: 'dark'  },
+    { id: 's7',  steps: 2, theme: 'light' },
+    { id: 's8',  steps: 5, theme: 'dark' },
+    { id: 'srun', steps: 1, theme: 'dark' },
+    { id: 's11', steps: 2, theme: 'light' },
+    { id: 's10', steps: 2, theme: 'dark'  },
+    { id: 'sgen', steps: 4, theme: 'dark' },
+    { id: 'sbin', steps: 2, theme: 'light' },
+    { id: 's13', steps: 1, theme: 'dark'  },
+    { id: 's14', steps: 1, theme: 'light' }
+  ];
+
+  const totalSteps = SLIDES.reduce((acc, s) => acc + s.steps, 0);
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let slideIdx = 0;
+  let stepIdx = 0;
+
+  const stage = document.getElementById('stage');
+  const progressFill = document.getElementById('progress-fill');
+  const hudDots = document.getElementById('hud-dots');
+  const hudCounter = document.getElementById('hud-counter');
+  const notesDrawer = document.getElementById('notes-drawer');
+  const notesText = document.getElementById('notes-text');
+
+  /* =========================================================================
+     SLIDE 1
+     ========================================================================= */
+  const s1Captions = [
+    { text: 'Primeiro os dados: uma leitura é uma temperatura ou um erro.', note: 'Reading = [:temp Int] | [:error Str]' },
+    { text: 'cond não é nativo: uma macro recursiva o reescreve em ifs.', note: '(cond a x :else y)  →  (if a x y)' },
+    { text: 'switch abre cada caso da união; esquecer um impede a compilação.', note: 'sem :error → "tipos restantes: [:error Str]"' },
+    { text: 'Só depois de passar pela checagem o programa roda na BEAM.', note: 'saída real do exil' }
+  ];
+
+  function renderS1(step) {
+    document.getElementById('s1-caption').textContent = s1Captions[step].text;
+    document.getElementById('s1-note').textContent = s1Captions[step].note;
+    const isLast = step === 3;
+    document.querySelectorAll('#s1 .s1-block').forEach((el) => {
+      const s = Number(el.dataset.step);
+      el.classList.remove('hidden', 'dim', 'focus');
+      if (s > step) el.classList.add('hidden');
+      else if (s === step) el.classList.add('focus');
+      else if (!isLast) el.classList.add('dim');
+    });
+  }
+
+  /* =========================================================================
+     SLIDE 3 — Lattice
+     ========================================================================= */
+  const s3States = [
+    {
+      text: 'Unknown (⊤) recebe qualquer valor, mas não deixa usá-lo antes de um teste com is?.',
+      code: '(spec x Unknown) (def x 41)\n(if (is? x Int) (+ x 1) 0)  ;; => 42',
+      hiNodes: ['ln-unk'],
+      hiEdges: ['le-u-num', 'le-u-str', 'le-u-atom', 'le-u-fn']
+    },
+    {
+      text: 'Subtipo é subconjunto: Int e Float cabem em (U Int Float), limite que a inferência encontra sozinha.',
+      code: '(def double (fn [n] (+ n n)))\n[(double 2) (double 2.5)]  ;; => {4, 5.0}',
+      hiNodes: ['ln-num', 'ln-int', 'ln-flt'],
+      hiEdges: ['le-num-i', 'le-num-f']
+    },
+    {
+      text: 'Never (⊥) é o conjunto vazio: o que sobra quando todos os casos foram tratados.',
+      code: ';; quando todos os ramos são cobertos:\n(Prelude/absurd v)  ;; exige v : Never',
+      hiNodes: ['ln-nev'],
+      hiEdges: ['le-i-n', 'le-f-n', 'le-s-n', 'le-a-n', 'le-fn-n']
+    }
+  ];
+
+  function renderS3(step) {
+    const st = s3States[step];
+    const isLast = step === 2;
+    document.getElementById('s3-text').textContent = st.text;
+    document.getElementById('s3-code').textContent = st.code;
+    highlight(document.getElementById('s3-code'));
+    document.querySelectorAll('#s3 .lat-node').forEach((n) => {
+      n.classList.toggle('dim', !isLast && !st.hiNodes.includes(n.id));
+    });
+    document.querySelectorAll('#s3 .lat-edge').forEach((e) => {
+      e.classList.toggle('hi', st.hiEdges.includes(e.id));
+      e.classList.toggle('dim', !isLast && !st.hiEdges.includes(e.id));
+    });
+  }
+
+  /* =========================================================================
+     SLIDE 4 — Sets
+     ========================================================================= */
+  /* =========================================================================
+     SLIDE 5 — Narrowing & Exhaustiveness (new switch syntax)
+     ========================================================================= */
+  const s5States = [
+    {
+      caption: 'No início, v pode ser Int, Str ou :none.',
+      active: ['sw'], removed: [], remain: '(U Int Str :none)', remainColor: '#4B275F',
+      slices: { int: 'whole', str: 'whole', none: 'whole' }, never: false, fb: ''
+    },
+    {
+      caption: 'O caso Int estreita: dentro dele, n pode ser somado.',
+      active: ['c1'], removed: [], remain: '(U Str :none)', remainColor: '#4B275F',
+      slices: { int: 'cut', str: 'whole', none: 'whole' }, never: false, fb: ''
+    },
+    {
+      caption: 'Tratado Str, o verificador sabe que só resta :none.',
+      active: ['c2'], removed: [], remain: ':none', remainColor: '#4B275F',
+      slices: { int: 'cut', str: 'cut', none: 'whole' }, never: false, fb: ''
+    },
+    {
+      caption: 'Com :none o resto é Never: o switch é exaustivo.',
+      active: ['c3'], removed: [], remain: 'Never  (∅)', remainColor: '#4B275F',
+      slices: { int: 'cut', str: 'cut', none: 'cut' },
+      never: true, neverTxt: 'absurd(v) — v : Never (∅)', neverColor: '#4B275F',
+      fb: '<div class="msg-ok">[(to-int 41) (to-int "oi") (to-int :none)]  =&gt;  {42, 1, 0}</div>'
+    },
+    {
+      caption: 'Apague o último caso e o erro diz exatamente o que faltou.',
+      active: [], errFocus: ['sw'], removed: ['c3'], remain: ':none  ≠  Never', remainColor: '#C44958',
+      slices: { int: 'cut', str: 'cut', none: 'err' },
+      never: true, neverTxt: 'rejeitado: :none ainda pode chegar aqui', neverColor: '#C44958',
+      fb: '<span class="lbl-err">✕ Erro de compilação</span><div class="msg-err">as exige (U Int Str), recebeu (U Int Str :none); tipos restantes: :none na linha 5 (na expansão de switch)</div>'
+    }
+  ];
+
+  function renderS5(step) {
+    const st = s5States[step];
+    const isLast = step === 4;
+    const cap = document.getElementById('s5-caption');
+    cap.textContent = st.caption;
+    cap.style.color = st.errFocus ? '#7A1C28' : '';
+    cap.style.fontWeight = st.errFocus ? '600' : '';
+
+    document.querySelectorAll('#s5 .s5-line').forEach((el) => {
+      const k = el.dataset.l;
+      el.classList.remove('dim', 'active', 'removed', 'err-focus');
+      if (st.removed.includes(k)) el.classList.add('removed');
+      else if (st.errFocus && st.errFocus.includes(k)) el.classList.add('err-focus');
+      else if (st.active.includes(k)) el.classList.add('active');
+      else if (!isLast) el.classList.add('dim');
+    });
+
+    const rTxt = document.getElementById('s5-remain-txt');
+    rTxt.textContent = st.remain;
+    rTxt.setAttribute('fill', st.remainColor);
+
+    const applySlice = (id, mode, fill, isNone) => {
+      const g = document.getElementById(id);
+      const p = g.querySelector('path');
+      const texts = g.querySelectorAll('text');
+      if (mode === 'whole') {
+        g.style.transform = 'translate(0px, 0px)';
+        p.setAttribute('fill', fill);
+        p.removeAttribute('stroke');
+        p.removeAttribute('stroke-width');
+        texts.forEach((t) => t.setAttribute('fill', isNone ? '#141118' : '#FFFFFF'));
+      } else if (mode === 'cut') {
+        g.style.transform = 'translate(22px, 0px)';
+        p.setAttribute('fill', '#EAE3F2');
+        p.setAttribute('stroke', '#867A96');
+        p.setAttribute('stroke-width', '1.6');
+        texts.forEach((t) => t.setAttribute('fill', '#4B275F'));
+      } else {
+        g.style.transform = 'translate(0px, 0px)';
+        p.setAttribute('fill', '#FDECEC');
+        p.setAttribute('stroke', '#B53D4C');
+        p.setAttribute('stroke-width', '2.5');
+        texts.forEach((t) => t.setAttribute('fill', '#7A1C28'));
+      }
+    };
+
+    applySlice('sl-int',  st.slices.int,  '#4B275F', false);
+    applySlice('sl-str',  st.slices.str,  '#6E4A7E', false);
+    applySlice('sl-none', st.slices.none, '#B39DDB', true);
+
+    const nev = document.getElementById('sl-never');
+    nev.style.opacity = st.never ? '1' : '0';
+    if (st.never) {
+      const nt = document.getElementById('sl-never-txt');
+      nt.textContent = st.neverTxt;
+      nt.setAttribute('fill', st.neverColor);
+    }
+
+    document.getElementById('s5-feedback').innerHTML = st.fb;
+  }
+
+  /* =========================================================================
+     SLIDE 6 — Overloading
+     ========================================================================= */
+  function renderS6(step) {
+    const caps = [
+      'Escreve-se cada assinatura junto do corpo que a cumpre.',
+      'Com um Int, roda o primeiro corpo e o resultado é Int.',
+      'Com um Str, roda o segundo corpo e o resultado é Str.',
+      'Nada mágico no compilador: a macro gera interseção, testes e absurd.'
+    ];
+    document.getElementById('s6-caption').textContent = caps[step];
+    const isExp = step === 3;
+    document.getElementById('s6-flow-layer').classList.toggle('hidden', isExp);
+    document.getElementById('s6-expand-layer').classList.toggle('hidden', !isExp);
+
+    document.querySelectorAll('#s6 .s6-line').forEach((el) => {
+      const l = el.dataset.l;
+      el.classList.remove('dim', 'active', 'active-str');
+      if (step === 0) el.classList.add((l === 'c1' || l === 'c2') ? 'dim' : 'active');
+      else if (step === 1) el.classList.add((l === 'b1' || l === 'c1') ? 'active' : 'dim');
+      else if (step === 2) el.classList.add((l === 'b2' || l === 'c2') ? 'active' : 'dim');
+      if (step === 2 && (l === 'b2' || l === 'c2')) el.classList.add('active-str');
+    });
+
+    const fpInt = document.getElementById('fp-int');
+    const fpStr = document.getElementById('fp-str');
+    const pInt  = document.getElementById('fp-int-pulse');
+    const pStr  = document.getElementById('fp-str-pulse');
+    const fnB1  = document.getElementById('fn-b1');
+    const fnB2  = document.getElementById('fn-b2');
+    const inVal = document.getElementById('fn-in-val');
+    const inTy  = document.getElementById('fn-in-ty');
+
+    fpInt.className.baseVal = 'flow-path';
+    fpStr.className.baseVal = 'flow-path';
+    pInt.className.baseVal  = 'flow-pulse';
+    pStr.className.baseVal  = 'flow-pulse';
+    fnB1.classList.remove('dim');
+    fnB2.classList.remove('dim');
+
+    if (step === 0) {
+      inVal.textContent = 'x';
+      inTy.textContent = 'Int | Str';
+      inTy.setAttribute('fill', '#C5B1EC');
+    } else if (step === 1) {
+      inVal.textContent = '41';
+      inTy.textContent = ': Int';
+      inTy.setAttribute('fill', '#C5B1EC');
+      fpInt.classList.add('active-int');
+      pInt.classList.add('run-int');
+      fpStr.classList.add('dim');
+      fnB2.classList.add('dim');
+    } else if (step === 2) {
+      inVal.textContent = '"exil"';
+      inTy.textContent = ': Str';
+      inTy.setAttribute('fill', '#F2D06B');
+      fpStr.classList.add('active-str');
+      pStr.classList.add('run-str');
+      fpInt.classList.add('dim');
+      fnB1.classList.add('dim');
+    }
+  }
+
+  /* =========================================================================
+     SLIDES 7 — Generics & type guard
+     ========================================================================= */
+  const show = (id, on) => document.getElementById(id).classList.toggle('off', !on);
+  const caption = (id, text) => { document.getElementById(id).textContent = text; };
+
+  function renderS7(step) {
+    document.getElementById('s7-title').textContent = step === 0
+      ? 'Quando generalizar perde informação'
+      : 'Genéricos: o tipo que entra é o tipo que sai';
+    show('s7-rules', step === 1);
+    caption('s7-caption', [
+      'Uma união aceita os dois números, mas esquece qual entrou.',
+      'Um genérico limitado por Num preserva o tipo de cada chamada.'
+    ][step]);
+    [0, 1].forEach((i) => { show('s7-c' + i, i === step); show('s7-l' + i, i === step); });
+  }
+
+  /* =========================================================================
+     SLIDES 10 — Codegen
+     ========================================================================= */
+  function renderGen(step) {
+    caption('sgen-caption', [
+      'Uma aplicação vira uma chamada remota ao runtime.',
+      'O if vira um case sobre a veracidade da condição.',
+      'Uma função anônima vira um fun, embrulhado com o seu contrato.',
+      'Uma definição registra o nome no ambiente.'
+    ][step]);
+    document.querySelectorAll('#sgen .tr-row[data-r]').forEach((el) => {
+      el.classList.toggle('on', Number(el.dataset.r) === step);
+      el.classList.toggle('off', Number(el.dataset.r) !== step);
+    });
+  }
+
+  function renderBin(step) {
+    caption('sbin-caption', [
+      'CLI e REPL entram pelo mesmo caminho, do parser ao backend.',
+      'Para rodar uma macro, o MacroExpander reusa o pipeline em tempo de compilação.'
+    ][step]);
+    show('sbin-macro', step >= 1);
+  }
+
+  /* =========================================================================
+     SLIDE 8 — Recursive types & bad recursion
+     ========================================================================= */
+  function renderS8(step) {
+    // 0: lista · 1-2: total (regra geral, aplicada) · 3-4: macro
+    const left = 'No def-type, o nome pode reaparecer dentro da própria definição.';
+    const right = 'Sem spec, o retorno é inferido: o caso base tem de servir a quem usa a chamada recursiva.';
+    caption('s8-caption', [
+      left, right, right,
+      'Type/prev cita a definição anterior, e uma macro escreve a nova.',
+      'A união cresce, e o que ficou de fora continua recusado.'
+    ][step]);
+    const c0 = document.getElementById('s8-c0');
+    const c1 = document.getElementById('s8-c1');
+    c0.classList.toggle('dim', step >= 1);
+    c1.classList.toggle('dim', step < 1);
+    c1.classList.toggle('applied', step >= 2);
+    show('s8-c1', step < 3);
+    show('s8-c2', step >= 3);
+    show('s8-t3', step === 3);
+    show('s8-t4', step === 4);
+  }
+
+  /* =========================================================================
+     SLIDE 10 — Pipeline
+     ========================================================================= */
+  function renderS10(step) {
+    document.getElementById('s10-sub').textContent = step === 0
+      ? 'Front-end e Midfield: parser, expansão de macros e checagem por conjuntos.'
+      : 'Back-end: a árvore tipada vira Erlang Abstract Format, e o compilador do Erlang faz o resto.';
+
+    // Last step (1): all stages and EAF return to full brightness
+    [0, 1, 2, 3, 4, 5].forEach((i) => {
+      document.getElementById('ps-' + i).classList.toggle('dim', step === 0 && i >= 4);
+    });
+    show('s10-forms', step === 0);
+    show('s10-out', step === 1);
+  }
+
+  /* =========================================================================
+     SLIDE 11 — FFI
+     ========================================================================= */
+  function renderS11(step) {
+    caption('s11-caption', [
+      'Com spec, _ffi confere a promessa em execução.',
+      'Cada círculo é uma definição da stdlib apoiada em uma função do Erlang ou do Elixir.'
+    ][step]);
+    show('s11-c0', step === 1);
+    show('s11-c1', step === 0);
+  }
+
+  function renderSyntax(id, step) {
+    // último passo: todas as linhas em destaque
+    const rows = document.querySelectorAll(`#${id} .syn-row`);
+    rows.forEach((el, i) => {
+      el.classList.toggle('hidden', i > step);
+      el.classList.toggle('dim', i < step && step < rows.length - 1);
+    });
+  }
+
+  /* =========================================================================
+     ÁRVORES — listas são arrays, tuplas são {t: []}
+     ========================================================================= */
+  const T = (...t) => ({ t });
+
+  function drawTree(svg, forms) {
+    const GAP = 14, ROW = 66;
+    let x = 0, depth = 0, edges = '', nodes = '';
+    function walk(n, d) {
+      depth = Math.max(depth, d);
+      const kids = Array.isArray(n) ? n : n.t;
+      const label = kids ? (Array.isArray(n) ? '( )' : '[ ]') : n;
+      const w = Math.max(40, label.length * 10.5 + 18);
+      const y = d * ROW + 20;
+      let cx;
+      if (kids) {
+        const pts = kids.map((k) => walk(k, d + 1));
+        cx = (pts[0].x + pts[pts.length - 1].x) / 2;
+        pts.forEach((p) => { edges += `<path d="M${cx} ${y + 17}L${p.x} ${p.y - 17}"/>`; });
+      } else {
+        cx = x + w / 2;
+        x += w + GAP;
+      }
+      const kind = kids ? (Array.isArray(n) ? 'list' : 'tuple') : 'leaf';
+      const text = label.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      nodes += `<g class="${kind} ${label === '|' ? 'c1' : ''}"><rect x="${cx - w / 2}" y="${y - 17}" width="${w}" height="34" rx="${kind === 'tuple' ? 4 : 17}"/><text x="${cx}" y="${y + 6}">${text}</text></g>`;
+      return { x: cx, y };
+    }
+    forms.forEach((f) => { walk(f, 0); x += 20; });
+    const width = x - 20 - GAP, height = depth * ROW + 40;
+    const vw = Math.max(width, 440), vh = Math.max(height, 250);
+    svg.setAttribute('viewBox', `${(width - vw) / 2 - 4} ${(height - vh) / 2 - 4} ${vw + 8} ${vh + 8}`);
+    svg.innerHTML = edges + nodes;
+  }
+
+  const exprTrees = [
+    [['def', 'twice', ['fn', T('n'), ['*', 'n', '2']]], ['twice', '21']],
+    [['quote', T('name', 'params', '|', 'body')]]
+  ];
+
+  function renderExpr(step) {
+    document.querySelectorAll('#sexpr .ex-panel').forEach((el) => {
+      el.classList.toggle('on', Number(el.dataset.step) === step);
+    });
+    drawTree(document.getElementById('ex-tree'), exprTrees[step]);
+  }
+
+  let macStep = 0;
+
+  /* um fantasma de cada trecho voa de um bloco ao outro */
+  function flyPart(fromBox, toBox, part) {
+    if (reducedMotion) return;
+    const from = document.querySelector(`#${fromBox} .mp${part}`);
+    document.querySelectorAll(`#${toBox} .mp${part}`).forEach((to) => {
+      const a = from.getBoundingClientRect();
+      const b = to.getBoundingClientRect();
+      const ghost = document.createElement('span');
+      ghost.className = `mac-fly mp${part} lit`;
+      ghost.textContent = from.textContent;
+      ghost.style.cssText = `left:${a.left}px;top:${a.top}px;font-size:${getComputedStyle(from).fontSize}`;
+      document.body.appendChild(ghost);
+      ghost.animate([
+        { transform: 'none', opacity: 1 },
+        { transform: `translate(${b.left - a.left}px, ${b.top - a.top}px)`, opacity: 0.85 }
+      ], { duration: 900, easing: 'cubic-bezier(0.65, 0, 0.25, 1)' }).onfinish = () => ghost.remove();
+    });
+  }
+
+  function renderMacro(step) {
+    const caps = [
+      'A macro recebe a chamada como árvore: nada foi avaliado.',
+      'O primeiro argumento, o símbolo twice, vira name.',
+      'A tupla [n] chega inteira em params.',
+      'A barra | recolhe todas as expressões restantes em body.',
+      'unquote preenche o molde, e a árvore nova toma o lugar da chamada.'
+    ];
+    document.getElementById('mac-caption').textContent = caps[step];
+    const active = [0, 1, 1, 1, 2][step];
+    ['mac-call', 'mac-def', 'mac-exp'].forEach((id, i) => {
+      const el = document.getElementById(id);
+      el.classList.toggle('off', i > (step === 0 ? 0 : step < 4 ? 1 : 2));
+      el.classList.toggle('on', i === active);
+    });
+    document.getElementById('mac-a1').classList.toggle('off', step < 1);
+    document.getElementById('mac-a2').classList.toggle('off', step < 4);
+    document.getElementById('mac-def').classList.toggle('working', step > 0);
+    document.querySelectorAll('#smacro .mp').forEach((el) => {
+      const n = Number(el.dataset.part);
+      el.classList.toggle('lit', step >= n);
+      el.classList.toggle('now', step === n);
+    });
+    document.querySelectorAll('.mac-fly').forEach((el) => el.remove());
+    if (step === macStep + 1) {
+      if (step < 4) flyPart('mac-call', 'mac-def', step);
+      else [1, 2, 3].forEach((n) => flyPart('mac-def', 'mac-exp', n));
+    }
+    macStep = step;
+  }
+
+  /* passar o mouse num trecho destaca seus pares nos três blocos */
+  document.querySelectorAll('#smacro .mp').forEach((el) => {
+    const mark = (on) => document.querySelectorAll(`#smacro .mp${el.dataset.part}`)
+      .forEach((p) => p.classList.toggle('hover', on));
+    el.addEventListener('mouseenter', () => mark(true));
+    el.addEventListener('mouseleave', () => mark(false));
+  });
+
+  /* =========================================================================
+     SYNTAX HIGHLIGHTING — colore o texto ainda sem tok-* em todo código
+     ========================================================================= */
+  const LANGS = {
+    lisp: {
+      re: /(;;.*)|("[^"\n]*")|(:[A-Za-z_][\w?!-]*)|(<:|->)|([()\[\]{}])|([^\s()\[\]{}";]+)/g,
+      kw: /^(def|def-type|def-macro|defn|def-overload|fn|let|if|quote|unquote|unquote-splicing|spec|switch|case|forall|import|type-of|_ffi|_unsafe_ffi)$/,
+      cls: ['cm', 'str', 'at', 'ty', 'par', null]
+    },
+    erlang: {
+      re: /(%.*)|("[^"\n]*")|('[^'\n]*')|(\.\.\.)|([()\[\]{},.])|([^\s()\[\]{},."']+)/g,
+      kw: /^(attribute|function|clause|var)$/, cls: ['cm', 'str', 'at', 'par', 'par', null]
+    },
+    elixir: {
+      re: /(#.*)|("[^"\n]*")|(:(?:[A-Za-z_]\w*\??|\+))|(…)|([()\[\]{},.])|([^\s()\[\]{},."…:]+)/g,
+      kw: /^(rt|lit)$/, cls: ['cm', 'str', 'at', 'par', 'par', null]
+    }
+  };
+
+  function highlight(root, name = 'lisp') {
+    const lang = LANGS[name];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    let prev = '';
+    nodes.forEach((node) => {
+      const text = node.textContent;
+      if (node.parentElement.closest('[class*="tok-"], [class*="s6-hi"], .s1-out')) {
+        prev = text.trim().split(/(?<=[(\[])|\s+/).pop() || prev;
+        return;
+      }
+      const out = document.createDocumentFragment();
+      let last = 0;
+      for (const m of text.matchAll(lang.re)) {
+        const tok = m[0];
+        let cls = lang.cls[m.slice(1).findIndex((g) => g !== undefined)];
+        if (!cls) {
+          if (/^-?\d+(\.\d+)?$/.test(tok)) cls = 'num';
+          else if (lang.kw.test(tok)) cls = 'kw';
+          else if (/^([A-Z][A-Za-z]*$|&$)/.test(tok)) cls = 'ty';
+          else if (name === 'lisp' && (prev.endsWith('(') || /^(def|defn|def-macro|spec|def-overload)$/.test(prev))) cls = 'fn';
+        }
+        prev = tok;
+        if (!cls) continue;
+        const span = document.createElement('span');
+        span.className = `tok-${cls}`;
+        span.textContent = tok;
+        out.append(text.slice(last, m.index), span);
+        last = m.index + tok.length;
+      }
+      out.append(text.slice(last));
+      node.replaceWith(out);
+    });
+  }
+
+  document.querySelectorAll('.code-plain, .s1-block, .s5-line, .s6-line, .s6-expand-code, .s6-note-code, .s4-expr')
+    .forEach((el) => highlight(el, el.dataset.lang));
+
+  /* =========================================================================
+     DECK ENGINE
+     ========================================================================= */
+  function globalStepIndex() {
+    let n = 0;
+    for (let i = 0; i < slideIdx; i++) n += SLIDES[i].steps;
+    return n + stepIdx;
+  }
+
+  let shownId = null;
+
+  /* FLIP: a marca do slide que entra parte da posição/tamanho da que sai */
+  function morphBrand(fromId, toId) {
+    const from = document.querySelector(`#${fromId} .lockup`);
+    const to = document.querySelector(`#${toId} .lockup`);
+    to.getAnimations().forEach((a) => a.cancel());
+    const a = from.getBoundingClientRect();
+    const b = to.getBoundingClientRect();
+    to.animate([
+      { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})` },
+      { transform: 'none' }
+    ], { duration: 850, easing: 'cubic-bezier(0.65, 0, 0.25, 1)' });
+  }
+
+  function render() {
+    const nextId = SLIDES[slideIdx].id;
+    if (nextId !== shownId) {
+      const pair = ['s0', 's1'];
+      const morph = !reducedMotion && pair.includes(shownId) && pair.includes(nextId);
+      stage.classList.toggle('morph', morph);
+      if (morph) morphBrand(shownId, nextId);
+      shownId = nextId;
+    }
+    SLIDES.forEach((s, i) => {
+      document.getElementById(s.id).classList.toggle('active', i === slideIdx);
+    });
+
+    const cur = SLIDES[slideIdx];
+    stage.classList.toggle('is-light', cur.theme === 'light');
+
+    const handlers = {
+      s1: renderS1, ssyn: (n) => renderSyntax('ssyn', n), sexpr: renderExpr, smacro: renderMacro,
+      s3: renderS3, s5: renderS5, s6: renderS6, s7: renderS7, sgen: renderGen, sbin: renderBin, s8: renderS8,
+      s10: renderS10, s11: renderS11
+    };
+    const applied = cur.applyAt !== undefined && stepIdx >= cur.applyAt;
+    document.getElementById(cur.id).classList.toggle('applied', applied);
+    if (handlers[cur.id]) handlers[cur.id](applied ? stepIdx - 1 : stepIdx);
+
+    const pct = ((globalStepIndex() + 1) / totalSteps) * 100;
+    progressFill.style.width = pct + '%';
+    hudCounter.textContent = `${slideIdx + 1} / ${SLIDES.length}`;
+
+    hudDots.innerHTML = '';
+    for (let i = 0; i < cur.steps; i++) {
+      const d = document.createElement('span');
+      d.className = 'hud-dot' + (i === stepIdx ? ' on' : '');
+      hudDots.appendChild(d);
+    }
+
+    const slideEl = document.getElementById(cur.id);
+    notesText.textContent = slideEl.dataset.notes || '';
+
+    const hash = `#${slideIdx + 1}-${stepIdx}`;
+    if (location.hash !== hash) history.replaceState(null, '', hash);
+  }
+
+  function next() {
+    if (stepIdx < SLIDES[slideIdx].steps - 1) stepIdx++;
+    else if (slideIdx < SLIDES.length - 1) { slideIdx++; stepIdx = 0; }
+    render();
+  }
+
+  function prev() {
+    if (stepIdx > 0) stepIdx--;
+    else if (slideIdx > 0) { slideIdx--; stepIdx = SLIDES[slideIdx].steps - 1; }
+    render();
+  }
+
+  function toggleNotes() {
+    const open = notesDrawer.classList.toggle('open');
+    notesDrawer.setAttribute('aria-hidden', String(!open));
+  }
+
+  function goFromHash() {
+    const m = location.hash.match(/^#(\d+)(?:-(\d+))?$/);
+    if (!m) return;
+    const s = Math.max(0, Math.min(SLIDES.length - 1, Number(m[1]) - 1));
+    const st = m[2] !== undefined ? Math.max(0, Math.min(SLIDES[s].steps - 1, Number(m[2]))) : 0;
+    slideIdx = s;
+    stepIdx = st;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+      e.preventDefault(); next();
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      e.preventDefault(); prev();
+    } else if (e.key === 'n' || e.key === 'N') {
+      e.preventDefault(); toggleNotes();
+    } else if (e.key === 'Home') {
+      slideIdx = 0; stepIdx = 0; render();
+    } else if (e.key === 'End') {
+      slideIdx = SLIDES.length - 1; stepIdx = SLIDES[slideIdx].steps - 1; render();
+    }
+  });
+
+  document.getElementById('btn-notes').addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleNotes();
+  });
+
+  notesDrawer.addEventListener('click', (e) => e.stopPropagation());
+
+  stage.addEventListener('click', (e) => {
+    if (e.target.closest('a, button')) return;
+    const rect = stage.getBoundingClientRect();
+    if (e.clientX - rect.left < rect.width * 0.25) prev();
+    else next();
+  });
+
+  window.addEventListener('hashchange', () => { goFromHash(); render(); });
+
+  goFromHash();
+  render();
+})();
+</script>
+</body>
+</html>
