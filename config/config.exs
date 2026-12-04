@@ -1,3 +1,3 @@
 import Config
 
-config :exil, engine: Backend.Interpreter
+config :exil, engine: Backend.Compiler
