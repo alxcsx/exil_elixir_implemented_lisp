@@ -1,0 +1,55 @@
+(def-module Extra
+  (import Ast)
+  (import List)
+
+  (def-macro assert [cond msg]
+    (quote (if (unquote cond) :true (Prelude/panic (unquote msg)))))
+
+  (spec overload-fresh-arguments (-> [Int] Unknown))
+  (defn overload-fresh-arguments [arity]
+    (if (== arity 0)
+      (list)
+      (append (list (gensym)) (overload-fresh-arguments (- arity 1)))))
+
+  (spec overload-expand-clauses (-> [Unknown Int Unknown] [Unknown Unknown]))
+  (defn overload-expand-clauses [clauses arity subject]
+    (if (== clauses (list))
+      [(list) (quote (Prelude/absurd (unquote subject)))]
+      (let [clause (Ast/elements (head clauses))]
+        (assert (>= (length clause) 3) "ramo de def-overload exige assinatura, parâmetros e corpo")
+        (let [signature (head clause)
+              tail-items (tail clause)
+              params (head tail-items)
+              body (tail tail-items)
+              arrow (Ast/elements signature)]
+          (assert (== (length arrow) 3) "def-overload exige assinatura (-> [tipos] retorno)")
+          (assert (== (Ast/name (head arrow)) :->) "def-overload exige assinatura (-> [tipos] retorno)")
+          (let [types (head (tail arrow))]
+            (assert (Ast/tuple? types) "def-overload exige uma tupla de tipos")
+            (assert (Ast/tuple? params) "def-overload exige uma tupla de parâmetros")
+            (assert (== (length (Ast/elements params)) (length (Ast/elements types)))
+              "parâmetros de def-overload devem ter a mesma aridade da assinatura")
+            (assert (== (length (Ast/elements params)) arity)
+              "ramos de def-overload devem ter a mesma aridade")
+            (let [[signatures fallback] (overload-expand-clauses (tail clauses) arity subject)]
+              [(append (list signature) signatures)
+               (quote (if (Prelude/is? (unquote subject) (unquote types))
+                        (let [(unquote params) (unquote subject)] (unquote-splicing body))
+                        (unquote fallback)))]))))))
+
+  (def-macro def-overload [name first | rest]
+    (let [first-elements (Ast/elements first)]
+      (assert (>= (length first-elements) 3) "ramo de def-overload exige assinatura, parâmetros e corpo")
+      (let [arity (length (Ast/elements (head (tail first-elements))))
+            args (overload-fresh-arguments arity)
+            subject (gensym)
+            clauses (append (list first) (Ast/elements rest))
+            [signatures dispatch] (overload-expand-clauses clauses arity subject)]
+        (Ast/module :nil
+          (list
+            (quote (spec (unquote name) (& (unquote-splicing signatures))))
+            (quote (def (unquote name)
+                     (fn [(unquote-splicing args)]
+                       (let [(unquote subject) [(unquote-splicing args)]]
+                         (unquote dispatch))))))))))
+)
