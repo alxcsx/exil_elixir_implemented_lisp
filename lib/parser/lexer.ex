@@ -1,15 +1,7 @@
 defmodule Parser.Lexer do
   @moduledoc """
-  Analisador léxico: código-fonte vira uma lista plana de tokens.
-
-  Formato dos tokens:
-
-      {:"(", linha}                    estruturais: ( ) [ ] { }
-      {:integer,    linha, 42}
-      {:float,      linha, 3.14}
-      {:string,     linha, "texto"}
-      {:symbol,     linha, :chave}     vindo de  :chave
-      {:identifier, linha, "nome"}     vira átomo no SyntaxAnalyzer
+  Converte texto Exil em tokens anotados com número de linha.
+  Recebe string de código; devolve `{:ok, tokens}` ou `{:error, motivo}`.
   """
   # esse formato guarda a linha pra o retorno de erros ser mais preciso. Esse formato especifico tambem é o usado em leex, yecc
 

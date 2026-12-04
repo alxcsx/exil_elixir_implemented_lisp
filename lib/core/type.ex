@@ -1,251 +1,166 @@
 defmodule Core.Type do
   @moduledoc """
-  Regras puras da álgebra do sistema de tipos, verificação de subtipagem
-  e reflexão de tipos em tempo de execução.
-
-  Totalmente desacoplado de fases do compilador (`Midfield` e `Parser`).
+  Define a representação canônica de tipos e operações `join`, `meet`, subtipagem e `of_value/1`.
+  Recebe descritores de tipo ou valores em execução; devolve tipos canônicos ou booleanos.
   """
 
-  @primitive_types [:Any, :Int, :Float, :Symbol, :Str, :List, :Tuple, :Map]
+  alias Core.AST
+  alias Core.Type.{Format, Narrow, Subtype}
+
+  @primitive_types [:Never, :Unknown, :Int, :Float, :Symbol, :Str, :List, :Tuple, :Map]
 
   defmodule FunctionValue do
-    @moduledoc "Função acompanhada da assinatura verificada pelo checker."
+    @moduledoc """
+    Envolve uma função executável da BEAM acompanhada de sua assinatura de tipo.
+    """
+
     defstruct [:callable, :signature]
   end
 
   @doc "Retorna a lista de tipos primitivos da linguagem."
   def primitive_types, do: @primitive_types
 
-  @doc """
-  Verifica se o tipo `actual` é subtipo de `expected`.
-  """
-  def subtype?(_actual, :Any), do: true
+  defdelegate format(type), to: Format
+  defdelegate subtype?(actual, expected), to: Subtype
+  defdelegate overlap?(left, right), to: Subtype
+  defdelegate testable(type), to: Narrow
+  defdelegate refine(type, pattern), to: Narrow
+  defdelegate subtract(type, pattern), to: Narrow
 
-  def subtype?({:Union, alternatives}, expected) do
-    Enum.all?(alternatives, &subtype?(&1, expected))
-  end
-
-  def subtype?(actual, {:Union, alternatives}) do
-    Enum.any?(alternatives, &subtype?(actual, &1))
-  end
-
-  def subtype?(actual, {:Intersection, requirements}) do
-    Enum.all?(requirements, &subtype?(actual, &1))
-  end
-
-  def subtype?({:Intersection, requirements}, expected) do
-    Enum.any?(requirements, &subtype?(&1, expected)) or
-      case merge_map_requirements(requirements) do
-        {:ok, merged} -> subtype?({:Map, merged}, expected)
-        :error -> false
-      end
-  end
-
-  def subtype?({:Symbol, _value}, :Symbol), do: true
-
-  def subtype?({:Tuple, actual}, {:Tuple, expected}) do
-    length(actual) == length(expected) and
-      Enum.zip(actual, expected)
-      |> Enum.all?(fn {element, required} -> subtype?(element, required) end)
-  end
-
-  def subtype?({:Tuple, _elements}, :Tuple), do: true
-
-  def subtype?({:Map, actual}, {:Map, expected}) do
-    Enum.all?(expected, fn {key, required_type} ->
-      case Map.fetch(actual, key) do
-        {:ok, actual_type} -> subtype?(actual_type, required_type)
-        :error -> false
-      end
-    end)
-  end
-
-  def subtype?({:Map, _fields}, :Map), do: true
-
-  def subtype?({:List, actual}, {:List, expected}),
-    do: subtype?(actual, expected)
-
-  def subtype?({:List, _element}, :List), do: true
-
-  def subtype?({:Fn, actual_args, actual_result}, {:Fn, expected_args, expected_result}) do
-    length(actual_args) == length(expected_args) and
-      Enum.zip(actual_args, expected_args)
-      |> Enum.all?(fn {actual_arg, expected_arg} -> subtype?(expected_arg, actual_arg) end) and
-      subtype?(actual_result, expected_result)
-  end
-
-  def subtype?({:Fn, _arguments, _result}, :Fn), do: true
-
-  def subtype?(type, type), do: true
-  def subtype?(_actual, _expected), do: false
-
-  @doc "Verifica se dois tipos podem descrever algum mesmo valor."
-  def overlap?(:Any, _), do: true
-  def overlap?(_, :Any), do: true
-  def overlap?({:type_var, _}, _), do: true
-  def overlap?(_, {:type_var, _}), do: true
-  def overlap?({:Union, members}, type), do: Enum.any?(members, &overlap?(&1, type))
-  def overlap?(type, {:Union, members}), do: Enum.any?(members, &overlap?(type, &1))
-
-  def overlap?({:Intersection, requirements}, type) do
-    case merge_map_requirements(requirements) do
-      {:ok, fields} -> overlap?({:Map, fields}, type)
-      :error -> Enum.all?(requirements, &overlap?(&1, type))
+  @doc "Calcula um supertipo comum."
+  def join(left, right) do
+    cond do
+      subtype?(left, right) -> right
+      subtype?(right, left) -> left
+      match?({:Fn, _, _}, left) and match?({:Fn, _, _}, right) -> join_functions(left, right)
+      true -> union([left, right])
     end
   end
 
-  def overlap?(type, {:Intersection, requirements}),
-    do: overlap?({:Intersection, requirements}, type)
+  defp join_functions({:Fn, a, r}, {:Fn, b, s}) when length(a) == length(b),
+    do: {:Fn, Enum.zip_with(a, b, &meet/2), join(r, s)}
 
-  def overlap?({:Tuple, left}, {:Tuple, right}) do
-    length(left) == length(right) and
-      Enum.zip(left, right) |> Enum.all?(fn {a, b} -> overlap?(a, b) end)
-  end
+  defp join_functions(left, right), do: union([left, right])
 
-  def overlap?({:Map, left}, {:Map, right}) do
-    Enum.all?(left, fn {key, type} ->
-      case Map.fetch(right, key) do
-        {:ok, other} -> overlap?(type, other)
-        :error -> true
-      end
-    end)
-  end
+  @doc "Calcula um subtipo comum conservador."
+  def meet(type, type), do: type
 
-  def overlap?({:List, _}, {:List, _}), do: true
-
-  def overlap?({:Fn, left, result} = actual, {:Fn, right, expected_result} = expected) do
-    length(left) == length(right) and
-      (subtype?(actual, expected) or subtype?(expected, actual) or
-         ((has_type_var?(actual) or has_type_var?(expected)) and
-            overlap?(result, expected_result)))
-  end
-
-  def overlap?({:Map, _}, :Map), do: true
-  def overlap?(:Map, {:Map, _}), do: true
-  def overlap?({:List, _}, :List), do: true
-  def overlap?(:List, {:List, _}), do: true
-  def overlap?({:Tuple, _}, :Tuple), do: true
-  def overlap?(:Tuple, {:Tuple, _}), do: true
-  def overlap?({:Fn, _, _}, :Fn), do: true
-  def overlap?(:Fn, {:Fn, _, _}), do: true
-  def overlap?(left, right), do: subtype?(left, right) or subtype?(right, left)
-
-  defp has_type_var?({:type_var, _}), do: true
-  defp has_type_var?({:Fn, args, result}), do: Enum.any?(args ++ [result], &has_type_var?/1)
-  defp has_type_var?({:Tuple, values}), do: Enum.any?(values, &has_type_var?/1)
-  defp has_type_var?({:List, value}), do: has_type_var?(value)
-  defp has_type_var?(_), do: false
-
-  @doc "Verifica se uma assinatura polimórfica pode satisfazer um tipo de função concreto."
-  def function_matches?(
-        %{args: args, result: result} = signature,
-        {:Fn, expected_args, _} = expected
-      )
-      when length(args) == length(expected_args) do
-    bounds = Map.get(signature, :bounds, %{})
-
-    case Enum.zip(args, expected_args)
-         |> Enum.reduce_while({:ok, %{}}, fn {argument, required}, {:ok, substitutions} ->
-           case match_function_input(argument, required, substitutions, bounds) do
-             {:ok, next} -> {:cont, {:ok, next}}
-             :error -> {:halt, :error}
-           end
-         end) do
-      {:ok, substitutions} -> subtype?(substitute({:Fn, args, result}, substitutions), expected)
-      :error -> false
+  def meet(left, right) do
+    cond do
+      subtype?(left, right) -> left
+      subtype?(right, left) -> right
+      primitive_disjoint?(left, right) -> :Never
+      true -> {:Intersection, [left, right]}
     end
   end
 
-  def function_matches?(_, _), do: false
+  defp primitive_disjoint?(a, b),
+    do: a in [:Int, :Float, :Str, :Symbol] and b in [:Int, :Float, :Str, :Symbol] and a != b
 
-  defp match_function_input({:type_var, name}, required, substitutions, bounds) do
-    bound = Map.get(bounds, name)
-    current = Map.get(substitutions, name)
+  @doc "Normaliza uma união de tipos."
+  def union(types) do
+    members =
+      Enum.flat_map(types, &union_members/1)
+      |> Enum.uniq()
 
-    choice =
-      if is_nil(current) or current == required,
-        do: required,
-        else: {:Union, [current, required]}
+    members =
+      Enum.reduce(members, [], fn type, kept ->
+        if Enum.any?(kept, &subtype?(type, &1)) do
+          kept
+        else
+          Enum.reject(kept, &subtype?(&1, type)) ++ [type]
+        end
+      end)
 
-    if is_nil(bound) or subtype?(choice, bound),
-      do: {:ok, Map.put(substitutions, name, choice)},
-      else: :error
+    case members do
+      [] -> :Never
+      [type] -> type
+      _ -> {:Union, members}
+    end
   end
 
-  defp match_function_input({:List, actual}, {:List, required}, substitutions, bounds),
-    do: match_function_input(actual, required, substitutions, bounds)
+  defp union_members({:Union, members}), do: Enum.flat_map(members, &union_members/1)
+  defp union_members(:Never), do: []
+  defp union_members(type), do: [type]
 
-  defp match_function_input({:Tuple, actual}, {:Tuple, required}, substitutions, bounds)
-       when length(actual) == length(required) do
-    Enum.zip(actual, required)
-    |> Enum.reduce_while({:ok, substitutions}, fn {left, right}, {:ok, current} ->
-      case match_function_input(left, right, current, bounds) do
-        {:ok, next} -> {:cont, {:ok, next}}
-        :error -> {:halt, :error}
-      end
-    end)
-  end
-
-  defp match_function_input({:Map, actual}, {:Map, required}, substitutions, bounds) do
-    Enum.reduce_while(actual, {:ok, substitutions}, fn {key, type}, {:ok, current} ->
-      case Map.fetch(required, key) do
-        {:ok, expected} ->
-          case match_function_input(type, expected, current, bounds) do
-            {:ok, next} -> {:cont, {:ok, next}}
-            :error -> {:halt, :error}
-          end
-
-        :error ->
-          {:halt, :error}
-      end
-    end)
-  end
-
-  defp match_function_input(actual, required, substitutions, _bounds) do
-    if subtype?(required, actual), do: {:ok, substitutions}, else: :error
-  end
-
-  @doc "Mescla múltiplos requisitos de mapa em interseção."
-  def merge_map_requirements(types) do
-    Enum.reduce_while(types, {:ok, %{}}, fn
-      {:Map, fields}, {:ok, merged} ->
-        combined =
-          Map.merge(merged, fields, fn _key, left, right -> {:Intersection, [left, right]} end)
-
-        {:cont, {:ok, combined}}
-
-      _, {:ok, _} ->
-        {:halt, :error}
-    end)
-  end
-
-  @doc """
-  Substitui variáveis de tipo em uma estrutura de tipo.
-  """
+  @doc "Substitui variáveis de tipo em uma estrutura de tipo."
   def substitute({:type_var, name}, substitutions),
-    do: Map.get(substitutions, name, :Any)
+    do: Map.get(substitutions, name, {:type_var, name})
 
-  def substitute({:List, element}, substitutions),
-    do: {:List, substitute(element, substitutions)}
+  def substitute(type, substitutions),
+    do: map_children(type, &substitute(&1, substitutions))
 
-  def substitute({:Tuple, elements}, substitutions),
-    do: {:Tuple, Enum.map(elements, &substitute(&1, substitutions))}
+  @doc "Aplica uma função aos filhos imediatos de um tipo estrutural."
+  def map_children({:List, element}, fun), do: {:List, fun.(element)}
 
-  def substitute({:Map, fields}, substitutions) do
-    {:Map, Map.new(fields, fn {key, type} -> {key, substitute(type, substitutions)} end)}
+  def map_children({:Fn, arguments, result}, fun),
+    do: {:Fn, Enum.map(arguments, fun), fun.(result)}
+
+  def map_children({:Map, fields}, fun),
+    do: {:Map, Map.new(fields, fn {key, type} -> {key, fun.(type)} end)}
+
+  def map_children({tag, types}, fun) when tag in [:Tuple, :Union, :Intersection],
+    do: {tag, Enum.map(types, fun)}
+
+  # Os argumentos registram a aplicação do alias. Self guarda só o identificador do vínculo.
+  def map_children({:Rec, {name, id, arguments}, body}, fun),
+    do: {:Rec, {name, id, Enum.map(arguments, fun)}, fun.(body)}
+
+  def map_children({:Rec, key, body}, fun), do: {:Rec, key, fun.(body)}
+
+  def map_children(type, _fun), do: type
+
+  @doc "Desdobra um tipo recursivo substituindo referências a si mesmo pelo próprio Rec."
+  def unfold({:Rec, key, body} = rec), do: replace_self(body, recursive_binder(key), rec)
+  def unfold(type), do: type
+
+  @doc false
+  def recursive_binder({name, id, _arguments}), do: {name, id}
+  def recursive_binder(key), do: key
+
+  defp replace_self({:Self, key}, key, rec), do: rec
+
+  defp replace_self({:Rec, inner_key, body} = inner, key, rec) do
+    if recursive_binder(inner_key) == key,
+      do: inner,
+      else: {:Rec, inner_key, replace_self(body, key, rec)}
   end
 
-  def substitute({:Fn, arguments, result}, substitutions) do
-    {:Fn, Enum.map(arguments, &substitute(&1, substitutions)), substitute(result, substitutions)}
-  end
+  defp replace_self(type, key, rec), do: map_children(type, &replace_self(&1, key, rec))
 
-  def substitute({:Union, types}, substitutions),
-    do: {:Union, Enum.map(types, &substitute(&1, substitutions))}
+  @doc "Aplica uma função com polaridade aos filhos imediatos de um tipo estrutural."
+  def map_children_with_polarity({:Fn, arguments, result}, polarity, fun),
+    do: {:Fn, Enum.map(arguments, &fun.(&1, flip_polarity(polarity))), fun.(result, polarity)}
 
-  def substitute({:Intersection, types}, substitutions),
-    do: {:Intersection, Enum.map(types, &substitute(&1, substitutions))}
+  def map_children_with_polarity(type, polarity, fun),
+    do: map_children(type, &fun.(&1, polarity))
 
-  def substitute(type, _substitutions), do: type
+  defp flip_polarity(:positive), do: :negative
+  defp flip_polarity(:negative), do: :positive
+
+  @doc "Acumula um valor sobre os filhos imediatos de um tipo estrutural."
+  def fold_children({:List, element}, acc, fun), do: fun.(element, acc)
+
+  def fold_children({:Fn, arguments, result}, acc, fun),
+    do: Enum.reduce([result | arguments], acc, fun)
+
+  def fold_children({:Map, fields}, acc, fun),
+    do: Enum.reduce(Map.values(fields), acc, fun)
+
+  def fold_children({tag, types}, acc, fun) when tag in [:Tuple, :Union, :Intersection],
+    do: Enum.reduce(types, acc, fun)
+
+  def fold_children({:Rec, _key, body}, acc, fun), do: fun.(body, acc)
+
+  def fold_children(_type, acc, _fun), do: acc
+
+  @doc false
+  def any_child?(type, fun),
+    do: fold_children(type, false, fn child, acc -> acc or fun.(child) end)
+
+  @doc false
+  def all_children?(type, fun),
+    do: fold_children(type, true, fn child, acc -> acc and fun.(child) end)
 
   @doc """
   Inspeciona um valor Elixir em tempo de execução e devolve seu tipo canônico.
@@ -267,7 +182,7 @@ defmodule Core.Type do
       |> Enum.uniq()
 
     case elem_types do
-      [] -> {:List, :Any}
+      [] -> {:List, :Unknown}
       [single] -> {:List, single}
       multiple -> {:List, {:Union, multiple}}
     end
@@ -292,8 +207,82 @@ defmodule Core.Type do
 
   def of_value(val) when is_function(val) do
     {:arity, arity} = :erlang.fun_info(val, :arity)
-    {:Fn, Elixir.List.duplicate(:Any, arity), :Any}
+    {:Fn, Elixir.List.duplicate(:Unknown, arity), :Unknown}
   end
 
-  def of_value(_other), do: :Any
+  def of_value(_other), do: :Unknown
+
+  @doc "Converte um tipo para a AST da sintaxe de tipos, desdobrando aliases recursivos um nível."
+  def to_ast(type), do: to_ast(type, %{})
+
+  defp to_ast(type, _rec_names)
+       when type in [:Int, :Float, :Str, :Symbol, :List, :Tuple, :Map, :Fn, :Unknown, :Never],
+       do: AST.identifier(type)
+
+  defp to_ast({:Symbol, sym}, _rec_names), do: AST.key(sym)
+
+  defp to_ast({:List, elem}, rec_names),
+    do: AST.list([AST.identifier(:List), to_ast(elem, rec_names)])
+
+  defp to_ast({:Tuple, elements}, rec_names),
+    do: AST.tuple(Enum.map(elements, &to_ast(&1, rec_names)))
+
+  defp to_ast({:Map, fields}, rec_names) do
+    fields
+    |> Enum.sort_by(fn {key, _} -> to_string(key) end)
+    |> Enum.map(fn {key, value} -> {AST.key(key), to_ast(value, rec_names)} end)
+    |> AST.map()
+  end
+
+  defp to_ast({:Fn, args, result}, rec_names) do
+    AST.list([
+      AST.identifier(:->),
+      AST.tuple(Enum.map(args, &to_ast(&1, rec_names))),
+      to_ast(result, rec_names)
+    ])
+  end
+
+  defp to_ast({tag, members}, rec_names) when tag in [:Union, :Intersection] do
+    op = if tag == :Union, do: :U, else: :&
+    AST.list([AST.identifier(op) | Enum.map(members, &to_ast(&1, rec_names))])
+  end
+
+  defp to_ast({:type_var, name}, _rec_names), do: AST.identifier(name)
+
+  defp to_ast({:Rec, key, body}, rec_names) do
+    binder = recursive_binder(key)
+
+    ref =
+      case key do
+        {name, _, arguments} when arguments != [] ->
+          AST.list([AST.identifier(name) | Enum.map(arguments, &to_ast(&1, rec_names))])
+
+        {name, _, _} ->
+          AST.identifier(name)
+
+        {name, _} ->
+          AST.identifier(name)
+      end
+
+    to_ast(body, Map.put(rec_names, binder, ref))
+  end
+
+  defp to_ast({:Self, key}, rec_names) do
+    Map.get_lazy(rec_names, recursive_binder(key), fn ->
+      AST.identifier(elem(key, 0))
+    end)
+  end
+
+  defp to_ast(other, _rec_names), do: raise("valor não é um tipo: #{inspect(other)}")
+end
+
+defimpl Inspect, for: Core.Type.FunctionValue do
+  def inspect(%{signature: %{display_type: type}}, _opts),
+    do: "#Função<#{Core.Type.format(type)}>"
+
+  def inspect(%{signature: %{args: args, result: result}}, _opts) do
+    "#Função<#{Core.Type.format({:Fn, args, result})}>"
+  end
+
+  def inspect(_, _opts), do: "#Função<>"
 end

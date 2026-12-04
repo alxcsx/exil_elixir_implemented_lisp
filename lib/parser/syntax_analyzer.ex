@@ -1,15 +1,11 @@
 defmodule Parser.SyntaxAnalyzer do
   @moduledoc """
-  Analisador sintático: tokens viram AST bruta.
-
-  Produz APENAS os nós de dados — Literal, Identifier, List, Tuple e
-  Map — dentro de um AST.Module. Não sabe o que é `def`, `if` ou `fn`:
-  para ele, `(def a 1)` é só uma lista com três elementos. Reconhecer
-  formas especiais é trabalho do Midfield.
+  Constrói formas de `Core.AST` a partir da lista de tokens, validando delimitadores.
+  Recebe tokens; devolve `{:ok, formas_ast}` ou `{:error, motivo}`.
   """
 
   alias Core.AST
-  alias Core.AST.{Literal, Identifier, Tuple}
+  alias Core.AST.{Literal, Tuple}
 
   @doc "Recebe os tokens do Lexer, devolve {:ok, %AST.Module{}}."
   def run(tokens) do
@@ -84,9 +80,9 @@ defmodule Parser.SyntaxAnalyzer do
     {%Literal{type: :Key, value: value, meta: %{line: line}}, rest}
   end
 
-  # O Lexer entrega o nome como string; aqui vira átomo.
+  # Separa o módulo e o nome uma vez, na entrada da AST.
   defp parse_form([{:identifier, line, name} | rest]) do
-    {%Identifier{name: String.to_atom(name), meta: %{line: line}}, rest}
+    {AST.identifier(name, %{line: line}), rest}
   end
 
   defp parse_form([]) do

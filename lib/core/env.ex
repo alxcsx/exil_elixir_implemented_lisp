@@ -1,18 +1,19 @@
 defmodule Core.Env do
   @moduledoc """
-  Registro de variáveis, definições de módulo, macros, tipos e módulos.
-
-  Variáveis são léxicas; definições de módulo usam chave {módulo, nome}.
-  Imports e aliases pertencem ao módulo; escopos léxicos internos os herdam.
-  `file` é o arquivo da fonte atual, usado em diagnósticos.
+  Armazena escopo de compilação: variáveis, definições, macros, aliases de tipo e imports.
+  Recebe e atualiza ambientes aninhados para resolução de nomes e módulos.
   """
+
+  alias Core.AST.Identifier
 
   defstruct vars: %{},
             defs: %{},
             types: %{},
             type_bounds: %{},
-            infer_types: nil,
-            infer_parameters: nil,
+            prev_bindings: %{},
+            defining: nil,
+            forward_signatures: %{},
+            allow_forward_functions: false,
             macros: %{},
             imports: [],
             aliases: %{},
@@ -20,7 +21,6 @@ defmodule Core.Env do
             loaded: MapSet.new(),
             discovered: MapSet.new(),
             defined: MapSet.new(),
-            opts: [],
             parent: nil,
             current_module: nil,
             file: nil,
@@ -29,25 +29,31 @@ defmodule Core.Env do
   def new(%Core.Env{} = parent) do
     %Core.Env{
       parent: parent,
-      opts: parent.opts,
       current_module: parent.current_module,
       file: parent.file,
       imports: parent.imports,
+      prev_bindings: parent.prev_bindings,
+      defining: parent.defining,
+      forward_signatures: parent.forward_signatures,
+      allow_forward_functions: parent.allow_forward_functions,
       aliases: parent.aliases,
       runtime_env: parent.runtime_env
     }
   end
 
-  def new(opts) when is_list(opts) do
-    engine = Keyword.get(opts, :macro_engine, :interpreter)
-    %Core.Env{parent: nil, opts: [macro_engine: engine]}
+  def new() do
+    previous = %{{:Type, :prev} => :previous}
+    %Core.Env{defs: previous, types: previous, defined: MapSet.new([:Type])}
   end
-
-  def new(), do: new([])
 
   # -- Variáveis
 
   def get_var(nil, _key), do: nil
+
+  def get_var(env, %Identifier{module: nil, name: name}), do: get_var(env, name)
+
+  def get_var(env, %Identifier{} = identifier),
+    do: lookup(env, :vars, Identifier.key(identifier)) || resolve(env, :defs, identifier)
 
   def get_var(env, key) when is_atom(key) do
     lookup(env, :vars, key) || resolve(env, :defs, key)
@@ -55,7 +61,9 @@ defmodule Core.Env do
 
   def get_var(env, key), do: lookup(env, :vars, key)
 
-  def put_vars(env, new_vars), do: %{env | vars: Map.merge(env.vars, new_vars)}
+  def put_var(env, %Identifier{} = identifier, val),
+    do: put_var(env, Identifier.key(identifier), val)
+
   def put_var(env, key, val), do: %{env | vars: Map.put(env.vars, key, val)}
   def has_var?(env, key), do: not is_nil(get_var(env, key))
 
@@ -72,14 +80,13 @@ defmodule Core.Env do
   def put_macro(env, name, val), do: put_module_level(env, :macros, name, val)
   def put_type(env, name, val), do: put_module_level(env, :types, name, val)
 
+  def delete_type(env, name),
+    do: %{env | types: Map.delete(env.types, {env.current_module, name})}
+
   def put_type_bound(env, name, bound),
     do: %{env | type_bounds: Map.put(env.type_bounds, name, bound)}
 
   def get_type_bound(env, name), do: lookup(env, :type_bounds, name)
-
-  def infer_types?(nil), do: false
-  def infer_types?(%{infer_types: nil, parent: parent}), do: infer_types?(parent)
-  def infer_types?(%{infer_types: value}), do: value
 
   # -- Imports e Aliases
 
@@ -109,8 +116,6 @@ defmodule Core.Env do
   def mark_defined(env, name), do: %{env | defined: MapSet.put(env.defined, name)}
   def defined?(env, name), do: member_in_chain?(env, :defined, name)
 
-  def has_parent?(env), do: env.parent != nil
-
   # -- Resolução compartilhada (usada por Core.Env e Core.RuntimeEnv)
 
   def put_module_level(env, field, name, val) do
@@ -118,18 +123,27 @@ defmodule Core.Env do
   end
 
   def resolve(env, field, name) do
-    case split_qualified(name) do
-      {:qualified, prefix, local} ->
-        case find_alias(env, prefix) do
-          nil -> nil
-          mod -> lookup(env, field, {mod, local})
-        end
+    case fetch_resolve(env, field, name) do
+      {:ok, val} -> val
+      :error -> nil
+    end
+  end
 
-      :local ->
-        lookup(env, field, {env.current_module, name}) ||
-          lookup(env, field, {nil, name}) ||
-          lookup(env, field, {:Prelude, name}) ||
-          lookup_imports(env, field, name)
+  def fetch_resolve(env, field, %Identifier{module: nil, name: name}),
+    do: fetch_resolve(env, field, name)
+
+  def fetch_resolve(env, field, %Identifier{module: prefix, name: name}) do
+    case find_alias(env, prefix) do
+      nil -> :error
+      module -> fetch_lookup(env, field, {module, name})
+    end
+  end
+
+  def fetch_resolve(env, field, name) do
+    with :error <- fetch_lookup(env, field, {env.current_module, name}),
+         :error <- fetch_lookup(env, field, {nil, name}),
+         :error <- fetch_lookup(env, field, {:Prelude, name}) do
+      fetch_lookup_imports(env, field, name)
     end
   end
 
@@ -155,28 +169,20 @@ defmodule Core.Env do
     MapSet.member?(Map.fetch!(env, field), item) or member_in_chain?(env.parent, field, item)
   end
 
-  defp find_alias(nil, _prefix), do: nil
+  defp find_alias(_env, :Prelude), do: :Prelude
+
+  defp find_alias(env, :Type), do: Map.get(env.aliases, :Type, :Type)
 
   defp find_alias(env, prefix) do
-    Map.get(env.aliases, prefix) || find_alias(env.parent, prefix)
+    Map.get(env.aliases, prefix)
   end
 
-  defp split_qualified(name) when is_atom(name) do
-    {prefix, [local]} = name |> Atom.to_string() |> String.split("/") |> Enum.split(-1)
-
-    if prefix == [] or local == "" or Enum.any?(prefix, &(&1 == "")) do
-      :local
-    else
-      {:qualified, prefix |> Enum.join("/") |> String.to_atom(), String.to_atom(local)}
-    end
-  end
-
-  defp split_qualified(_name), do: :local
-
-  defp lookup_imports(nil, _field, _name), do: nil
-
-  defp lookup_imports(env, field, name) do
-    Enum.find_value(env.imports, fn mod -> lookup(env, field, {mod, name}) end) ||
-      lookup_imports(env.parent, field, name)
+  defp fetch_lookup_imports(env, field, name) do
+    Enum.reduce_while(env.imports, :error, fn mod, :error ->
+      case fetch_lookup(env, field, {mod, name}) do
+        {:ok, _} = found -> {:halt, found}
+        :error -> {:cont, :error}
+      end
+    end)
   end
 end
