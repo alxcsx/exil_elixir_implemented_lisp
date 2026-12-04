@@ -1,0 +1,4 @@
+;; Erro esperado: uma variável forall sem limite de função não é chamável.
+(spec call-it (forall [A] (-> [A] Unknown)))
+(def call-it (fn [x] (x 1)))
+(call-it 42)

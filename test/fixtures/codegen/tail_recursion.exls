@@ -1,0 +1,4 @@
+;; Execução profunda verifica a posição de cauda em funções geradas.
+(spec count (-> [Int Int] Int))
+(def count (fn [n acc] (if (== n 0) acc (count (- n 1) (+ acc 1)))))
+(count 150000 0)

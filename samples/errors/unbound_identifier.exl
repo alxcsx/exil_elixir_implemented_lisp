@@ -6,4 +6,4 @@
 (def a 10)
 
 ;; Tentativa de usar variável não declarada
-(+ a variavel_inexistente)
+(+ a missing_variable)

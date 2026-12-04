@@ -1,0 +1,4 @@
+;; Erro esperado: Unknown não é chamável sem estreitamento.
+(spec x Unknown)
+(def x 42)
+(x 1 2)

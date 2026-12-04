@@ -3,43 +3,45 @@
 ;; Execute com: ./exil samples/data_structures.exl
 ;; =============================================================================
 
+(import List)
+
 ;; Definição de tipos estruturais
-(def-type Coordenada3D [Float Float Float])
-(def-type Usuario {:id Int :nome Str :ativo Bool})
-(def-type Pedido {:codigo Str :total Num :itens (List Str)})
+(def-type Coordinate3D [Float Float Float])
+(def-type User {:id Int :name Str :active Bool})
+(def-type Order {:code Str :total Num :items (List Str)})
 
 ;; Função tipada que recebe uma lista tipada de inteiros
-(spec somar-lista (-> [(List Int)] Num))
-(def somar-lista
-  (fn [itens]
-    (let [primeiro 10]
-      (+ primeiro 5))))
+(spec sum-list (-> [(List Int)] Num))
+(def sum-list
+  (fn [items]
+    (let [head 10]
+      (+ head 5))))
 
 ;; Função tipada que valida e processa um mapa estrutural de usuário
-(spec validar-usuario (-> [Usuario] Str))
-(def validar-usuario
+(spec validate-user (-> [User] Str))
+(def validate-user
   (fn [u]
     "usuario-valido"))
 
 ;; Instâncias concretas dos dados
-(def lista-numeros (list 1 2 3 4 5))
-(def lista-mista (list "item" 42 :ok))
-(def par-resultado [:ok 200])
-(def ponto [12.5 30.0 5.0])
+(def numbers (list 1 2 3 4 5))
+(def mixed-list (list "item" 42 :ok))
+(def result-pair [:ok 200])
+(def point [12.5 30.0 5.0])
 
-(def usuario-ana
+(def ana-user
   {:id 101
-   :nome "Ana Silva"
-   :ativo :true})
+   :name "Ana Silva"
+   :active :true})
 
-(def pedido-exemplo
-  {:codigo "PED-123"
+(def example-order
+  {:code "PED-123"
    :total 45
-   :itens (list "caneta" "caderno")})
+   :items (list "caneta" "caderno")})
 
 ;; Chamadas tipadas
-(def r-soma-lista (somar-lista (list 1 2 3)))
-(def r-validacao (validar-usuario usuario-ana))
+(def list-sum (sum-list (list 1 2 3)))
+(def validation-result (validate-user ana-user))
 
 ;; Retorno consolidado
-[lista-numeros par-resultado ponto usuario-ana pedido-exemplo r-soma-lista r-validacao]
+[numbers result-pair point ana-user example-order list-sum validation-result]
