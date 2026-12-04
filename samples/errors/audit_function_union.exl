@@ -1,0 +1,3 @@
+;; Erro esperado: ambas as funções da união exigem Int.
+(def f (if :true (fn [x] (+ x 1)) (fn [x] (- x 1))))
+(f "not-a-number")

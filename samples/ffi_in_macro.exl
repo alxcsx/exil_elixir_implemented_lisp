@@ -1,0 +1,12 @@
+;; A chamada externa verifica a fronteira durante a expansão.
+(spec size (-> [Str] Int))
+(def size (_ffi :erlang :byte_size 1))
+(def-macro bytes [literal]
+  (let [text ((_ffi :Elixir.Core.AST :node_value 1) literal)]
+    (if (is? text Str) (size text) 0)))
+
+;; A assinatura desta chamada externa é confiada.
+(spec absolute (-> [Int] Int))
+(def absolute (_unsafe_ffi :erlang :abs 1))
+
+(+ (bytes "abc") (absolute -2))

@@ -1,0 +1,3 @@
+;; Erro esperado: panic informa o problema na chamada da macro.
+(def-macro fail [] (panic "problema da macro"))
+(fail)

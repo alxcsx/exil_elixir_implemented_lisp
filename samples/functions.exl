@@ -4,40 +4,40 @@
 ;; =============================================================================
 
 ;; Tipo de função que recebe Num e retorna Num
-(def-type Transformador (-> [Num] Num))
+(def-type Transformer (-> [Num] Num))
 
 ;; Função anotada com spec
-(spec soma (-> [Num Num] Num))
-(def soma (fn [a b] (+ a b)))
+(spec add (-> [Num Num] Num))
+(def add (fn [a b] (+ a b)))
 
 ;; Função de dobra também tipada
-(spec dobro (-> [Num] Num))
-(def dobro (fn [x] (* x 2)))
+(spec double (-> [Num] Num))
+(def double (fn [x] (* x 2)))
 
 ;; Closure: fábrica de funções que retorna um Transformador
-(spec criar-multiplicador (-> [Num] Transformador))
-(def criar-multiplicador
-  (fn [fator]
-    (fn [numero] (* numero fator))))
+(spec make-multiplier (-> [Num] Transformer))
+(def make-multiplier
+  (fn [factor]
+    (fn [number] (* number factor))))
 
-(def triplo (criar-multiplicador 3))
+(def triple (make-multiplier 3))
 
 ;; Função de alta ordem: recebe uma função Transformador e um valor Num
-(spec aplicar-duas-vezes (-> [Transformador Num] Num))
-(def aplicar-duas-vezes
-  (fn [f valor]
-    (f (f valor))))
+(spec apply-twice (-> [Transformer Num] Num))
+(def apply-twice
+  (fn [f value]
+    (f (f value))))
 
 ;; Aridade variável: usando | para capturar argumentos restantes
-(defn cabeca-e-cauda [primeiro | resto]
-  [primeiro resto])
+(defn head-and-tail [head | tail]
+  [head tail])
 
 ;; Execução e testes
-(def r-soma (soma 10 5))
-(def r-dobro (dobro 7))
-(def r-triplo (triplo 5))
-(def r-aplicar (aplicar-duas-vezes dobro 4))
-(def r-resto (cabeca-e-cauda 1 2 3 4 5))
+(def sum-result (add 10 5))
+(def double-result (double 7))
+(def triple-result (triple 5))
+(def application-result (apply-twice double 4))
+(def split-result (head-and-tail 1 2 3 4 5))
 
 ;; Retorno consolidado
-[r-soma r-dobro r-triplo r-aplicar r-resto]
+[sum-result double-result triple-result application-result split-result]

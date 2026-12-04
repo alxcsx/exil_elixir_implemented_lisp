@@ -1,0 +1,5 @@
+;; Erro esperado: o parâmetro chamado com Str também é exigido como função de Int.
+(spec g (-> [(-> [Int] Int)] Int))
+(def g (fn [h] (h 1)))
+(def bad (fn [x] (x "hello") (g x)))
+(bad (fn [n] (/ n 2)))

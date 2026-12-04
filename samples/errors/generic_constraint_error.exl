@@ -4,8 +4,8 @@
 ;; =============================================================================
 
 ;; A spec exige que o primeiro e o segundo argumento tenham o mesmo tipo T
-(spec comparar (<> T (-> [T T] Bool)))
-(def comparar (fn [a b] (== a b)))
+(spec compare (forall [T] (-> [T T] Bool)))
+(def compare (fn [a b] (== a b)))
 
 ;; Passar um Int e uma Str viola a consistência do parâmetro T
-(comparar 42 "quarenta-e-dois")
+(compare 42 "quarenta-e-dois")

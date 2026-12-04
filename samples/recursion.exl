@@ -4,12 +4,12 @@
 ;; =============================================================================
 
 ;; Fatorial: recursão linear tipada
-(spec fatorial (-> [Num] Num))
-(def fatorial
+(spec factorial (-> [Num] Num))
+(def factorial
   (fn [n]
     (if (== n 0)
         1
-        (* n (fatorial (- n 1))))))
+        (* n (factorial (- n 1))))))
 
 ;; Fibonacci: recursão em árvore
 (spec fibonacci (-> [Num] Num))
@@ -20,27 +20,27 @@
         (+ (fibonacci (- n 1)) (fibonacci (- n 2))))))
 
 ;; Somatório acumulado de 1 até n
-(spec somatorio (-> [Num] Num))
-(def somatorio
+(spec range-sum (-> [Num] Num))
+(def range-sum
   (fn [n]
     (if (<= n 0)
         0
-        (+ n (somatorio (- n 1))))))
+        (+ n (range-sum (- n 1))))))
 
 ;; Verificação de paridade por redução em passos de 2
-(spec e-par? (-> [Num] Bool))
-(def e-par?
+(spec even? (-> [Num] Bool))
+(def even?
   (fn [n]
     (if (== n 0)
         :true
         (if (== n 1)
             :false
-            (e-par? (- n 2))))))
+            (even? (- n 2))))))
 
 ;; Execução dos testes tipados
-(def r-fatorial (fatorial 5))
+(def factorial-result (factorial 5))
 (def r-fibonacci (fibonacci 7))
-(def r-somatorio (somatorio 10))
-(def r-par8 (e-par? 8))
+(def sum-result (range-sum 10))
+(def even-eight? (even? 8))
 
-[r-fatorial r-fibonacci r-somatorio r-par8]
+[factorial-result r-fibonacci sum-result even-eight?]

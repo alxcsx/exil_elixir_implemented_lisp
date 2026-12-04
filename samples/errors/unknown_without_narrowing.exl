@@ -1,0 +1,4 @@
+;; Erro esperado: o argumento Unknown precisa ser estreitado antes da divisão.
+(spec value Unknown)
+(def value "abc")
+(/ value 2)
