@@ -1,8 +1,20 @@
 (def-module Prelude
+  (import Switch)
+
   (def-type Bool (U :true :false))
   (def-type Num (U Int Float))
 
-  (def list (fn [| xs] xs))
+  (spec panic (-> [Str] Never))
+  (def panic (_unsafe_ffi :Elixir.Backend.Runtime :panic 1))
+
+  (spec absurd (-> [Never] Never))
+  (def absurd (fn [value] (panic "absurd recebeu um valor inalcançável")))
+
+  (spec matches-type? (-> [Unknown Unknown] (Narrows 0 1)))
+  (def matches-type? (_unsafe_ffi :Elixir.Backend.Runtime :runtime_test? 2))
+
+  (def-macro is? [value type]
+    (quote (Prelude/matches-type? (unquote value) (type-of (unquote type)))))
 
   (spec + (forall [(A Num)] (-> [A A] A)))
   (def + (_ffi :erlang :+ 2))
@@ -16,36 +28,41 @@
   (spec / (-> [Int Int] Int))
   (def / (_ffi :erlang :div 2))
 
-  (spec ** (-> [Int Int] Int))
-  (def ** (_ffi :Elixir.Integer :pow 2))
-
-  (spec == (-> [Any Any] Bool))
+  (spec == (-> [Unknown Unknown] Bool))
   (def == (_ffi :erlang :== 2))
 
-  (spec != (-> [Any Any] Bool))
+  (spec != (-> [Unknown Unknown] Bool))
   (def != (_ffi :erlang :/= 2))
 
-  (spec < (-> [Any Any] Bool))
+  (spec < (-> [Unknown Unknown] Bool))
   (def < (_ffi :erlang :< 2))
 
-  (spec > (-> [Any Any] Bool))
+  (spec > (-> [Unknown Unknown] Bool))
   (def > (_ffi :erlang :> 2))
 
-  (spec <= (-> [Any Any] Bool))
+  (spec <= (-> [Unknown Unknown] Bool))
   (def <= (_ffi :erlang :=< 2))
 
-  (spec >= (-> [Any Any] Bool))
+  (spec >= (-> [Unknown Unknown] Bool))
   (def >= (_ffi :erlang :>= 2))
 
   (def-macro defn [name params | body]
     (quote (def (unquote name) (fn (unquote params) (unquote-splicing body)))))
 
-  (spec not (-> [Any] Bool))
+  (spec ** (-> [Int Int] Int))
+  (def ** (_ffi :Elixir.Integer :pow 2))
+
+  (spec not (-> [Unknown] Bool))
   (defn not [x] (if x :false :true))
 
-  (spec type-of (-> [Any] Any))
-  (def type-of (_ffi :Elixir.Core.Type :of_value 1))
+  (spec gensym (-> [] Unknown))
+  (def gensym (_ffi :Elixir.Core.AST :gensym 0))
 
-  (def-macro instance-of? [val target-type]
-    (quote (<: (type-of (unquote val)) (unquote target-type))))
+  (def-macro switch [value | branches]
+    (let [[status payload] (Switch/expand (gensym) value branches)]
+      (if (== status :ok)
+        payload
+        (if (is? payload Str)
+          (panic payload)
+          (panic "erro interno em switch")))))
 )

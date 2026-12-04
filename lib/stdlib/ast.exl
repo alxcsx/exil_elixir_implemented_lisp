@@ -1,13 +1,26 @@
 (def-module Ast
+  ;; Comparação bruta preserva o nó literal, inclusive no campo da marca.
+  (spec ast-raw-map? (-> [Unknown] (U :true :false)))
+  (def ast-raw-map? (_unsafe_ffi :erlang :is_map 1))
+  (spec ast-raw-field (-> [Symbol Unknown Unknown] Unknown))
+  (def ast-raw-field (_unsafe_ffi :maps :get 3))
+  (spec equal? (-> [Unknown Unknown] (U :true :false)))
+  (def equal? (_unsafe_ffi :erlang :=:= 2))
+
+  (spec ast-node-kind? (-> [Unknown Symbol] (U :true :false)))
+  (def ast-node-kind?
+    (fn [node kind]
+      (if (ast-raw-map? node) (equal? (ast-raw-field :__struct__ node :nil) kind) :false)))
+
   ;; Definições de tipos do AST
   (def-type LiteralType (U :Int :Float :Str :Key :Type))
-  (def-type Node Any)
+  (def-type Node Unknown)
 
   ;; Construtores de nós da AST
   (spec id (-> [(U Symbol Str)] Node))
   (def id (_ffi :Elixir.Core.AST :identifier 1))
 
-  (spec literal (-> [Any LiteralType] Node))
+  (spec literal (-> [Unknown LiteralType] Node))
   (def literal (_ffi :Elixir.Core.AST :literal 2))
 
   (spec int (-> [Int] Node))
@@ -22,56 +35,65 @@
   (spec key (-> [Symbol] Node))
   (def key (_ffi :Elixir.Core.AST :key 1))
 
-  (spec lst (-> [Any] Node))
+  (spec lst (-> [Unknown] Node))
   (def lst (_ffi :Elixir.Core.AST :list 1))
 
-  (spec tuple (-> [Any] Node))
+  (spec tuple (-> [Unknown] Node))
   (def tuple (_ffi :Elixir.Core.AST :tuple 1))
 
-  (spec map (-> [Any] Node))
+  (spec map (-> [Unknown] Node))
   (def map (_ffi :Elixir.Core.AST :map 1))
 
-  (spec module (-> [(U Symbol Str) Any] Node))
+  (spec module (-> [(U Symbol Str) Unknown] Node))
   (def module (_ffi :Elixir.Core.AST :module 2))
 
   ;; call é variádica (recebe cabeça e cauda de argumentos arbitrários)
-  (def call (fn [head | args] ((_ffi :Elixir.Core.AST :call 2) head args)))
+  (spec call-internal (-> [Unknown Unknown] Unknown))
+  (def call-internal (_ffi :Elixir.Core.AST :call 2))
+  (def call (fn [head | args] (call-internal head args)))
 
   ;; Predicados de nós da AST
-  (spec id? (-> [Any] Bool))
-  (def id? (_ffi :Elixir.Core.AST :identifier? 1))
+  (spec id? (-> [Unknown] (U :true :false)))
+  (def id? (fn [node] (ast-node-kind? node :Elixir.Core.AST.Identifier)))
 
-  (spec literal? (-> [Any] Bool))
-  (def literal? (_ffi :Elixir.Core.AST :literal? 1))
+  (spec unqualified-id? (-> [Unknown] (U :true :false)))
+  (def unqualified-id?
+    (fn [node]
+      (if (id? node)
+        (equal? (ast-raw-field :module node :nil) :nil)
+        :false)))
 
-  (spec lst? (-> [Any] Bool))
-  (def lst? (_ffi :Elixir.Core.AST :list? 1))
+  (spec literal? (-> [Unknown] (U :true :false)))
+  (def literal? (fn [node] (ast-node-kind? node :Elixir.Core.AST.Literal)))
 
-  (spec tuple? (-> [Any] Bool))
-  (def tuple? (_ffi :Elixir.Core.AST :tuple? 1))
+  (spec lst? (-> [Unknown] (U :true :false)))
+  (def lst? (fn [node] (ast-node-kind? node :Elixir.Core.AST.List)))
 
-  (spec map? (-> [Any] Bool))
-  (def map? (_ffi :Elixir.Core.AST :map? 1))
+  (spec tuple? (-> [Unknown] (U :true :false)))
+  (def tuple? (fn [node] (ast-node-kind? node :Elixir.Core.AST.Tuple)))
 
-  (spec module? (-> [Any] Bool))
-  (def module? (_ffi :Elixir.Core.AST :module? 1))
+  (spec map? (-> [Unknown] (U :true :false)))
+  (def map? (fn [node] (ast-node-kind? node :Elixir.Core.AST.Map)))
+
+  (spec module? (-> [Unknown] (U :true :false)))
+  (def module? (fn [node] (ast-node-kind? node :Elixir.Core.AST.Module)))
 
   ;; Acessores de propriedades
-  (spec name (-> [Node] Any))
+  (spec name (-> [Node] Unknown))
   (def name (_ffi :Elixir.Core.AST :node_name 1))
 
-  (spec value (-> [Node] Any))
+  (spec value (-> [Node] Unknown))
   (def value (_ffi :Elixir.Core.AST :node_value 1))
 
-  (spec type (-> [Node] Any))
+  (spec type (-> [Node] Unknown))
   (def type (_ffi :Elixir.Core.AST :node_type 1))
 
-  (spec elements (-> [Node] Any))
+  (spec elements (-> [Node] Unknown))
   (def elements (_ffi :Elixir.Core.AST :node_elements 1))
 
-  (spec pairs (-> [Node] Any))
+  (spec pairs (-> [Node] Unknown))
   (def pairs (_ffi :Elixir.Core.AST :node_pairs 1))
 
-  (spec meta (-> [Node] Any))
+  (spec meta (-> [Node] Unknown))
   (def meta (_ffi :Elixir.Core.AST :node_meta 1))
 )
