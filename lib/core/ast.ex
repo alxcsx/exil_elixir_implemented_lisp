@@ -1,21 +1,87 @@
 defmodule Core.AST do
   @moduledoc """
-  Representação em memória de cada elemento da árvore de sintaxe abstrata.
+  Define os nós da AST de Exil, seus construtores, acessores e `gensym/0`.
+  Recebe valores Elixir ou nós AST; devolve structs de AST com metadados.
   """
 
   # Top Level Module
-  defmodule Module, do: defstruct([:name, :body, meta: %{}])
+  defmodule Module do
+    @moduledoc """
+    Representa um módulo Exil com nome, lista de formas no corpo e metadados.
+    """
+    defstruct([:name, :body, meta: %{}])
+  end
 
   # Literals & Estruturas
-  defmodule Literal, do: defstruct([:value, :type, meta: %{}])
-  defmodule Identifier, do: defstruct([:name, meta: %{}])
-  defmodule List, do: defstruct([:elements, meta: %{}])
-  defmodule Map, do: defstruct([:pairs, meta: %{}])
-  defmodule Tuple, do: defstruct([:elements, meta: %{}])
+  defmodule Literal do
+    @moduledoc """
+    Representa um valor literal (`Int`, `Float`, `Str`, `Key`, `Type`) com metadados de origem.
+    """
+    defstruct([:value, :type, meta: %{}])
+  end
+
+  defmodule Identifier do
+    @moduledoc """
+    Representa um identificador local ou qualificado (`modulo/nome`) com metadados.
+    """
+
+    defstruct [:module, :name, meta: %{}]
+
+    def key(%__MODULE__{module: nil, name: name}), do: name
+    def key(%__MODULE__{module: module, name: name}), do: {module, name}
+
+    def text(%__MODULE__{module: nil, name: name}) when is_atom(name), do: Atom.to_string(name)
+    def text(%__MODULE__{module: nil, name: name}), do: inspect(name)
+    def text(%__MODULE__{module: module, name: name}), do: "#{module}/#{name}"
+
+    def module_name(%__MODULE__{module: nil, name: name}), do: name
+    def module_name(%__MODULE__{} = identifier), do: identifier |> text() |> String.to_atom()
+  end
+
+  defmodule List do
+    @moduledoc """
+    Representa uma forma entre parênteses (`elements`) com metadados de origem.
+    """
+    defstruct([:elements, meta: %{}])
+  end
+
+  defmodule Map do
+    @moduledoc """
+    Representa um mapa literal com lista ordenada de pares chave-valor e metadados.
+    """
+    defstruct([:pairs, meta: %{}])
+  end
+
+  defmodule Tuple do
+    @moduledoc """
+    Representa uma sequência entre colchetes (`elements`) usada em valores, parâmetros e `let`.
+    """
+    defstruct([:elements, meta: %{}])
+  end
 
   # -- Construtores de nós AST
 
-  def identifier(name, meta \\ %{}), do: %Identifier{name: to_atom_name(name), meta: meta}
+  def identifier(name, meta \\ %{})
+
+  def identifier({module, name}, meta), do: %Identifier{module: module, name: name, meta: meta}
+  def identifier(name, meta) when is_atom(name), do: identifier(Atom.to_string(name), meta)
+
+  def identifier(name, meta) when is_binary(name) do
+    parts = String.split(name, "/")
+
+    if length(parts) > 1 and "" not in parts do
+      {path, [local]} = Enum.split(parts, -1)
+      identifier({path |> Enum.join("/") |> String.to_atom(), String.to_atom(local)}, meta)
+    else
+      %Identifier{name: String.to_atom(name), meta: meta}
+    end
+  end
+
+  @doc "Cria um identificador único para a expansão de macros."
+  def gensym do
+    %Identifier{name: :"#gensym #{System.unique_integer([:positive, :monotonic])}"}
+  end
+
   def literal(value, type, meta \\ %{}), do: %Literal{value: value, type: type, meta: meta}
   def int(val, meta \\ %{}), do: %Literal{value: val, type: :Int, meta: meta}
   def float(val, meta \\ %{}), do: %Literal{value: val, type: :Float, meta: meta}
@@ -75,29 +141,9 @@ defmodule Core.AST do
   defp to_elements(elements) when is_list(elements), do: elements
   defp to_elements(elements), do: [elements]
 
-  # -- Predicados de tipo de nó
-
-  def identifier?(%Identifier{}), do: true
-  def identifier?(_), do: false
-
-  def literal?(%Literal{}), do: true
-  def literal?(_), do: false
-
-  def list?(%List{}), do: true
-  def list?(_), do: false
-
-  def tuple?(%Tuple{}), do: true
-  def tuple?(_), do: false
-
-  def map?(%Map{}), do: true
-  def map?(_), do: false
-
-  def module?(%Module{}), do: true
-  def module?(_), do: false
-
   # -- Acessores de propriedades
 
-  def node_name(%Identifier{name: name}), do: name
+  def node_name(%Identifier{} = node), do: Identifier.module_name(node)
   def node_name(%Module{name: name}), do: name
   def node_name(_), do: nil
 
@@ -130,9 +176,6 @@ defmodule Core.AST do
   def to_ast_node(other), do: other
 
   # -- Construtores auxiliares para avaliação de macros e quote
-
-  @doc false
-  def unwrap_leaf({:quoted_leaf, leaf}), do: leaf
 
   @doc false
   def build_list(chunks, meta), do: %List{elements: :lists.append(chunks), meta: meta}

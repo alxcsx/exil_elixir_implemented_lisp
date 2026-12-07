@@ -1,11 +1,50 @@
 defmodule Core.TypeTest do
   use ExUnit.Case, async: true
+
+  test "união preserva representante de tipos equivalentes" do
+    intersection = {:Intersection, [{:Map, %{a: :Int}}, {:Map, %{b: :Str}}]}
+    map = {:Map, %{a: :Int, b: :Str}}
+
+    for types <- [[intersection, map], [map, intersection]] do
+      result = Core.Type.union(types)
+      refute result == :Never
+      assert Core.Type.subtype?(intersection, result)
+      assert Core.Type.subtype?(map, result)
+    end
+  end
+
   alias Core.Type
+
+  test "Never e operações de junção e encontro" do
+    assert Type.subtype?(:Never, :Int)
+    assert Type.union([]) == :Never
+    assert Type.union([:Never, :Int]) == :Int
+    assert Type.meet(:Int, :Float) == :Never
+
+    assert Type.join({:Fn, [:Int], :Int}, {:Fn, [:Float], :Float}) ==
+             {:Fn, [:Never], {:Union, [:Int, :Float]}}
+  end
+
+  test "interseção de funções cobre o domínio unário" do
+    num = {:Union, [:Int, :Float]}
+    overload = {:Intersection, [{:Fn, [:Int], :Int}, {:Fn, [:Float], :Float}]}
+    assert Type.subtype?(overload, {:Fn, [num], num})
+    refute Type.subtype?(overload, {:Fn, [{:Union, [:Int, :Str]}], :Unknown})
+    refute Type.subtype?(overload, {:Fn, [num], :Int})
+    assert Type.format({:Fn, [num], :Int}) == "(-> [(U Int Float)] Int)"
+  end
+
+  test "refinamento e diferença conservam alternativas parciais" do
+    assert Type.refine({:Union, [:Int, :Str]}, :Int) == :Int
+    assert Type.subtract({:Union, [:Int, :Str]}, :Int) == :Str
+    assert Type.subtract(:Unknown, :Int) == :Unknown
+    assert Type.testable({:Fn, [:Int], :Str}) == {:ok, {:Fn, [:Never], :Unknown}}
+  end
 
   describe "primitive_types/0" do
     test "retorna os tipos primitivos canônicos" do
       primitives = Type.primitive_types()
-      assert :Any in primitives
+      assert :Unknown in primitives
       assert :Int in primitives
       assert :Float in primitives
       assert :Str in primitives
@@ -17,11 +56,11 @@ defmodule Core.TypeTest do
   end
 
   describe "subtype?/2" do
-    test "regras com Any" do
-      refute Type.subtype?(:Any, :Int)
-      assert Type.subtype?(:Int, :Any)
-      assert Type.subtype?(:Any, :Any)
-      assert Type.subtype?({:Map, %{a: :Int}}, :Any)
+    test "regras com Unknown" do
+      refute Type.subtype?(:Unknown, :Int)
+      assert Type.subtype?(:Int, :Unknown)
+      assert Type.subtype?(:Unknown, :Unknown)
+      assert Type.subtype?({:Map, %{a: :Int}}, :Unknown)
     end
 
     test "regras primitivas e reflexividade" do
@@ -42,7 +81,7 @@ defmodule Core.TypeTest do
 
     test "subtipagem de tuplas" do
       assert Type.subtype?({:Tuple, [:Int, :Str]}, {:Tuple, [:Int, :Str]})
-      assert Type.subtype?({:Tuple, [:Int, :Str]}, {:Tuple, [:Any, :Any]})
+      assert Type.subtype?({:Tuple, [:Int, :Str]}, {:Tuple, [:Unknown, :Unknown]})
       assert Type.subtype?({:Tuple, [:Int, :Str]}, :Tuple)
       refute Type.subtype?({:Tuple, [:Int, :Str]}, {:Tuple, [:Int]})
       refute Type.subtype?({:Tuple, [:Int]}, {:Tuple, [:Int, :Str]})
@@ -51,7 +90,7 @@ defmodule Core.TypeTest do
 
     test "subtipagem de listas" do
       assert Type.subtype?({:List, :Int}, {:List, :Int})
-      assert Type.subtype?({:List, :Int}, {:List, :Any})
+      assert Type.subtype?({:List, :Int}, {:List, :Unknown})
       assert Type.subtype?({:List, :Int}, :List)
       refute Type.subtype?({:List, :Int}, {:List, :Str})
     end
@@ -102,6 +141,77 @@ defmodule Core.TypeTest do
       assert Type.subtype?(inter_prim, :Int)
       assert Type.subtype?(inter_prim, :Str)
     end
+
+    test "resolve e extruda variáveis dentro do corpo recursivo" do
+      alias Core.Infer
+
+      {:infer, inner_id} = inner = Infer.fresh(2)
+      outside = Infer.fresh(1)
+      key = {:Box, 0}
+      body = {:Tuple, [inner, {:Self, key}]}
+      box = {:Rec, {:Box, 0, [inner]}, body}
+
+      assert :ok = Infer.constrain(:Int, inner)
+      assert :ok = Infer.constrain(inner, :Int)
+      resolved = {:Rec, {:Box, 0, [:Int]}, {:Tuple, [:Int, {:Self, key}]}}
+      assert Infer.coalesce(box) == resolved
+      assert Infer.coalesce(box, :negative) == resolved
+
+      assert :ok = Infer.constrain(box, outside)
+      refute Map.has_key?(Infer.generalize(outside).nodes, inner_id)
+    end
+
+    test "subtipagem e inferência com tipos recursivos" do
+      k1 = {:IntList, 1}
+      int_list = {:Rec, k1, {:Union, [{:Symbol, nil}, {:Tuple, [:Int, {:Self, k1}]}]}}
+
+      k2 = {:NumList, 2}
+
+      num_list =
+        {:Rec, k2, {:Union, [{:Symbol, nil}, {:Tuple, [{:Union, [:Int, :Float]}, {:Self, k2}]}]}}
+
+      k3 = {:StrList, 3}
+      str_list = {:Rec, k3, {:Union, [{:Symbol, nil}, {:Tuple, [:Str, {:Self, k3}]}]}}
+
+      k4 = {:UnfoldedIntList, 4}
+
+      equiv_int_list =
+        {:Rec, k4,
+         {:Union,
+          [
+            {:Symbol, nil},
+            {:Tuple, [:Int, {:Union, [{:Symbol, nil}, {:Tuple, [:Int, {:Self, k4}]}]}]}
+          ]}}
+
+      kt = {:Tree, 5}
+
+      tree =
+        {:Rec, kt,
+         {:Union,
+          [{:Symbol, :leaf}, {:Map, %{value: :Int, left: {:Self, kt}, right: {:Self, kt}}}]}}
+
+      assert Type.subtype?({:Symbol, nil}, int_list)
+      assert Type.subtype?({:Tuple, [:Int, {:Symbol, nil}]}, int_list)
+      assert Type.subtype?(int_list, num_list)
+      assert Type.subtype?(int_list, equiv_int_list)
+      assert Type.subtype?(equiv_int_list, int_list)
+      assert Type.subtype?(tree, tree)
+      assert Type.subtype?({:Symbol, :leaf}, tree)
+      refute Type.subtype?(int_list, str_list)
+      refute Type.subtype?(num_list, int_list)
+
+      assert :ok = Core.Infer.constrain(int_list, equiv_int_list)
+      assert :ok = Core.Infer.constrain(int_list, num_list)
+      assert {:error, _} = Core.Infer.constrain(int_list, str_list)
+      assert Core.Infer.coalesce(int_list) == int_list
+
+      assert {:ok, ^int_list} = Type.testable(int_list)
+      assert {:ok, {:Union, [:Int, :Str]}} = Type.testable({:Union, [:Int, :Str]})
+      assert :error = Type.testable({:Union, [:Int, :Unknown]})
+      assert Type.refine(int_list, {:Symbol, nil}) == {:Symbol, nil}
+      assert Type.subtract(int_list, {:Symbol, nil}) == {:Tuple, [:Int, int_list]}
+      assert Type.join({:Symbol, nil}, int_list) == int_list
+    end
   end
 
   describe "substitute/2" do
@@ -136,7 +246,7 @@ defmodule Core.TypeTest do
     end
 
     test "listas homogêneas e heterogêneas" do
-      assert Type.of_value([]) == {:List, :Any}
+      assert Type.of_value([]) == {:List, :Unknown}
       assert Type.of_value([1, 2, 3]) == {:List, :Int}
       assert Type.of_value([1, "a"]) == {:List, {:Union, [:Int, :Str]}}
     end
@@ -156,8 +266,8 @@ defmodule Core.TypeTest do
     end
 
     test "funções" do
-      assert Type.of_value(fn x -> x end) == {:Fn, [:Any], :Any}
-      assert Type.of_value(fn a, b -> a + b end) == {:Fn, [:Any, :Any], :Any}
+      assert Type.of_value(fn x -> x end) == {:Fn, [:Unknown], :Unknown}
+      assert Type.of_value(fn a, b -> a + b end) == {:Fn, [:Unknown, :Unknown], :Unknown}
     end
   end
 end
