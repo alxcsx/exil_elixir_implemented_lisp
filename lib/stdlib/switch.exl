@@ -1,0 +1,203 @@
+(def-module Switch
+  (import List)
+  (import Ast)
+  (import Reflection)
+
+  (def primitive-names (list :Int :Float :Str :Symbol :List :Tuple :Map :Fn :Unknown :Never))
+
+  (spec empty? (-> [Unknown] (U :true :false)))
+  (def empty? (fn [items] (equal? (length items) 0)))
+
+  (spec member-by-equal? (-> [Unknown Unknown] (U :true :false)))
+  (def member-by-equal?
+    (fn [target items]
+      (if (empty? items)
+        :false
+        (if (equal? target (head items))
+          :true
+          (member-by-equal? target (tail items))))))
+
+  (spec primitive-type? (-> [Unknown] (U :true :false)))
+  (def primitive-type?
+    (fn [node]
+      (if (unqualified-id? node)
+        (member-by-equal? (name node) primitive-names)
+        :false)))
+
+  (spec map-list (-> [(-> [Unknown] Unknown) Unknown] Unknown))
+  (def map-list
+    (fn [fun items]
+      (if (empty? items)
+        (list)
+        (append (list (fun (head items))) (map-list fun (tail items))))))
+
+  (spec map-pairs (-> [(-> [Unknown] Unknown) Unknown] Unknown))
+  (def map-pairs
+    (fn [fun pairs]
+      (if (empty? pairs)
+        (list)
+        (let [pair (tuple-to-list (head pairs))
+              key (head pair)
+              val (head (tail pair))]
+          (append (list [key (fun val)]) (map-pairs fun (tail pairs)))))))
+
+  (spec testable-type (-> [Unknown Unknown] Unknown))
+  (def testable-type
+    (fn [type seen]
+      (let [recurse (fn [item] (testable-type item seen))]
+        (if (lst? type)
+          (let [parts (elements type)]
+            (if (empty? parts)
+              type
+              (let [head-node (head parts)
+                    head-name (name head-node)]
+                (if (equal? head-name :->)
+                  (if (equal? (length parts) 3)
+                    (let [args (elements (head (tail parts)))
+                          nevers (map-list (fn [_] (quote Never)) args)]
+                      (quote (-> [(unquote-splicing nevers)] Unknown)))
+                    type)
+                  (if (equal? head-name :U)
+                    (quote (U (unquote-splicing (map-list recurse (tail parts)))))
+                    (if (equal? head-name :&)
+                      (quote (& (unquote-splicing (map-list recurse (tail parts)))))
+                      (if (equal? head-name :List)
+                        (if (equal? (length parts) 2)
+                          (quote (List (unquote (testable-type (head (tail parts)) seen))))
+                          type)
+                        (if (if (id? head-node) (member-by-equal? head-name seen) :false)
+                          type
+                          (let [next-seen (if (id? head-node) (append (list head-name) seen) seen)]
+                            (testable-type (type-info type) next-seen))))))))))
+          (if (tuple? type)
+            (quote [(unquote-splicing (map-list recurse (elements type)))])
+            (if (Ast/map? type)
+              (Ast/map (map-pairs recurse (pairs type)))
+              (if (id? type)
+                (if (primitive-type? type)
+                  type
+                  (let [alias-name (name type)]
+                    (if (member-by-equal? alias-name seen)
+                      type
+                      (testable-type (type-info type) (append (list alias-name) seen)))))
+                type)))))))
+
+  (spec valid-pattern? (-> [Unknown] (U :true :false)))
+  (def valid-pattern?
+    (fn [pattern]
+      (if (tuple? pattern)
+        :true
+        (if (Ast/map? pattern)
+          :true
+          (unqualified-id? pattern)))))
+
+  (spec parse-case (-> [Unknown] [Symbol [Unknown Unknown Unknown]]))
+  (def parse-case
+    (fn [branch]
+      (let [invalid [:error ["ramo de switch exige case, [tipo padrão] e corpo" :nil :nil]]]
+        (if (lst? branch)
+          (let [parts (elements branch)]
+            (if (if (empty? parts) :false (if (empty? (tail parts)) :false (if (empty? (tail (tail parts))) :false :true)))
+              (if (if (unqualified-id? (head parts)) (equal? (name (head parts)) :case) :false)
+                (let [binding (head (tail parts))]
+                  (if (tuple? binding)
+                    (let [pair (elements binding)]
+                      (if (equal? (length pair) 2)
+                        (let [type (head pair)
+                              pattern (head (tail pair))
+                              body (tail (tail parts))]
+                          (if (valid-pattern? pattern)
+                            [:ok [type pattern body]]
+                            invalid))
+                        invalid))
+                    invalid))
+                invalid)
+              invalid))
+          invalid))))
+
+  (spec else-branch? (-> [Unknown] (U :true :false)))
+  (def else-branch?
+    (fn [branch]
+      (if (lst? branch)
+        (let [parts (elements branch)]
+          (if (if (empty? parts) :false (if (empty? (tail parts)) :false :true))
+            (if (unqualified-id? (head parts)) (equal? (name (head parts)) :else) :false)
+            :false))
+        :false)))
+
+  (spec split-branches (-> [Unknown] [Symbol [Unknown Unknown (U :true :false)]]))
+  (def split-branches
+    (fn [branches]
+      (if (empty? branches)
+        [:error ["switch exige pelo menos um ramo" (list) :false]]
+        (let [head-branch (head branches)
+              rest-branches (tail branches)]
+          (if (empty? rest-branches)
+            (if (else-branch? head-branch)
+              [:ok [(list) (tail (elements head-branch)) :true]]
+              [:ok [branches (list) :false]])
+            (let [[status payload] (split-branches rest-branches)]
+              (if (equal? status :ok)
+                (let [[rest-cases else-body has-else] payload]
+                  [:ok [(append (list head-branch) rest-cases) else-body has-else]])
+                [:error payload])))))))
+
+  (spec collect-types (-> [Unknown] [Symbol Unknown]))
+  (def collect-types
+    (fn [cases]
+      (if (empty? cases)
+        [:ok (list)]
+        (let [[status parsed] (parse-case (head cases))]
+          (if (equal? status :ok)
+            (let [[type _ _] parsed
+                  [rest-status rest-types] (collect-types (tail cases))]
+              (if (equal? rest-status :ok)
+                [:ok (append (list (testable-type type (list))) rest-types)]
+                [:error rest-types]))
+            (let [[msg _ _] parsed]
+              [:error msg]))))))
+
+  (spec build-chain (-> [Unknown Unknown Unknown] [Symbol Unknown]))
+  (def build-chain
+    (fn [cases tmp fallback]
+      (if (empty? cases)
+        [:ok fallback]
+        (let [[status parsed] (parse-case (head cases))]
+          (if (equal? status :ok)
+            (let [[type pattern body] parsed
+                  [rest-status rest] (build-chain (tail cases) tmp fallback)]
+              (if (equal? rest-status :ok)
+                [:ok
+                 (quote (if (Prelude/is? (unquote tmp) (unquote type))
+                          (let [(unquote pattern) (unquote tmp)] (unquote-splicing body))
+                          (unquote rest)))]
+                [:error rest]))
+            (let [[msg _ _] parsed]
+              [:error msg]))))))
+
+  (spec expand (-> [Unknown Unknown Unknown] [Symbol Unknown]))
+  (def expand
+    (fn [tmp value branches]
+      (let [[split-status split-payload] (split-branches (elements branches))]
+        (if (equal? split-status :ok)
+          (let [[cases else-body has-else] split-payload
+                fallback (if has-else
+                           (quote (let [] (unquote-splicing else-body)))
+                           (quote (Prelude/absurd (unquote tmp))))
+                [chain-status chain] (build-chain cases tmp fallback)]
+            (if (equal? chain-status :ok)
+              (if has-else
+                [:ok
+                 (quote (let [(unquote tmp) (unquote value)]
+                          (unquote chain)))]
+                (let [[types-status types] (collect-types cases)]
+                  (if (equal? types-status :ok)
+                    [:ok
+                     (quote (let [(unquote tmp) (unquote value)
+                                  _ (as (unquote tmp) (U (unquote-splicing types)))]
+                              (unquote chain)))]
+                    [:error types])))
+              [:error chain]))
+          (let [[msg _ _] split-payload]
+            [:error msg])))))
+)
