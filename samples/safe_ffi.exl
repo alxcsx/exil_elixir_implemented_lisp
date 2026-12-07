@@ -1,0 +1,8 @@
+;; A spec define a fronteira: o resultado externo é verificado em execução.
+(import List)
+(spec size (-> [Str] Int))
+(def size (_ffi :erlang :byte_size 1))
+;; Funções passadas à FFI recebem aridade real e verificações de fronteira.
+(spec map-values (-> [(-> [Int] Int) (List Int)] (List Int)))
+(def map-values (_ffi :lists :map 2))
+[(size "exil") (map-values (fn [n] (+ n 1)) (list 1 2 3))]

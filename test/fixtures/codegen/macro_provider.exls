@@ -1,0 +1,3 @@
+(def-macro double-value [n] (quote (+ (unquote n) (unquote n))))
+(def computed (double-value 5))
+computed

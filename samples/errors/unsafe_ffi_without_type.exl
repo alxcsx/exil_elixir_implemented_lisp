@@ -1,0 +1,3 @@
+;; Erro esperado: sem spec, o resultado de _unsafe_ffi tem tipo Unknown.
+(def size (_unsafe_ffi :erlang :byte_size 1))
+(+ (size "abc") 1)

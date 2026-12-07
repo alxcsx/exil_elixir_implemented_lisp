@@ -1,0 +1,5 @@
+;; Erro esperado durante a expansão: byte_size retorna Int, não Str.
+(spec size (-> [Str] Str))
+(def size (_ffi :erlang :byte_size 1))
+(def-macro bytes [] (size "abc"))
+(bytes)

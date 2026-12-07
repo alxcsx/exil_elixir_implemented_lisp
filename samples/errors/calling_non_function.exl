@@ -3,7 +3,7 @@
 ;; Execute com: ./exil samples/errors/calling_non_function.exl
 ;; =============================================================================
 
-(def resposta 42)
+(def answer 42)
 
 ;; resposta é um Int, portanto não pode ser invocado como função
-(resposta 10)
+(answer 10)

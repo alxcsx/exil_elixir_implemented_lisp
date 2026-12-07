@@ -1,0 +1,5 @@
+(spec even? (-> [Int] Bool))
+(spec odd? (-> [Int] Bool))
+(def even? (fn [n] (if (== n 0) :true (odd? (- n 1)))))
+(def odd? (fn [n] (if (== n 0) :false (even? (- n 1)))))
+[(even? 50000) (odd? 50001)]

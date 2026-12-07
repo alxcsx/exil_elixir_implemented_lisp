@@ -4,8 +4,8 @@
 ;; =============================================================================
 
 ;; A função soma espera exatamente 2 argumentos
-(defn soma [a b]
+(defn add [a b]
   (+ a b))
 
 ;; Chamada incorreta com 3 argumentos
-(soma 10 20 30)
+(add 10 20 30)

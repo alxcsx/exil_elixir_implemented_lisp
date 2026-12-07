@@ -1,0 +1,6 @@
+;; Erro esperado: o limite Int inferido impede uma lista de Str.
+(import List)
+(spec apply-int (forall [(A Int)] (-> [(List A)] Int)))
+(def apply-int (fn [xs] 1))
+(def bad (fn [x] (apply-int x)))
+(bad (list "not-int"))

@@ -4,24 +4,24 @@
 ;; =============================================================================
 
 ;; Macro 'unless': inverte a lógica do if (executa quando a condição for falsa)
-(def-macro unless [condicao entao senao]
-  (quote (if (unquote condicao) (unquote senao) (unquote entao))))
+(def-macro unless [condition then otherwise]
+  (quote (if (unquote condition) (unquote otherwise) (unquote then))))
 
 ;; Macro 'when': avalia o corpo apenas quando a condição for verdadeira
-(def-macro when [condicao corpo]
-  (quote (if (unquote condicao) (unquote corpo) :nil)))
+(def-macro when [condition corpo]
+  (quote (if (unquote condition) (unquote corpo) :nil)))
 
 ;; Macro 'inverter': inverte os operandos de uma chamada binária
-(def-macro inverter [op a b]
+(def-macro reverse-args [op a b]
   (quote ((unquote op) (unquote b) (unquote a))))
 
 ;; Macro com unquote-splicing para expandir uma lista de argumentos
-(def-macro chamar-com-args [funcao args]
-  (quote ((unquote funcao) (unquote-splicing args))))
+(def-macro call-with-args [function args]
+  (quote ((unquote function) (unquote-splicing args))))
 
 ;; Testando as macros expandidas em tempo de compilação
 (def r-unless (unless (== 10 20) "dez é diferente de vinte" "são iguais"))
 (def r-when (when (== 7 7) "sete é igual a sete"))
-(def r-inverter (inverter - 10 30))
+(def reversed (reverse-args - 10 30))
 
-[r-unless r-when r-inverter]
+[r-unless r-when reversed]

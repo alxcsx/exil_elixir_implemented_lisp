@@ -4,9 +4,9 @@
 ;; =============================================================================
 
 ;; A spec promete retorno Int
-(spec obter-pontuacao (-> [Str] Int))
+(spec get-score (-> [Str] Int))
 
 ;; O corpo da função retorna uma Str
-(def obter-pontuacao
-  (fn [nome]
+(def get-score
+  (fn [name]
     "cem"))

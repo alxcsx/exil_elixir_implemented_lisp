@@ -1,0 +1,10 @@
+(import Extra)
+
+(def-overload identity
+  ((-> [Int] Int) [number] number)
+  ((-> [Str] Str) [text] text))
+
+;; A mesma sobrecarga também pode ser escrita explicitamente com &.
+(spec other (& (-> [Int] Int) (-> [Str] Str)))
+(def other (fn [x] x))
+[(identity 42) (identity "oi") (other 7) (other "exil")]
