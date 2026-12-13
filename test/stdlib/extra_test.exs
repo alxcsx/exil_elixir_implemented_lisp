@@ -33,9 +33,7 @@ defmodule ExtraTest do
 
   test "Prelude fornece ** e not sem import" do
     assert {:ok, results, _} =
-             Pipeline.run(
-               ~S|[(** 2 3) (** 5 0) (not :true) (not :false) (not 1) (not "hello")]|
-             )
+             Pipeline.run(~S|[(** 2 3) (** 5 0) (not :true) (not :false) (not 1) (not "hello")]|)
 
     assert List.last(results) == {8, 1, false, true, false, false}
     assert {:error, msg} = Pipeline.run("(** 2)")
