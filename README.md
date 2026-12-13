@@ -82,7 +82,7 @@ Os modos de inspeção e emissão aceitam um arquivo ou `-e`. Eles podem executa
 - **Macros:** `def-macro` recebe argumentos como AST; `quote` e `unquote` constroem a forma que substitui a chamada.
 - **FFI:** `(_ffi :erlang :byte_size 1)` cria uma função externa. Uma `spec` define o contrato estático e as verificações na fronteira; sem ela, argumentos e retorno são `Unknown`. `_unsafe_ffi` confia nos tipos declarados.
 
-Veja o [verificador de tipos](lib/midfield/check/README.md), as [macros](lib/midfield/macros/README.md) e os [slides](slides/index.html).
+Veja o [verificador de tipos](lib/midfield/check/README.md), as [macros](lib/midfield/macros/README.md) e os [slides](slides/exil.pdf).
 
 ## Módulos e biblioteca padrão
 
